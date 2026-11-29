@@ -88,5 +88,5 @@ No quarantined tests.
 
 ### Budget and runner setup
 
-- Measured 2026-11-27 on dev-01: the full suite takes about 7 s (847 tests).
+- Measured 2026-11-29 on command-center: the full suite takes about 12 s (741 tests).
 - An over-budget run is a finding. Never add retries or cut keeper tests to fit.
