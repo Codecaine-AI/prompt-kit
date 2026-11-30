@@ -49,13 +49,18 @@ function annotations() {
 test.each([
   { owner: "retired", showsError: false },
   { owner: "current", showsError: true },
+  { owner: "superseded read on the same", showsError: false },
 ])("Studio handles an annotation read failure from the $owner Lab", async ({ owner, showsError }) => {
   const retired = Promise.withResolvers<Response>();
   const current = Promise.withResolvers<Response>();
-  const reads = [retired.promise, Promise.resolve(annotations()), current.promise];
+  const sameRevision = owner === "superseded read on the same";
+  const visibleText = sameRevision ? "Initial draft text" : "Refreshed draft text";
+  const reads = sameRevision
+    ? [retired.promise, current.promise]
+    : [retired.promise, Promise.resolve(annotations()), current.promise];
   const details = [
     revision("initial", "Initial draft text"),
-    revision("latest", "Refreshed draft text"),
+    revision(sameRevision ? "initial" : "latest", visibleText),
   ];
 
   class LocalEvents {
@@ -102,18 +107,18 @@ test.each([
     const view = ui.render(<PromptLab promptKey={promptKey} />);
     await ui.act(async () => {});
     expect(view.getByText("Initial draft text")).toBeTruthy();
-    expect(reads).toHaveLength(2);
+    expect(reads).toHaveLength(sameRevision ? 1 : 2);
     const firstStream = streams.find((stream) => !stream.closed);
     if (!firstStream) throw new Error("The initial Lab did not open an event stream");
 
     await ui.act(async () => { firstStream.publish(); });
-    expect(view.getByText("Refreshed draft text")).toBeTruthy();
-    expect(firstStream.closed).toBe(true);
+    expect(view.getByText(visibleText)).toBeTruthy();
+    expect(firstStream.closed).toBe(!sameRevision);
     expect(reads).toHaveLength(0);
 
-    const [successfulRead, failedRead] = owner === "retired" ? [current, retired] : [retired, current];
+    const [successfulRead, failedRead] = showsError ? [retired, current] : [current, retired];
     await ui.act(async () => { successfulRead.resolve(annotations()); });
-    expect(view.getByText("Refreshed draft text")).toBeTruthy();
+    expect(view.getByText(visibleText)).toBeTruthy();
 
     await ui.act(async () => {
       failedRead.resolve(Response.json({ detail: "Annotation service unavailable" }, { status: 503 }));
@@ -123,7 +128,7 @@ test.each([
       expect(error).toBeTruthy();
     } else {
       expect(error?.textContent).toBeUndefined();
-      expect(view.getByText("Refreshed draft text")).toBeTruthy();
+      expect(view.getByText(visibleText)).toBeTruthy();
     }
   } finally {
     try {
