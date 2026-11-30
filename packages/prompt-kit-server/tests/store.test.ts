@@ -169,6 +169,100 @@ describe("filesystem prompt store", () => {
     expect(await readFile(file, "utf8")).toBe(duplicateBytes);
   });
 
+  test.each([
+    ["unknown_variable", { type: "variable", name: "inner", fallback: ["default"] }],
+    ["duplicate_node_id", { type: "reference", id: "intro", kind: "tool", name: "lookup" }],
+  ] satisfies [string, PromptInline][])("keeps %s allowances with their own idless sibling", async (code, violation) => {
+    function owner(text: string, ...parts: PromptInline[]): PromptInline {
+      return { type: "variable", name: "subject", fallback: [text, ...parts] };
+    }
+    function document(...content: PromptInline[]): PromptDocument {
+      return { ...doc(""), nodes: [{ type: "paragraph", id: "intro", content }] };
+    }
+    const original = document(owner("left", violation), owner("right", violation));
+    const { root, store, target } = await fixture(original);
+    target.declaredVariables = ["subject"];
+    const untouched = document("intro", owner("left updated", violation), owner("right updated", violation));
+    const edited = await store.save(target, { expectedHash: hashPrompt(original), document: untouched });
+    if (!edited.ok) throw new Error(edited.detail);
+    const moved = document("intro", owner("left updated"), owner("right updated", violation, violation));
+    expect(await store.save(target, { expectedHash: edited.hash, document: moved }))
+      .toMatchObject({ ok: false, diagnostics: expect.arrayContaining([expect.objectContaining({ code })]) });
+    expect(await readFile(join(root, target.promptPath), "utf8")).toBe(canonicalizePrompt(untouched));
+    const shifted = document(owner("inserted"), owner("right updated", violation), owner("left updated", violation));
+    expect(await store.save(target, { expectedHash: edited.hash, document: shifted }))
+      .toMatchObject({ ok: true, document: shifted });
+  });
+
+  test.each([
+    ['"application data"'],
+    ['[{ "id": "node-paragraph-1", "type": "reference", "kind": "tool", "name": "lookup" }]'],
+  ])("preserves a raw envelope on resave, edit, and undo (%s)", async (fallback) => {
+    const { root, store, target } = await fixture();
+    const file = join(root, target.promptPath);
+    const extension = `"type" : "variable",\r\n  "fallback" : ${fallback}`;
+    const raw = `{\r\n  ${extension},\r\n  "nodes" : [{"type":"paragraph","content":["Body"]}],\r\n  "id":"agent", "schemaVersion":"prompt-kit/v1", "kind":"prompt"\r\n}\r\n`;
+    await writeFile(file, raw);
+
+    const opened = await store.read(target);
+    if (!opened.ok) throw new Error(opened.detail);
+    await expect(store.save(target, { expectedHash: opened.hash, document: opened.document }))
+      .resolves.toMatchObject({ ok: true, hash: opened.hash });
+    expect(await readFile(file, "utf8")).toBe(raw);
+
+    const edited = await store.applyOps(target, { expectedHash: opened.hash, ops: [{
+      op: "update_node", nodeId: "node-paragraph-1", patch: { content: ["Edited"] },
+    }] });
+    if (!edited.ok) throw new Error(edited.detail);
+    expect(await readFile(file, "utf8")).toContain(extension);
+    expect(await store.undo(target, { expectedHash: edited.hash, changeId: edited.changeId }))
+      .toMatchObject({ ok: true, hash: opened.hash });
+    expect(await readFile(file, "utf8")).toBe(raw);
+  });
+
+  test("recovers an interrupted write and undoes it to the raw before-image", async () => {
+    const { root, store, target } = await fixture();
+    const file = join(root, target.promptPath);
+    const original = doc("before");
+    const raw = `{ "nodes" : ${JSON.stringify(original.nodes)},\r\n "kind":"prompt","id":"agent","schemaVersion":"prompt-kit/v1" }\r\n`;
+    await writeFile(file, raw);
+    const journal = join(root, ".prompt-kit/changes");
+    const interrupted = createPromptStore({ root, failAfterCanonicalCommit: () => { throw new Error("interrupted"); } });
+    const changed = doc("after");
+    expect(await interrupted.save(target, { expectedHash: hashPrompt(original), document: changed }))
+      .toMatchObject({ ok: false, committed: true });
+    const [record] = await readdir(journal);
+    const changeId = record!.slice(0, -".json".length);
+    const after = await readFile(file, "utf8");
+    await writeFile(file, after + " ");
+    expect(await store.undo(target, { expectedHash: hashPrompt(changed), changeId }))
+      .toMatchObject({ ok: false, code: "storage_error" });
+    expect(await readFile(file, "utf8")).toBe(after + " ");
+
+    await writeFile(file, after);
+    expect(await store.undo(target, { expectedHash: hashPrompt(changed), changeId }))
+      .toMatchObject({ ok: true, recovered: true, hash: hashPrompt(original) });
+    expect(await readFile(file, "utf8")).toBe(raw);
+  });
+
+  test("rejects an altered raw before-image even when its canonical hash still matches", async () => {
+    const { root, store, target } = await fixture();
+    const file = join(root, target.promptPath);
+    const oldBytes = " " + await readFile(file, "utf8");
+    await writeFile(file, oldBytes);
+    const changed = await store.save(target, { expectedHash: hashPrompt(doc("before")), document: doc("after") });
+    if (!changed.ok) throw new Error(changed.detail);
+    const currentBytes = await readFile(file, "utf8");
+    const recordPath = join(root, ".prompt-kit/changes", changed.changeId + ".json");
+    const record = JSON.parse(await readFile(recordPath, "utf8"));
+    record.beforeBytes = oldBytes + " ";
+    await writeFile(recordPath, JSON.stringify(record));
+
+    expect(await store.undo(target, { expectedHash: changed.hash, changeId: changed.changeId }))
+      .toMatchObject({ ok: false, code: "storage_error" });
+    expect(await readFile(file, "utf8")).toBe(currentBytes);
+  });
+
   test("read normalizes in memory without mutating disk and derives flat render path", async () => {
     const f = await fixture(doc("read only", false));
     const before = await readFile(join(f.root, "prompt.json"), "utf8");
