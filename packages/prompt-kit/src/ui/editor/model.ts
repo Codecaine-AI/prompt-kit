@@ -11,6 +11,7 @@ import type {
   PromptDocument,
   PromptInline,
 } from "../../document/nodes/types";
+import { duplicateBlockNode } from "./duplicate-node";
 
 export { ensurePromptNodeIds };
 
@@ -164,7 +165,8 @@ export function duplicatePromptBlockNodeById(
 ): PromptDocument {
   const entry = getPromptBlockNodeById(prompt, id);
   if (!entry) return prompt;
-  return insertPromptBlockNode(prompt, id, entry.node, "after");
+  const copy = duplicateBlockNode(entry.node, prompt);
+  return insertPromptBlockNode(prompt, id, copy, "after");
 }
 
 export function movePromptBlockNodeById(

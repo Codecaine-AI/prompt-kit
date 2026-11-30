@@ -2,6 +2,7 @@ import { visitBlockNode, visitPrompt } from "../transforms/visit";
 import type {
   ListItemNode,
   PromptBlockNode,
+  PromptInline,
   PromptDocument,
 } from "./types";
 
@@ -24,46 +25,56 @@ export function collectPromptIds(prompt: PromptDocument): Set<string> {
   return ids;
 }
 
+type IdAssignment = "preserve" | "duplicate";
+
 export function assignBlockIds(
   node: PromptBlockNode,
   used: Set<string>,
+  mode: IdAssignment = "preserve",
 ): PromptBlockNode {
-  const id = node.id ?? nextPromptNodeId(node.type, used);
+  const id = (mode === "preserve" ? node.id : undefined) ?? nextPromptNodeId(node.type, used);
   used.add(id);
+  const assignChild = (child: PromptBlockNode) => assignBlockIds(child, used, mode);
 
   switch (node.type) {
     case "section":
       return {
         ...node,
         id,
-        children: node.children.map((child) => assignBlockIds(child, used)),
+        children: node.children.map(assignChild),
       };
     case "bulletList":
     case "orderedList":
       return {
         ...node,
         id,
-        items: node.items.map((item) => assignListItemIds(item, used)),
+        items: node.items.map((item) => assignListItemIds(item, used, mode)),
       };
     case "field":
       return {
         ...node,
         id,
-        children: node.children?.map((child) => assignBlockIds(child, used)),
+        children: node.children?.map(assignChild),
+        value: mode === "duplicate" ? copyInlineIds(node.value, used) : node.value,
       };
     case "example":
       return {
         ...node,
         id,
-        children: node.children.map((child) => assignBlockIds(child, used)),
+        children: node.children.map(assignChild),
       };
     case "contextUsage":
       return {
         ...node,
         id,
-        instructions: node.instructions.map((child) => assignBlockIds(child, used)),
+        instructions: node.instructions.map(assignChild),
       };
     case "paragraph":
+      return {
+        ...node,
+        id,
+        content: mode === "duplicate" ? copyInlineIds(node.content, used) : node.content,
+      };
     case "codeBlock":
     case "raw":
       return { ...node, id };
@@ -76,14 +87,25 @@ export function assignBlockIds(
 export function assignListItemIds(
   node: ListItemNode,
   used: Set<string>,
+  mode: IdAssignment = "preserve",
 ): ListItemNode {
-  const id = node.id ?? nextPromptNodeId("listItem", used);
+  const id = (mode === "preserve" ? node.id : undefined) ?? nextPromptNodeId("listItem", used);
   used.add(id);
   return {
     ...node,
     id,
-    children: node.children?.map((child) => assignBlockIds(child, used)),
+    children: node.children?.map((child) => assignBlockIds(child, used, mode)),
+    content: mode === "duplicate" ? copyInlineIds(node.content, used) : node.content,
   };
+}
+
+function copyInlineIds(content: PromptInline[], used: Set<string>): PromptInline[] {
+  return content.map((part) => {
+    if (typeof part === "string" || part.id === undefined) return part;
+    const id = nextPromptNodeId(part.type, used);
+    used.add(id);
+    return { ...part, id };
+  });
 }
 
 export function nextPromptNodeId(type: string, used: Set<string>): string {
