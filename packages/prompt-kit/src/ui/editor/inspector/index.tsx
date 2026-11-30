@@ -31,7 +31,8 @@ export function PromptFlowInspector({
 		? documentDiagnostics.filter(
 				(diagnostic) =>
 					diagnostic.nodeId === selectedEntry.id ||
-					diagnostic.path?.join(".").startsWith(selectedEntry.path.join(".")),
+					(diagnostic.path !== undefined &&
+						selectedEntry.path.every((segment, index) => diagnostic.path?.[index] === segment)),
 			)
 		: [];
 
