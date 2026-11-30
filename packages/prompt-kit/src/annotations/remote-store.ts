@@ -123,8 +123,8 @@ export function createRemoteAnnotationStore(
         status: "open",
         createdAt: new Date().toISOString(),
       };
-      commit([...doc.annotations, annotation]);
       send("POST", "", { id: annotation.id, target: input.target, body: input.body, intent: input.intent, author: input.author });
+      commit([...doc.annotations, annotation]);
       return annotation;
     },
     resolve(id, resolution) {
