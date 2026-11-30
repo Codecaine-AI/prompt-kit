@@ -1926,7 +1926,9 @@ export function PromptFlowXml({
 							})()}
 						{lines.flatMap((line, index) => {
 							const savedIndex = savedRowIndices?.[index] ?? index;
-							const rowInserts = insertsByRow.get(savedIndex);
+							// With no saved rows, bucket 0 anchors document widgets above
+							// the first visible row as the first paragraph is drafted.
+							const rowInserts = insertsByRow.get(savedLines.length === 0 ? index : savedIndex);
 							const rowRegions = regionsByStart.get(savedIndex);
 							const rowReplaced = replacedRows.has(savedIndex);
 							if (!rowInserts && !rowRegions && rowReplaced) {
