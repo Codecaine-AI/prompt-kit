@@ -32,7 +32,12 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchCatalog().then((catalog) => setPrompts(catalog.prompts), (cause: Error) => setError(cause.message));
+    let active = true;
+    fetchCatalog().then(
+      (catalog) => { if (active) setPrompts(catalog.prompts); },
+      (cause: Error) => { if (active) setError(cause.message); },
+    );
+    return () => { active = false; };
   }, []);
 
   const selected = prompts?.find((prompt) => prompt.key === key);
