@@ -220,8 +220,7 @@ export function PromptFlowXml({
 	 * Staged-proposal regions: each replaces its row range with red del rows +
 	 * green add rows (plus an optional in-flow action bar). Replaced rows are
 	 * not rendered at all, which doubles as the pending-proposal editing
-	 * guard. Row indices address THIS surface's line model (buildXmlLineModel
-	 * on the same prompt is deterministic, so hosts compute them safely).
+	 * guard. Row indices address the line model of the host's prompt.
 	 */
 	stagedRegions?: PromptFlowStagedRegion[];
 	/**
@@ -1619,6 +1618,20 @@ export function PromptFlowXml({
 		}
 		return { regionsByStart: byStart, replacedRows: replaced };
 	}, [stagedRegions]);
+	const savedRowIndices = useMemo(() => {
+		if (!pending || replacedRows.size === 0) return undefined;
+		const savedLines = buildXmlLineModel(savedPrompt).lines;
+		let savedIndex = 0;
+		// The temporary paragraph adds rows without changing the order of the
+		// host's rows. Match those in order, skipping the new content and gap.
+		return lines.map((line) => {
+			const saved = savedLines[savedIndex];
+			if (saved?.nodeId === line.nodeId && saved.role === line.role) {
+				return savedIndex++;
+			}
+			return -1;
+		});
+	}, [pending, replacedRows, savedPrompt, lines]);
 	const insertsByRow = useMemo(() => {
 		const byRow = new Map<number, PromptFlowInlineInsert[]>();
 		for (const insert of inlineInserts ?? []) {
@@ -1903,11 +1916,15 @@ export function PromptFlowXml({
 							})()}
 						{lines.map((line, index) => {
 							const rowInserts = insertsByRow.get(index);
-							const rowRegions = regionsByStart.get(index);
-							const rowReplaced = replacedRows.has(index);
+							const savedIndex = savedRowIndices?.[index] ?? index;
+							const rowRegions = regionsByStart.get(savedIndex);
+							const rowReplaced = replacedRows.has(savedIndex);
 							if (!rowInserts && !rowRegions && rowReplaced) {
 								return null;
 							}
+							// Clicking a proposal action blurs the editor before the click.
+							// Keep its bar mounted when that blur drops the pending rows.
+							const rowKey = rowRegions ? `staged:${savedIndex}` : `${line.nodeId}:${index}:${line.role}`;
 							const entry = entriesById.get(line.nodeId);
 							const nodeSelected =
 								paintedSelectionRange !== undefined &&
@@ -1967,7 +1984,7 @@ export function PromptFlowXml({
 								itemMenu.itemId === line.itemId;
 
 							return (
-								<Fragment key={`${line.nodeId}:${index}:${line.role}`}>
+								<Fragment key={rowKey}>
 									{rowInserts?.map((insert) => (
 										<InlineInsertSlot
 											key={insert.key}
