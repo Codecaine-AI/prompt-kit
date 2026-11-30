@@ -8,6 +8,9 @@ test("a new service tool needs an explicit capture class", () => {
   expect(() => toolClass("prompts_future_tool")).toThrow("prompts_future_tool");
 });
 
+// The two isolated captures took 2.64 s and 2.50 s on dev-01. Allow about three times their total.
+const captureTimeoutMs = 16_000;
+
 test("independent fixture captures agree and a changed render reports its path", async () => {
   const temp = mkdtempSync(join(tmpdir(), "capture test "));
   const run = (script: string, ...args: string[]) =>
@@ -29,4 +32,4 @@ test("independent fixture captures agree and a changed render reports its path",
     expect(changed.exitCode).toBe(1);
     expect(changed.stdout.toString().trim()).toBe('$["prompts"][0]["rendered"]');
   } finally { rmSync(temp, { recursive: true, force: true }); }
-}, 30_000);
+}, captureTimeoutMs);
