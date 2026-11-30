@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createRemoteAnnotationStore } from "@codecaine-ai/prompt-kit/annotations";
+import { createRemoteAnnotationStore, type AnnotationStoreAddInput } from "@codecaine-ai/prompt-kit/annotations";
 import {
   createPromptAnnotationFileStore,
   createPromptAnnotationRoutes,
@@ -44,7 +44,7 @@ const request = {
   body: "Tighten the opening.",
   intent: "agent-request",
   author: "ford",
-};
+} satisfies AnnotationStoreAddInput;
 
 describe("prompt annotation store", () => {
   test("a request filed over HTTP survives a server restart", async () => {
@@ -152,13 +152,70 @@ describe("Prompt UI remote annotation store", () => {
     expect(reloaded.list().find((annotation) => annotation.id === filed.id)?.status).toBe("resolved");
   });
 
+  test("a later resolution from a subscriber survives reload", async () => {
+    const root = await fixture();
+    const options = { baseUrl: "http://prompt.test", promptPath: PROMPT_PATH };
+    const errors: Error[] = [];
+    const page = createRemoteAnnotationStore({
+      ...options,
+      fetch: serve(root).fetch,
+      onError: (error) => errors.push(error),
+    });
+    const filed = page.add(request);
+    await page.flush();
+
+    const unsubscribe = page.subscribe(() => {
+      unsubscribe();
+      page.resolve(filed.id, "Use the revised opening.");
+    });
+    page.resolve(filed.id, "Use the shorter opening.");
+    expect(page.list().find((annotation) => annotation.id === filed.id)?.resolution)
+      .toBe("Use the revised opening.");
+    await page.flush();
+    expect(errors).toEqual([]);
+
+    const reloaded = createRemoteAnnotationStore({ ...options, fetch: serve(root).fetch });
+    await reloaded.load();
+    expect(reloaded.list().find((annotation) => annotation.id === filed.id)?.resolution)
+      .toBe("Use the revised opening.");
+  });
+
+  test("a reply from a subscriber stays after the triggering reply on reload", async () => {
+    const root = await fixture();
+    const options = { baseUrl: "http://prompt.test", promptPath: PROMPT_PATH };
+    const errors: Error[] = [];
+    const page = createRemoteAnnotationStore({
+      ...options,
+      fetch: serve(root).fetch,
+      onError: (error) => errors.push(error),
+    });
+    const filed = page.add(request);
+    await page.flush();
+
+    const unsubscribe = page.subscribe(() => {
+      unsubscribe();
+      page.addReply(filed.id, { author: "ford", body: "Keep the scope sentence." });
+    });
+    page.addReply(filed.id, { author: "agent", body: "I shortened the opening." });
+    expect(page.list().find((annotation) => annotation.id === filed.id)?.replies?.map((reply) => reply.body))
+      .toEqual(["I shortened the opening.", "Keep the scope sentence."]);
+    await page.flush();
+    expect(errors).toEqual([]);
+
+    const reloaded = createRemoteAnnotationStore({ ...options, fetch: serve(root).fetch });
+    await reloaded.load();
+    expect(reloaded.list().find((annotation) => annotation.id === filed.id)?.replies?.map((reply) => reply.body))
+      .toEqual(["I shortened the opening.", "Keep the scope sentence."]);
+  });
+
   test("a request filed through the UI store comes back after a reload", async () => {
     const root = await fixture();
     const before = serve(root);
     const errors: Error[] = [];
     const page = createRemoteAnnotationStore({ baseUrl: "http://prompt.test", promptPath: PROMPT_PATH, fetch: before.fetch, onError: (error) => errors.push(error) });
     await page.load();
-    const filed = page.add({ target: request.target as never, body: request.body, intent: "agent-request", author: "ford" });
+    const filed = page.add(request);
+    page.resolve(filed.id, "Updated the opening.");
     page.addReply(filed.id, { author: "ford", body: "Keep the scope sentence." });
     expect(page.list().map((entry) => entry.id)).toEqual([filed.id]);
     await page.flush();
@@ -168,7 +225,13 @@ describe("Prompt UI remote annotation store", () => {
     expect(reloaded.list()).toEqual([]);
     await reloaded.load();
     expect(reloaded.list()).toEqual([
-      expect.objectContaining({ id: filed.id, body: request.body, status: "open", replies: [expect.objectContaining({ body: "Keep the scope sentence." })] }),
+      expect.objectContaining({
+        id: filed.id,
+        body: request.body,
+        status: "resolved",
+        resolution: "Updated the opening.",
+        replies: [expect.objectContaining({ body: "Keep the scope sentence." })],
+      }),
     ]);
   });
 
