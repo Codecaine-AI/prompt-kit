@@ -59,6 +59,7 @@ import type { PromptDocument } from "../../index";
 import { visitPrompt } from "../../document/transforms/visit";
 import {
   createPromptEditorModel,
+  ensurePromptNodeIds,
   promptBlockLabel,
 } from "../editor/model";
 import type {
@@ -587,19 +588,19 @@ export function PromptInlineLab({
     return () => observer.disconnect();
   }, []);
 
-  // history.current() builds a fresh object; key the memo on the edit
-  // version so the model (and prompt identity handed to views) stays stable
-  // between edits.
+  // history.current() builds a fresh object. Keep the editor document tied to
+  // the draft revision so clearing selection preserves a pending insertion.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const draftPrompt = useMemo(() => history.current(), [history, editVersion]);
+  const editorPrompt = useMemo(() => ensurePromptNodeIds(draftPrompt), [draftPrompt]);
   const model_ = useMemo(
     () =>
-      createPromptEditorModel(draftPrompt, {
-        selectedNodeId,
+      createPromptEditorModel(editorPrompt, {
+        ensureIds: false,
         declaredVariables: declaredVariables === "unknown" ? undefined : declaredVariables,
         renderVariables,
       }),
-    [draftPrompt, selectedNodeId, declaredVariables, renderVariables],
+    [editorPrompt, declaredVariables, renderVariables],
   );
 
   const dirty = history.isDirty();
@@ -690,10 +691,7 @@ export function PromptInlineLab({
     () => buildXmlLineModel(model_.prompt, { variables: undefined }),
     [model_.prompt],
   );
-  // `model_.prompt` (and therefore labLineModel) churns identity per render —
-  // effects/callbacks that only need the CURRENT lines read this ref instead
-  // of depending on the object (a labLineModel dep loops: effect → setState →
-  // render → new labLineModel → effect …).
+  // Callbacks that only need the current lines read this ref across revisions.
   const labLineModelRef = useRef(labLineModel);
   labLineModelRef.current = labLineModel;
   // Hover-chip labels, named exactly the way the details zone names nodes.
