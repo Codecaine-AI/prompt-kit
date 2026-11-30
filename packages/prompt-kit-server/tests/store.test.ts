@@ -7,9 +7,11 @@ import { createServer } from "node:net";
 
 import {
   canonicalizePrompt,
+  definePrompt,
   hashPrompt,
   type PromptDocument,
 } from "@codecaine-ai/prompt-kit";
+import { PROMPT_DOCUMENT_ROOT_ID } from "@codecaine-ai/prompt-kit/authoring";
 import { createPromptStore, RENDERED_PROMPT_HEADER } from "../src";
 
 const roots: string[] = [];
@@ -65,6 +67,40 @@ describe("filesystem prompt store", () => {
     expect(JSON.parse(await readFile(join(f.root, "prompt.json"), "utf8"))).toEqual(doc("edited"));
   });
 
+
+  test("inserts a field whose reference ID is already used by another field", async () => {
+    const initial = definePrompt({
+      id: "demo",
+      nodes: [{
+        type: "field",
+        id: "original",
+        label: "Existing tool",
+        value: [{ type: "reference", kind: "tool", name: "search", id: "tool-ref" }],
+      }],
+    });
+    const f = await fixture(initial);
+    const applied = await f.store.applyOps(f.target, {
+      expectedHash: hashPrompt(initial),
+      ops: [{
+        op: "insert_into",
+        parentNodeId: PROMPT_DOCUMENT_ROOT_ID,
+        node: {
+          type: "field",
+          id: "new-field",
+          label: "New tool",
+          value: [{ type: "reference", kind: "tool", name: "lookup", id: "tool-ref" }],
+        },
+      }],
+    });
+
+    if (!applied.ok) throw new Error(applied.detail);
+    const reopened = await f.store.read(f.target);
+    if (!reopened.ok) throw new Error(reopened.detail);
+    expect(reopened.document.nodes).toMatchObject([
+      { id: "original", value: [{ name: "search", id: "tool-ref" }] },
+      { type: "field", label: "New tool", value: [{ type: "reference", kind: "tool", name: "lookup" }] },
+    ]);
+  });
 
   test("returns the exact canonical roundtrip and validates hyphenated variables", async () => {
     const f = await fixture();
