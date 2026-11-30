@@ -11,24 +11,46 @@ import { StrictMode } from "react";
 import { createStudioApi, type StudioPromptDetail } from "./studio-api";
 
 const nativeFetch = Bun.fetch;
+let ownsDom = false;
+let restoreDomUrl: (() => void) | undefined;
 let ui: typeof import("@testing-library/react/pure");
 let App: typeof import("../src/App").App;
 let PromptLab: typeof import("../src/_components/PromptLab").PromptLab;
 
 beforeAll(async () => {
-  GlobalRegistrator.register({ url: "http://localhost/" });
+  ownsDom = !GlobalRegistrator.isRegistered;
+  if (ownsDom) {
+    GlobalRegistrator.register({ url: "http://localhost/" });
+  } else if ("happyDOM" in window && window.happyDOM instanceof DetachedWindowAPI) {
+    const happyDOM = window.happyDOM;
+    const originalUrl = window.location.href;
+    restoreDomUrl = () => happyDOM.setURL(originalUrl);
+    happyDOM.setURL("http://localhost/");
+  }
   await import("../../prompt-kit/react-dedup");
   ui = await import("@testing-library/react/pure");
   ({ App } = await import("../src/App"));
   ({ PromptLab } = await import("../src/_components/PromptLab"));
 });
 
-afterAll(() => GlobalRegistrator.unregister());
+afterAll(async () => {
+  if (ownsDom) await GlobalRegistrator.unregister();
+  restoreDomUrl?.();
+});
 
 test.each([
-  { id: "draft", title: "Draft letter", body: "A draft for the editor." },
-  { id: "café", title: "Café letter", body: "A note for the café." },
-])("marks the opened $title current in the catalog", async ({ id, title, body }) => {
+  { id: "café", suffix: "caf%C3%A9", order: "slash first" },
+  { id: "café", suffix: "caf%C3%A9", order: "plain first" },
+  { id: "café", suffix: "caf%C3%A9", order: "plain only" },
+  { id: "draft", suffix: "draft", order: "slash first" },
+  { id: "draft", suffix: "draft", order: "plain first" },
+  { id: "draft", suffix: "draft", order: "plain only" },
+])("marks only the opened $id current in the catalog ($order)", async ({ id, suffix, order }) => {
+  const plain = { id, path: "letter.json", title: "Plain ID letter", body: "The plain ID document." };
+  const slash = { id: `${id}/`, path: "slash.json", title: "Slash ID letter", body: "The slash ID document." };
+  const rows = order === "slash first" ? [slash, plain] : [plain];
+  if (order === "plain first") rows.push(slash);
+
   const workspace = await mkdtemp(join(tmpdir(), "studio-sidebar-"));
   const api = createStudioApi({ workspace });
   let fixtureAnnotationReads = 0;
@@ -44,15 +66,17 @@ test.each([
   try {
     await writeFile(join(workspace, "codecaine.prompts.json"), JSON.stringify({
       name: "Letters",
-      standalonePrompts: [{ id, path: "letter.json" }],
+      standalonePrompts: rows.map(({ id, path }) => ({ id, path })),
     }));
-    await writeFile(join(workspace, "letter.json"), JSON.stringify({
-      kind: "prompt",
-      schemaVersion: "prompt-kit/v1",
-      id: "letter",
-      title,
-      nodes: [{ type: "paragraph", id: "body", content: [body] }],
-    }));
+    for (const { path, title, body } of rows) {
+      await writeFile(join(workspace, path), JSON.stringify({
+        kind: "prompt",
+        schemaVersion: "prompt-kit/v1",
+        id: path === plain.path ? "letter" : "slash-letter",
+        title,
+        nodes: [{ type: "paragraph", id: "body", content: [body] }],
+      }));
+    }
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
@@ -90,19 +114,25 @@ test.each([
 
       const catalog = ui.render(<App />);
       const navigation = await catalog.findByRole("navigation", { name: "Letters" });
-      const link = ui.within(navigation).getByRole<HTMLAnchorElement>("link", { name: title });
+      const link = ui.within(navigation).getByRole<HTMLAnchorElement>("link", { name: plain.title });
 
       // Studio uses full-page navigation. Remount at the selected anchor's URL.
       happyDOM.setURL(link.href);
+      expect(window.location.pathname.endsWith(`/${suffix}`)).toBe(true);
       catalog.unmount();
       const opened = ui.render(<App />);
-      await opened.findByRole("heading", { level: 1, name: title });
-      await ui.within(opened.getByRole("main")).findByText(body, { exact: true });
-      const current = ui.within(opened.getByRole("navigation", { name: "Letters" })).getByRole("link", { name: title });
-      expect(current.getAttribute("aria-current")).toBe("page");
+      await opened.findByRole("heading", { level: 1, name: plain.title });
+      await ui.within(opened.getByRole("main")).findByText(plain.body, { exact: true });
       await ui.act(async () => { await Promise.all(annotationRequests); });
       expect(escapedRequests).toEqual([]);
       expect(fixtureAnnotationReads).toBeGreaterThan(0);
+
+      const sidebar = ui.within(opened.getByRole("navigation", { name: "Letters" }));
+      const links = sidebar.getAllByRole("link");
+      expect(links.map((row) => row.textContent)).toEqual(rows.map(({ title }) => title));
+      expect(links.map((row) => row.getAttribute("aria-current"))).toEqual(
+        rows.map((row) => row === plain ? "page" : null),
+      );
     } finally {
       try {
         await ui.act(async () => { ui.cleanup(); });
