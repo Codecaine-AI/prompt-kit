@@ -81,36 +81,40 @@ function isPlainSegment(raw: string): boolean {
 export function createStudioApi(options: StudioApiOptions): Middleware {
   const service = options.service ?? ensureDaemon;
 
-  async function catalog(): Promise<StudioPrompt[]> {
+  async function catalog() {
     const discovery = await discoverPromptProjects(options.workspace);
     return discovery.projects.flatMap((project) => project.prompts.map((prompt) => ({
-      key: `${project.id}/${prompt.id}`,
-      projectId: project.id,
-      projectName: project.name,
-      root: project.root,
-      id: prompt.id,
-      title: prompt.title,
-      promptPath: prompt.target.promptPath,
-      declaredVariables: prompt.target.declaredVariables ?? [],
+      target: prompt.target,
+      entry: {
+        key: `${project.id}/${prompt.id}`,
+        projectId: project.id,
+        projectName: project.name,
+        root: project.root,
+        id: prompt.id,
+        title: prompt.title,
+        promptPath: prompt.target.promptPath,
+        declaredVariables: prompt.target.declaredVariables ?? [],
+      } satisfies StudioPrompt,
     })));
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, target: Route): Promise<void> {
     const url = new URL(target.path + target.search, "http://studio.local");
     if (url.pathname === "/api/studio/prompts" && req.method === "GET") {
-      return json(res, 200, { workspace: options.workspace, prompts: await catalog() });
+      return json(res, 200, { workspace: options.workspace, prompts: (await catalog()).map(({ entry }) => entry) });
     }
     if (url.pathname === "/api/studio/prompt" && req.method === "GET") {
-      const entry = (await catalog()).find((prompt) => prompt.key === url.searchParams.get("key"));
-      if (!entry) return json(res, 404, { detail: "prompt not found in the catalog" });
-      const read = await createPromptStore({ root: entry.root }).read({ promptPath: entry.promptPath, declaredVariables: entry.declaredVariables });
+      const match = (await catalog()).find(({ entry }) => entry.key === url.searchParams.get("key"));
+      if (!match) return json(res, 404, { detail: "prompt not found in the catalog" });
+      const { entry, target } = match;
+      const read = await createPromptStore({ root: entry.root }).read({ promptPath: target.promptPath, declaredVariables: target.declaredVariables });
       if (!read.ok) return json(res, 422, { detail: read.detail });
       return json(res, 200, { ...entry, document: read.document, hash: read.hash });
     }
     if (target.kind === "studio") return json(res, 405, { detail: "method not allowed" });
     // The service serves any absolute root. The studio passes on only its own catalog's roots.
     const root = url.searchParams.get("root");
-    if (url.pathname !== "/api/events" && !(await catalog()).some((prompt) => prompt.root === root)) {
+    if (url.pathname !== "/api/events" && !(await catalog()).some(({ entry }) => entry.root === root)) {
       return json(res, 403, { detail: "root is not a project in the studio's catalog" });
     }
     let upstream: PromptService;
