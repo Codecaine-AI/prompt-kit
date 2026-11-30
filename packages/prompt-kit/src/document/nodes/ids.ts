@@ -4,6 +4,7 @@ import type {
   PromptBlockNode,
   PromptInline,
   PromptDocument,
+  PromptNode,
 } from "./types";
 
 /**
@@ -25,14 +26,14 @@ export function collectPromptIds(prompt: PromptDocument): Set<string> {
   return ids;
 }
 
-type IdAssignment = "preserve" | "duplicate";
+type IdAssignment = "preserve" | "duplicate" | { inlineCollisions: ReadonlySet<string> };
 
 export function assignBlockIds(
   node: PromptBlockNode,
   used: Set<string>,
   mode: IdAssignment = "preserve",
 ): PromptBlockNode {
-  const id = (mode === "preserve" ? node.id : undefined) ?? nextPromptNodeId(node.type, used);
+  const id = (mode === "duplicate" ? undefined : node.id) ?? nextPromptNodeId(node.type, used);
   used.add(id);
   const assignChild = (child: PromptBlockNode) => assignBlockIds(child, used, mode);
 
@@ -55,7 +56,7 @@ export function assignBlockIds(
         ...node,
         id,
         children: node.children?.map(assignChild),
-        value: mode === "duplicate" ? copyInlineIds(node.value, used) : node.value,
+        value: assignInlineIds(node.value, used, mode),
       };
     case "example":
       return {
@@ -73,7 +74,7 @@ export function assignBlockIds(
       return {
         ...node,
         id,
-        content: mode === "duplicate" ? copyInlineIds(node.content, used) : node.content,
+        content: assignInlineIds(node.content, used, mode),
       };
     case "codeBlock":
     case "raw":
@@ -89,27 +90,32 @@ export function assignListItemIds(
   used: Set<string>,
   mode: IdAssignment = "preserve",
 ): ListItemNode {
-  const id = (mode === "preserve" ? node.id : undefined) ?? nextPromptNodeId("listItem", used);
+  const id = (mode === "duplicate" ? undefined : node.id) ?? nextPromptNodeId("listItem", used);
   used.add(id);
   return {
     ...node,
     id,
     children: node.children?.map((child) => assignBlockIds(child, used, mode)),
-    content: mode === "duplicate" ? copyInlineIds(node.content, used) : node.content,
+    content: assignInlineIds(node.content, used, mode),
   };
 }
 
-function copyInlineIds(content: PromptInline[], used: Set<string>): PromptInline[] {
+function assignInlineIds(
+  content: PromptInline[],
+  used: Set<string>,
+  mode: IdAssignment,
+): PromptInline[] {
+  if (mode === "preserve") return content;
   return content.map((part) => {
     if (typeof part === "string") return part;
     let copy = part;
-    if (part.id !== undefined) {
+    if (part.id !== undefined && (mode === "duplicate" || mode.inlineCollisions.has(part.id))) {
       const id = nextPromptNodeId(part.type, used);
       used.add(id);
       copy = { ...part, id };
     }
     if (copy.type === "variable" && copy.fallback) {
-      return { ...copy, fallback: copyInlineIds(copy.fallback, used) };
+      return { ...copy, fallback: assignInlineIds(copy.fallback, used, mode) };
     }
     return copy;
   });
@@ -130,18 +136,38 @@ export function prepareBlockForInsert(
   node: PromptBlockNode,
   prompt: PromptDocument,
 ): PromptBlockNode {
-  const used = collectPromptIds(prompt);
+  const occupied = new Set<string>([prompt.id]);
+  visitPrompt(prompt, ({ node }) => {
+    if (node.id) occupied.add(node.id);
+    visitInsertInline(node, (id) => occupied.add(id));
+  });
+  const used = new Set(occupied);
   const nodeIds = collectBlockIds(node);
   const prepared =
     nodeIds.length > 0 && nodeIds.every((id) => !used.has(id))
       ? node
       : stripBlockIds(node);
 
-  // Reserve the IDs that survive stripping before assigning any new ones.
+  // Reserve all retained IDs before assigning replacements.
+  const inlineCollisions = new Set<string>();
   visitBlockNode(prepared, ({ node }) => {
     if (node.id) used.add(node.id);
+    visitInsertInline(node, (id) => {
+      used.add(id);
+      if (occupied.has(id)) inlineCollisions.add(id);
+    });
   });
-  return assignBlockIds(prepared, used);
+  return assignBlockIds(prepared, used, inlineCollisions.size ? { inlineCollisions } : "preserve");
+}
+
+function visitInsertInline(node: PromptNode, visitId: (id: string) => void): void {
+  if (!("type" in node) || (node.type !== "reference" && node.type !== "variable")) return;
+  if (node.id) visitId(node.id);
+  if (node.type === "variable") {
+    for (const part of node.fallback ?? []) {
+      if (typeof part !== "string") visitInsertInline(part, visitId);
+    }
+  }
 }
 
 export function collectBlockIds(node: PromptBlockNode): string[] {
