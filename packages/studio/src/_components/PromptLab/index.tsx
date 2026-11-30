@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRemoteAnnotationStore } from "@codecaine-ai/prompt-kit/annotations";
 import { PromptInlineLab } from "@codecaine-ai/prompt-kit/ui/lab";
 import { fetchPrompt, type LoadedPrompt } from "../../shared/catalog";
@@ -14,10 +14,15 @@ export function PromptLab({ promptKey }: PromptLabProps) {
     fetchPrompt(promptKey).then(setPrompt, (cause: Error) => setError(cause.message));
   }, [promptKey]);
 
+  const latestReload = useRef(0);
+
   // A refresh can update declarations without changing the saved document.
   const reloadPrompt = useCallback(() => {
+    const request = ++latestReload.current;
     fetchPrompt(promptKey).then((next) => {
-      setPrompt((current) => current?.hash === next.hash ? { ...next, document: current.document } : next);
+      if (request === latestReload.current) {
+        setPrompt((current) => current?.hash === next.hash ? { ...next, document: current.document } : next);
+      }
     }, () => {});
   }, [promptKey]);
 
