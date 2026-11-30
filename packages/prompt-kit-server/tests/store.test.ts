@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -144,6 +144,57 @@ describe("filesystem prompt store", () => {
       ok: true,
       change: { changeId: saved.changeId, afterHash: saved.hash, source: "prompt-kit-mcp" },
     });
+  });
+
+  test("returns the latest completed save when matching revisions share a timestamp", async () => {
+    const f = await fixture();
+    const document = doc("provenance");
+    const firstWriter = createPromptStore({
+      root: f.root,
+      failAfterCanonicalCommit: () => {
+        // Finish the first save at the same clock time as the second.
+        setSystemTime(new Date("2026-01-01T00:00:01.000Z"));
+      },
+    });
+    setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+    try {
+      const first = await firstWriter.save(f.target, {
+        document,
+        expectedHash: hashPrompt(doc("before")),
+        source: "prompt-kit-mcp",
+      });
+      if (!first.ok) throw new Error(first.detail);
+
+      const second = await f.store.save(f.target, {
+        document,
+        expectedHash: first.hash,
+        source: "studio",
+      });
+      if (!second.ok) throw new Error(second.detail);
+      expect(second.hash).toBe(first.hash);
+
+      expect(await f.store.readLatestChange(f.target, second.hash)).toEqual({
+        ok: true,
+        change: { changeId: second.changeId, afterHash: second.hash, source: "studio" },
+      });
+
+      const movedRoot = f.root + "-moved";
+      await rename(f.root, movedRoot);
+      roots.push(movedRoot);
+      const movedStore = createPromptStore({ root: movedRoot });
+      const third = await movedStore.save({ ...f.target, renderedPath: "new.md" }, {
+        document,
+        expectedHash: second.hash,
+        source: "after-move",
+      });
+      if (!third.ok) throw new Error(third.detail);
+      expect(await movedStore.readLatestChange(f.target, third.hash)).toEqual({
+        ok: true,
+        change: { changeId: third.changeId, afterHash: third.hash, source: "after-move" },
+      });
+    } finally {
+      setSystemTime();
+    }
   });
 
 
