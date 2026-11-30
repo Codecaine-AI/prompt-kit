@@ -34,7 +34,7 @@ export function App() {
     <AppShell
       appName="Prompt Studio"
       storageKey="prompt-studio.sidebar"
-      sections={resolveNav(navSections(prompts ?? []), pathname)}
+      sections={resolveNav(navSections(prompts ?? []), selected ? promptHref(selected.key) : pathname)}
       title={selected?.title ?? "Prompts"}
       actions={<ThemeToggle />}
       lane="full"
