@@ -1922,17 +1922,17 @@ export function PromptFlowXml({
 									/>
 								);
 							})()}
-						{lines.map((line, index) => {
+						{lines.flatMap((line, index) => {
 							const rowInserts = insertsByRow.get(index);
 							const savedIndex = savedRowIndices?.[index] ?? index;
 							const rowRegions = regionsByStart.get(savedIndex);
 							const rowReplaced = replacedRows.has(savedIndex);
 							if (!rowInserts && !rowRegions && rowReplaced) {
-								return null;
+								return [];
 							}
 							// Clicking a proposal action blurs the editor before the click.
 							// Keep its bar mounted when that blur drops the pending rows.
-							const rowKey = rowRegions ? `staged:${savedIndex}` : `${line.nodeId}:${index}:${line.role}`;
+							const rowKey = rowRegions ? `staged:${savedIndex}` : `row:${line.nodeId}:${index}:${line.role}`;
 							const entry = entriesById.get(line.nodeId);
 							const nodeSelected =
 								paintedSelectionRange !== undefined &&
@@ -1991,15 +1991,16 @@ export function PromptFlowXml({
 								itemMenu !== null &&
 								itemMenu.itemId === line.itemId;
 
-							return (
+							return [
+								// An inline widget can outlive the proposal on its row.
+								...(rowInserts?.map((insert) => (
+									<InlineInsertSlot
+										key={`insert:${insert.key}`}
+										insert={insert}
+										gutterWidth={gutterWidth}
+									/>
+								)) ?? []),
 								<Fragment key={rowKey}>
-									{rowInserts?.map((insert) => (
-										<InlineInsertSlot
-											key={insert.key}
-											insert={insert}
-											gutterWidth={gutterWidth}
-										/>
-									))}
 									{rowRegions?.map((region) => (
 										<StagedRegionView
 											key={region.key}
@@ -2307,8 +2308,8 @@ export function PromptFlowXml({
 									}}
 								/>
 									)}
-								</Fragment>
-							);
+								</Fragment>,
+							];
 						})}
 
 						<InsertionSlot label="Insert text at end" onInsert={() => insertAndEdit("paragraph", prompt.nodes.at(-1)?.id ?? null, "after")} />
