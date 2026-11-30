@@ -148,12 +148,10 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
   }
 
   function mutationValidator(choice: Awaited<ReturnType<typeof selected>>): PromptStoreValidator {
-    return async ({ document }) => {
+    return async () => {
       const declarations = await currentDeclarations(choice);
       if (declarations === undefined) return { ok: false, errors: ["Variable declarations are unknown. Add variables: [] (or the declared names) to the standalone prompt entry."] };
-      const structural = validatePrompt(document, { declaredVariables: declarations });
-      const errors = structural.diagnostics.filter((finding) => finding.severity === "error").map((finding) => `${finding.code}: ${finding.message}`);
-      return errors.length ? { ok: false, errors } : { ok: true, declaredVariables: declarations };
+      return { ok: true, declaredVariables: declarations };
     };
   }
 

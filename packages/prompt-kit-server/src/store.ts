@@ -17,13 +17,13 @@ import {
   canonicalizePrompt,
   hashPrompt,
   renderXmlMarkdown,
-  validatePrompt,
   validatePromptDocumentShape,
   type PromptDocument,
 } from "@codecaine-ai/prompt-kit";
 import { compilePromptEditOps } from "@codecaine-ai/prompt-kit/authoring";
 
 import { confinePath, PathConfinementError } from "./confine";
+import { validateStoredFallbacks } from "./stored-fallbacks";
 import type {
   ApplyPromptOpsInput,
   CreatePromptStoreOptions,
@@ -295,9 +295,13 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
   ): Promise<PromptMutationResult> {
     let committed = false;
     try {
+      // Undo can restore the exact before-image of a verified journal entry.
+      // Other writes can only carry forward violations from the locked revision.
+      const stored = meta.undoOf ? inputDocument : current.document;
       const prepared = prepareDocument(
         inputDocument,
         meta.validate ? undefined : target.target.declaredVariables,
+        stored,
       );
       if (!prepared.ok) return prepared.failure;
       const document = prepared.document;
@@ -330,9 +334,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         if (validation?.rendered !== undefined) rendered = validation.rendered;
         const effectiveDeclarations =
           validation?.declaredVariables ?? target.target.declaredVariables;
-        const finalValidation = validatePrompt(document, {
-          declaredVariables: effectiveDeclarations,
-        });
+        const finalValidation = validateStoredFallbacks(document, effectiveDeclarations, stored);
         const finalErrors = finalValidation.diagnostics
           .filter((diagnostic) => diagnostic.severity === "error")
           .map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`);
@@ -488,8 +490,9 @@ async function resolveTarget(
 }
 
 function prepareDocument(
-  value: PromptDocument,
-  declaredVariables?: string[],
+  value: unknown,
+  declaredVariables: string[] | undefined,
+  stored: PromptDocument | "on-disk",
 ):
   | { ok: true; document: PromptDocument }
   | { ok: false; failure: PromptStoreFailure } {
@@ -506,8 +509,12 @@ function prepareDocument(
   // Round-trip canonical bytes before validation and return. This ensures the
   // in-memory object, hash, journal, and persisted JSON describe one exact value
   // even when an input object carried unknown properties.
-  const document = JSON.parse(canonicalizePrompt(value)) as PromptDocument;
-  const validation = validatePrompt(document, { declaredVariables });
+  const document = JSON.parse(canonicalizePrompt(value as PromptDocument)) as PromptDocument;
+  const validation = validateStoredFallbacks(
+    document,
+    declaredVariables,
+    stored === "on-disk" ? document : stored,
+  );
   if (!validation.ok) {
     const errors = validation.diagnostics
       .filter((item) => item.severity === "error")
@@ -549,7 +556,7 @@ async function loadPrompt(
       status: 422,
     });
   }
-  const prepared = prepareDocument(parsed as PromptDocument, declaredVariables);
+  const prepared = prepareDocument(parsed, declaredVariables, "on-disk");
   if (!prepared.ok) {
     throw Object.assign(new Error(prepared.failure.detail), {
       storeCode: prepared.failure.code,

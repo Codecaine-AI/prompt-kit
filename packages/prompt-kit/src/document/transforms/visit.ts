@@ -24,7 +24,7 @@ export function visitPrompt(
   { includeFallbacks = false }: { includeFallbacks?: boolean } = {},
 ): void {
   const visit = includeFallbacks ? visitWithFallbacks : visitor;
-  visit({ node: prompt, path: [] });
+  visitor({ node: prompt, path: [] });
   prompt.nodes.forEach((node, index) => {
     visitBlockNode(node, visit, prompt, ["nodes", index]);
   });
