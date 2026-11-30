@@ -645,7 +645,7 @@ export function PromptFlowXml({
 		prompt,
 		onPromptChange,
 		isStagedEditRow: (row) => {
-			if (replacedRows.has(savedRowIndices?.[row] ?? row)) return true;
+			if (protectedRows.has(savedRowIndices?.[row] ?? row)) return true;
 			const line = lines[row];
 			return line !== undefined && (
 				stagedChangedIds.has(line.nodeId) ||
@@ -1609,9 +1609,10 @@ export function PromptFlowXml({
 	// every row in their range; inserts render above their row. First region
 	// to claim a row wins — overlapping regions indicate a host bug and the
 	// later one is dropped rather than double-rendering rows.
-	const { regionsByStart, replacedRows, stagedChangedIds } = useMemo(() => {
+	const { regionsByStart, replacedRows, protectedRows, stagedChangedIds } = useMemo(() => {
 		const byStart = new Map<number, PromptFlowStagedRegion[]>();
 		const replaced = new Set<number>();
+		const protectedRows = new Set<number>();
 		const changedIds = new Set<string>();
 		for (const region of stagedRegions ?? []) {
 			if (region.rowStart > region.rowEnd) continue;
@@ -1619,10 +1620,8 @@ export function PromptFlowXml({
 			for (const id of region.changedIds ?? []) changedIds.add(id);
 			let overlaps = false;
 			for (let row = region.rowStart; row <= region.rowEnd; row += 1) {
-				if (replaced.has(row)) {
-					overlaps = true;
-					break;
-				}
+				protectedRows.add(row);
+				if (replaced.has(row)) overlaps = true;
 			}
 			if (overlaps) continue;
 			const bucket = byStart.get(region.rowStart) ?? [];
@@ -1632,7 +1631,7 @@ export function PromptFlowXml({
 				replaced.add(row);
 			}
 		}
-		return { regionsByStart: byStart, replacedRows: replaced, stagedChangedIds: changedIds };
+		return { regionsByStart: byStart, replacedRows: replaced, protectedRows, stagedChangedIds: changedIds };
 	}, [stagedRegions]);
 	const savedRowIndices = useMemo(() => {
 		if (!pending) return undefined;
