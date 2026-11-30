@@ -1,6 +1,7 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { DetachedWindowAPI } from "happy-dom";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -57,12 +58,17 @@ test.each([
     if (!address || typeof address === "string") throw new Error("Studio did not start on loopback");
 
     const origin = `http://127.0.0.1:${address.port}`;
+    if (!("happyDOM" in window) || !(window.happyDOM instanceof DetachedWindowAPI)) {
+      throw new Error("Studio sidebar requires a Happy DOM window");
+    }
+    const happyDOM = window.happyDOM;
     const originalUrl = window.location.href;
     const originalFetch = globalThis.fetch;
     const originalEventSource = Object.getOwnPropertyDescriptor(globalThis, "EventSource");
     const escapedRequests: string[] = [];
     const annotationRequests: Promise<Response>[] = [];
     try {
+      happyDOM.setURL(origin);
       globalThis.fetch = Object.assign(
         (input: string | URL | Request, init?: RequestInit) => {
           const url = new URL(input instanceof Request ? input.url : input, origin);
@@ -86,7 +92,7 @@ test.each([
       const link = ui.within(navigation).getByRole<HTMLAnchorElement>("link", { name: title });
 
       // Studio uses full-page navigation. Remount at the selected anchor's URL.
-      window.history.pushState(null, "", link.href);
+      happyDOM.setURL(link.href);
       catalog.unmount();
       const opened = ui.render(<App />);
       await opened.findByRole("heading", { level: 1, name: title });
@@ -97,15 +103,20 @@ test.each([
       expect(escapedRequests).toEqual([]);
       expect(fixtureAnnotationReads).toBeGreaterThan(0);
     } finally {
-      await ui.act(async () => { ui.cleanup(); });
-      globalThis.fetch = originalFetch;
-      if (originalEventSource) Object.defineProperty(globalThis, "EventSource", originalEventSource);
-      else Reflect.deleteProperty(globalThis, "EventSource");
-      window.history.replaceState(null, "", originalUrl);
+      try {
+        await ui.act(async () => { ui.cleanup(); });
+      } finally {
+        globalThis.fetch = originalFetch;
+        if (originalEventSource) Object.defineProperty(globalThis, "EventSource", originalEventSource);
+        else Reflect.deleteProperty(globalThis, "EventSource");
+        happyDOM.setURL(originalUrl);
+      }
     }
   } finally {
-    server.close();
-    server.closeAllConnections();
+    await new Promise<void>((closed) => {
+      server.close(() => closed());
+      server.closeAllConnections();
+    });
     await rm(workspace, { recursive: true, force: true });
   }
 });
