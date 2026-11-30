@@ -1,4 +1,5 @@
 import type { StudioPrompt, StudioPromptDetail } from "../../server/studio-api";
+import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "./catalog-paths";
 
 export type { StudioPrompt };
 export type { StudioPromptDetail as LoadedPrompt };
@@ -19,5 +20,5 @@ async function getJson<T>(path: string): Promise<T> {
   return body;
 }
 
-export const fetchCatalog = () => getJson<{ workspace: string; prompts: StudioPrompt[] }>("/api/studio/prompts");
-export const fetchPrompt = (key: string) => getJson<StudioPromptDetail>(`/api/studio/prompt?key=${encodeURIComponent(key)}`);
+export const fetchCatalog = () => getJson<{ workspace: string; prompts: StudioPrompt[] }>(STUDIO_CATALOG_PATH);
+export const fetchPrompt = (key: string) => getJson<StudioPromptDetail>(`${STUDIO_PROMPT_PATH}?key=${encodeURIComponent(key)}`);

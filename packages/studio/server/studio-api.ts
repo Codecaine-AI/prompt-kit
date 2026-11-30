@@ -2,6 +2,7 @@ import { request as httpRequest, type IncomingMessage, type ServerResponse } fro
 import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { discoverPromptProjects, ensureDaemon } from "@codecaine-ai/prompt-kit-mcp";
 import { createPromptStore } from "@codecaine-ai/prompt-kit-server";
+import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "../src/shared/catalog-paths";
 
 /**
  * The studio's server half, a connect-style middleware that Vite mounts in
@@ -47,7 +48,7 @@ export type StudioPromptDetail = Omit<StudioPrompt, "declaredVariables"> & {
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
 
-const STUDIO_PATHS = new Set(["/api/studio/prompts", "/api/studio/prompt"]);
+const STUDIO_PATHS = new Set<string>([STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH]);
 /** The Prompt service's annotation and event routes (annotation-routes.ts), and nothing else. */
 const PROXY_PATH = /^\/api\/(?:events|annotations(?:\/([A-Za-z0-9._~%-]+)\/(?:replies|resolve|thread))?)$/;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -107,10 +108,10 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
 
   async function handle(req: IncomingMessage, res: ServerResponse, target: Route): Promise<void> {
     const url = new URL(target.path + target.search, "http://studio.local");
-    if (url.pathname === "/api/studio/prompts" && req.method === "GET") {
+    if (url.pathname === STUDIO_CATALOG_PATH && req.method === "GET") {
       return json(res, 200, { workspace: options.workspace, prompts: (await catalog()).map(({ entry }) => entry) });
     }
-    if (url.pathname === "/api/studio/prompt" && req.method === "GET") {
+    if (url.pathname === STUDIO_PROMPT_PATH && req.method === "GET") {
       const match = (await catalog()).find(({ entry }) => entry.key === url.searchParams.get("key"));
       if (!match) return json(res, 404, { detail: "prompt not found in the catalog" });
       const { entry, target } = match;
