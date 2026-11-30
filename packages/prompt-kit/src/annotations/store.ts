@@ -5,6 +5,7 @@
  * straight into `useSyncExternalStore`.
  */
 
+import { createOpenAnnotation } from "./create-open-annotation";
 import type {
   AnnotationReply,
   PromptAnnotation,
@@ -64,15 +65,7 @@ export function createAnnotationStore(
 
   return {
     add(input) {
-      const annotation: PromptAnnotation = {
-        id: crypto.randomUUID(),
-        target: input.target,
-        body: input.body,
-        intent: input.intent,
-        author: input.author,
-        status: "open",
-        createdAt: new Date().toISOString(),
-      };
+      const annotation = createOpenAnnotation(input);
       commit([...doc.annotations, annotation]);
       return annotation;
     },

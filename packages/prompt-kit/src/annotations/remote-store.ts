@@ -9,6 +9,7 @@
  * no other write is queued.
  */
 
+import { createOpenAnnotation } from "./create-open-annotation";
 import type { AnnotationReply, PromptAnnotation, PromptAnnotationsDocument } from "./schema";
 import type { PromptAnnotationStore } from "./store";
 
@@ -114,15 +115,7 @@ export function createRemoteAnnotationStore(
     load,
     flush: () => queue,
     add(input) {
-      const annotation: PromptAnnotation = {
-        id: crypto.randomUUID(),
-        target: input.target,
-        body: input.body,
-        intent: input.intent,
-        author: input.author,
-        status: "open",
-        createdAt: new Date().toISOString(),
-      };
+      const annotation = createOpenAnnotation(input);
       send("POST", "", { id: annotation.id, target: input.target, body: input.body, intent: input.intent, author: input.author });
       commit([...doc.annotations, annotation]);
       return annotation;
