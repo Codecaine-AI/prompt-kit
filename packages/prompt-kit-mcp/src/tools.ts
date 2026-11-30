@@ -9,7 +9,7 @@ import {
 import { validatePrompt } from "@codecaine-ai/prompt-kit";
 import {
   confinePath, createPromptAnnotationFileStore, createPromptStore,
-  type PromptAnnotationFailure, type PromptAnnotationFileStore, type PromptStore, type PromptStoreFailure,
+  type PromptAnnotationFailure, type PromptAnnotationFileStore, type PromptStore, type PromptStoreFailure, type PromptStoreValidator,
 } from "@codecaine-ai/prompt-kit-server";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -148,6 +148,16 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     throw new Error("The current agent variables declaration must be an object or array of names.");
   }
 
+  function mutationValidator(choice: Awaited<ReturnType<typeof selected>>): PromptStoreValidator {
+    return async ({ document }) => {
+      const declarations = await currentDeclarations(choice);
+      if (declarations === undefined) return { ok: false, errors: ["Variable declarations are unknown. Add variables: [] (or the declared names) to the standalone prompt entry."] };
+      const structural = validatePrompt(document, { declaredVariables: declarations });
+      const errors = structural.diagnostics.filter((finding) => finding.severity === "error").map((finding) => `${finding.code}: ${finding.message}`);
+      return errors.length ? { ok: false, errors } : { ok: true, declaredVariables: declarations };
+    };
+  }
+
   return [
     tool("prompts_read", "Read the normalized prompt, production render, current hash, stable address map, declarations, profile, and findings. Use hash as expected_hash for edits.", schema(targetProperties), async (raw) => {
       const args = exact(raw, ["project", "prompt_id"]);
@@ -168,13 +178,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
       const profile = context.profileForTask?.(args.task_id as string, choice.prompt.profile) ?? choice.prompt.profile;
       const changed = await choice.store.applyOps(choice.prompt.target, {
         ops: parsed.ops as PromptEditOp[], expectedHash: args.expected_hash as string, source: "prompt-kit-mcp",
-        validate: async ({ document }) => {
-          const declarations = await currentDeclarations(choice);
-          if (declarations === undefined) return { ok: false as const, errors: ["Variable declarations are unknown. Add variables: [] (or the declared names) to the standalone prompt entry."] };
-          const structural = validatePrompt(document, { declaredVariables: declarations });
-          const errors = structural.diagnostics.filter((finding) => finding.severity === "error").map((finding) => `${finding.code}: ${finding.message}`);
-          return errors.length ? { ok: false as const, errors } : { ok: true as const, declaredVariables: declarations };
-        },
+        validate: mutationValidator(choice),
       });
       if (!changed.ok) return storeFailure(changed);
       context.onMutation?.({ taskId: args.task_id as string, projectId: choice.projectId, promptId: choice.promptId, hash: changed.hash });
@@ -188,13 +192,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
       const profile = context.profileForTask?.(args.task_id as string, choice.prompt.profile) ?? choice.prompt.profile;
       const undone = await choice.store.undo(choice.prompt.target, {
         changeId: args.change_id as string, expectedHash: args.expected_hash as string, source: "prompt-kit-mcp",
-        validate: async ({ document }) => {
-          const declarations = await currentDeclarations(choice);
-          if (declarations === undefined) return { ok: false as const, errors: ["Variable declarations are unknown. Add variables: [] (or the declared names) to the standalone prompt entry."] };
-          const structural = validatePrompt(document, { declaredVariables: declarations });
-          const errors = structural.diagnostics.filter((finding) => finding.severity === "error").map((finding) => `${finding.code}: ${finding.message}`);
-          return errors.length ? { ok: false as const, errors } : { ok: true as const, declaredVariables: declarations };
-        },
+        validate: mutationValidator(choice),
       });
       if (!undone.ok) return storeFailure(undone);
       context.onMutation?.({ taskId: args.task_id as string, projectId: choice.projectId, promptId: choice.promptId, hash: undone.hash });
