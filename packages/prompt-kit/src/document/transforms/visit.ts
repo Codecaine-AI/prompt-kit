@@ -7,7 +7,6 @@ import type {
   PromptInline,
   PromptNode,
   SectionNode,
-  VariableReferenceNode,
 } from "../nodes/types";
 
 export interface VisitEntry {
@@ -18,11 +17,25 @@ export interface VisitEntry {
 
 export type Visitor = (entry: VisitEntry) => void;
 
-export function visitPrompt(prompt: PromptDocument, visitor: Visitor): void {
-  visitor({ node: prompt, path: [] });
+/** Walks the document in pre-order. Opt in to visit inline fallback content. */
+export function visitPrompt(
+  prompt: PromptDocument,
+  visitor: Visitor,
+  { includeFallbacks = false }: { includeFallbacks?: boolean } = {},
+): void {
+  const visit = includeFallbacks ? visitWithFallbacks : visitor;
+  visit({ node: prompt, path: [] });
   prompt.nodes.forEach((node, index) => {
-    visitBlockNode(node, visitor, prompt, ["nodes", index]);
+    visitBlockNode(node, visit, prompt, ["nodes", index]);
   });
+
+  function visitWithFallbacks(entry: VisitEntry): void {
+    visitor(entry);
+    const { node, path } = entry;
+    if ("type" in node && node.type === "variable" && node.fallback) {
+      visitInline(node.fallback, visitWithFallbacks, node, [...path, "fallback"]);
+    }
+  }
 }
 
 export function visitBlockNode(
@@ -116,7 +129,7 @@ function visitInline(
   content.forEach((part, index) => {
     if (typeof part !== "string") {
       visitor({
-        node: part as VariableReferenceNode,
+        node: part,
         parent,
         path: [...path, index],
       });

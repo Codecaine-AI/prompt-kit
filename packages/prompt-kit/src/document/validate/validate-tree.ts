@@ -41,7 +41,7 @@ export function validatePrompt(
 
   visitPrompt(prompt, (entry) => {
     validateNode(entry.node, entry.path, diagnostics, ids, declaredVariables);
-  });
+  }, { includeFallbacks: true });
 
   for (const [id, firstPath] of ids.entries()) {
     const matches = collectIdPaths(prompt, id);
@@ -118,6 +118,6 @@ function collectIdPaths(
     if ("id" in entry.node && entry.node.id === id) {
       paths.push(entry.path);
     }
-  });
+  }, { includeFallbacks: true });
   return paths;
 }
