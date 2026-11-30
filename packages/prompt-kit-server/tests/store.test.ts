@@ -164,6 +164,31 @@ describe("filesystem prompt store", () => {
     if (latest.ok) expect(latest.change?.changeId).toBe(saved.changeId);
   });
 
+  test("latest provenance survives a render-path change after a restored revision", async () => {
+    const f = await fixture();
+    const promptFile = join(f.root, f.target.promptPath);
+    const backup = await readFile(promptFile);
+    const interrupted = createPromptStore({
+      root: f.root,
+      failAfterCanonicalCommit: () => { throw new Error("interrupted render"); },
+    });
+    const beforeHash = hashPrompt(doc("before"));
+    expect(await interrupted.save(f.target, {
+      expectedHash: beforeHash, document: doc("interrupted"),
+    })).toMatchObject({ ok: false, committed: true });
+
+    await writeFile(promptFile, backup);
+    const saved = await f.store.save(f.target, {
+      expectedHash: beforeHash, document: doc("current"), source: "studio",
+    });
+    expect(JSON.parse(await readFile(promptFile, "utf8"))).toEqual(doc("current"));
+    if (!saved.ok) throw new Error(saved.detail);
+    const moved = { ...f.target, renderedPath: "generated/system.md" };
+    expect(await f.store.readLatestChange(moved, saved.hash)).toEqual({
+      ok: true, change: { changeId: saved.changeId, afterHash: saved.hash, source: "studio" },
+    });
+  });
+
   test("concurrent saves with one expected hash produce one winner and one conflict", async () => {
     const f = await fixture();
     const current = hashPrompt(doc("before"));
