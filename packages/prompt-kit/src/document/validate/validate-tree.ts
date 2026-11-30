@@ -16,7 +16,7 @@ export function validatePrompt(
   options: ValidatePromptOptions = {},
 ): PromptValidationResult {
   const diagnostics: PromptDiagnostic[] = [];
-  const ids = new Map<string, Array<string | number>>();
+  const ids = new Map<string, { firstPath: Array<string | number>; count: number }>();
   const declaredVariables = options.declaredVariables
     ? new Set(options.declaredVariables)
     : undefined;
@@ -40,12 +40,20 @@ export function validatePrompt(
   }
 
   visitPrompt(prompt, (entry) => {
-    validateNode(entry.node, entry.path, diagnostics, ids, declaredVariables);
+    const { node, path } = entry;
+    if ("id" in node && node.id) {
+      const seen = ids.get(node.id);
+      if (seen) {
+        seen.count += 1;
+      } else {
+        ids.set(node.id, { firstPath: path, count: 1 });
+      }
+    }
+    validateNode(node, path, diagnostics, declaredVariables);
   }, { includeFallbacks: true });
 
-  for (const [id, firstPath] of ids.entries()) {
-    const matches = collectIdPaths(prompt, id);
-    if (matches.length > 1) {
+  for (const [id, { firstPath, count }] of ids) {
+    if (count > 1) {
       diagnostics.push({
         severity: "error",
         code: "duplicate_node_id",
@@ -66,13 +74,8 @@ function validateNode(
   node: PromptNode,
   path: Array<string | number>,
   diagnostics: PromptDiagnostic[],
-  ids: Map<string, Array<string | number>>,
   declaredVariables: Set<string> | undefined,
 ): void {
-  if ("id" in node && node.id) {
-    if (!ids.has(node.id)) ids.set(node.id, path);
-  }
-
   if ("type" in node && node.type === "section" && !isXmlName(node.tag)) {
     diagnostics.push({
       severity: "error",
@@ -107,17 +110,4 @@ function validateNode(
       nodeId: node.id,
     });
   }
-}
-
-function collectIdPaths(
-  prompt: PromptDocument,
-  id: string,
-): Array<Array<string | number>> {
-  const paths: Array<Array<string | number>> = [];
-  visitPrompt(prompt, (entry) => {
-    if ("id" in entry.node && entry.node.id === id) {
-      paths.push(entry.path);
-    }
-  }, { includeFallbacks: true });
-  return paths;
 }
