@@ -50,10 +50,12 @@ test.each([
   { owner: "retired", showsError: false },
   { owner: "current", showsError: true },
   { owner: "superseded read on the same", showsError: false },
-])("Studio handles an annotation read failure from the $owner Lab", async ({ owner, showsError }) => {
+  { owner: "same Lab after a discarded refresh", showsError: true },
+])("Studio handles an annotation read failure ($owner)", async ({ owner, showsError }) => {
   const retired = Promise.withResolvers<Response>();
   const current = Promise.withResolvers<Response>();
-  const sameRevision = owner === "superseded read on the same";
+  const discardedRefresh = owner === "same Lab after a discarded refresh";
+  const sameRevision = discardedRefresh || owner === "superseded read on the same";
   const visibleText = sameRevision ? "Initial draft text" : "Refreshed draft text";
   const reads = sameRevision
     ? [retired.promise, current.promise]
@@ -62,6 +64,11 @@ test.each([
     revision("initial", "Initial draft text"),
     revision(sameRevision ? "initial" : "latest", visibleText),
   ];
+
+  if (discardedRefresh) {
+    reads.push(Promise.resolve(Response.json({ detail: "Latest refresh failed" }, { status: 503 })));
+    details.push(revision("initial", visibleText));
+  }
 
   class LocalEvents {
     onmessage?: (event: MessageEvent) => void;
@@ -107,16 +114,17 @@ test.each([
     const view = ui.render(<PromptLab promptKey={promptKey} />);
     await ui.act(async () => {});
     expect(view.getByText("Initial draft text")).toBeTruthy();
-    expect(reads).toHaveLength(sameRevision ? 1 : 2);
+    expect(reads).toHaveLength(sameRevision && !discardedRefresh ? 1 : 2);
     const firstStream = streams.find((stream) => !stream.closed);
     if (!firstStream) throw new Error("The initial Lab did not open an event stream");
 
     await ui.act(async () => { firstStream.publish(); });
+    if (discardedRefresh) await ui.act(async () => { firstStream.publish(); });
     expect(view.getByText(visibleText)).toBeTruthy();
     expect(firstStream.closed).toBe(!sameRevision);
     expect(reads).toHaveLength(0);
 
-    const [successfulRead, failedRead] = showsError ? [retired, current] : [current, retired];
+    const [successfulRead, failedRead] = showsError && !discardedRefresh ? [retired, current] : [current, retired];
     await ui.act(async () => { successfulRead.resolve(annotations()); });
     expect(view.getByText(visibleText)).toBeTruthy();
 
