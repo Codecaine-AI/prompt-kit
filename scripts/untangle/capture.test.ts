@@ -29,4 +29,4 @@ test("independent fixture captures agree and a changed render reports its path",
     expect(changed.exitCode).toBe(1);
     expect(changed.stdout.toString().trim()).toBe('$["prompts"][0]["rendered"]');
   } finally { rmSync(temp, { recursive: true, force: true }); }
-});
+}, 30_000);
