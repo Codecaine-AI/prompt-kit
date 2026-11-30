@@ -13,6 +13,7 @@ import type {
   PromptAnnotationsDocument,
   PromptAnnotationTarget,
 } from "./schema";
+import { appendAnnotationReply, resolveAnnotation } from "./update-annotation";
 
 export type AnnotationStoreAddInput = {
   target: PromptAnnotationTarget;
@@ -72,11 +73,7 @@ export function createAnnotationStore(
     resolve(id, resolution) {
       const existing = doc.annotations.find((annotation) => annotation.id === id);
       if (!existing) return undefined;
-      const updated: PromptAnnotation = {
-        ...existing,
-        status: "resolved",
-        ...(resolution !== undefined ? { resolution } : {}),
-      };
+      const updated = resolveAnnotation(existing, resolution);
       commit(
         doc.annotations.map((annotation) =>
           annotation.id === id ? updated : annotation,
@@ -95,10 +92,7 @@ export function createAnnotationStore(
         body: input.body,
         createdAt: new Date().toISOString(),
       };
-      const updated: PromptAnnotation = {
-        ...existing,
-        replies: [...(existing.replies ?? []), reply],
-      };
+      const updated = appendAnnotationReply(existing, reply);
       commit(
         doc.annotations.map((annotation) =>
           annotation.id === annotationId ? updated : annotation,

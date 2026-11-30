@@ -12,6 +12,7 @@
 import { createOpenAnnotation } from "./create-open-annotation";
 import type { AnnotationReply, PromptAnnotation, PromptAnnotationsDocument } from "./schema";
 import type { PromptAnnotationStore } from "./store";
+import { appendAnnotationReply, resolveAnnotation } from "./update-annotation";
 
 export type RemoteAnnotationStoreOptions = {
   /** Origin (and optional prefix) that serves `/api/annotations`. */
@@ -123,7 +124,7 @@ export function createRemoteAnnotationStore(
     resolve(id, resolution) {
       const existing = doc.annotations.find((annotation) => annotation.id === id);
       if (!existing) return undefined;
-      const updated: PromptAnnotation = { ...existing, status: "resolved", ...(resolution !== undefined ? { resolution } : {}) };
+      const updated = resolveAnnotation(existing, resolution);
       send("POST", `/${encodeURIComponent(id)}/resolve`, resolution !== undefined ? { resolution } : {});
       replace(id, updated);
       return updated;
@@ -133,7 +134,7 @@ export function createRemoteAnnotationStore(
       if (!existing) return undefined;
       const reply: AnnotationReply = { id: crypto.randomUUID(), author: input.author, body: input.body, createdAt: new Date().toISOString() };
       send("POST", `/${encodeURIComponent(annotationId)}/replies`, { id: reply.id, author: input.author, body: input.body });
-      replace(annotationId, { ...existing, replies: [...(existing.replies ?? []), reply] });
+      replace(annotationId, appendAnnotationReply(existing, reply));
       return reply;
     },
     list: () => doc.annotations,
