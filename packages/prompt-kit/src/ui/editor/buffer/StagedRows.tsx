@@ -20,6 +20,8 @@ export interface PromptFlowStagedRegion {
 	/** Inclusive row range in the saved line model this region replaces. */
 	rowStart: number;
 	rowEnd: number;
+	/** Source IDs touched by the proposal, including when its range overlaps another. */
+	changedIds?: readonly string[];
 	delLines: string[];
 	addLines: string[];
 	bar?: ReactNode;

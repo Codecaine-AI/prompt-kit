@@ -1437,6 +1437,7 @@ export function PromptInlineLab({
         key: `proposal:${proposal.transactionId}`,
         rowStart: plan.rowStart,
         rowEnd: plan.rowEnd,
+        changedIds: proposal.changedIds,
         delLines: plan.delLines,
         addLines: plan.addLines,
         bar: (

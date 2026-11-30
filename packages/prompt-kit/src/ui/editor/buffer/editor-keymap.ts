@@ -64,6 +64,7 @@ export interface EditorKeyContext {
 	entriesById: ReadonlyMap<string, PromptEditorTreeEntry>;
 	prompt: PromptDocument;
 	onPromptChange: PromptFlowChangeHandler;
+	isStagedEditRow?: (row: number) => boolean;
 	/**
 	 * Moves the edit target. The surface remounts the editor for every move, so
 	 * `caret` is applied exactly once, on mount, with focus already restored.
@@ -329,10 +330,14 @@ function landAfterRemoval(
 }
 
 function applyDeleteForward(line: XmlLine, context: EditorKeyContext): void {
-	const { lines, entriesById, prompt, onPromptChange, moveEdit } = context;
+	const { lines, entriesById, prompt, onPromptChange, isStagedEditRow, moveEdit } = context;
 	const points = collectEditPoints(lines);
 	const index = currentPointIndex(points, line);
-	if (index < 0) return;
+	const current = points[index];
+	const next = points[index + 1];
+	if (!current || !next) return;
+	// Check the immediate neighbor before resolving the merge.
+	if (isStagedEditRow?.(current.row) || isStagedEditRow?.(next.row)) return;
 
 	const resolution = resolveDeleteForward(lines, points, index, entriesById);
 
