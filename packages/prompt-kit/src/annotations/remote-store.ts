@@ -27,8 +27,8 @@ export type RemoteAnnotationStoreOptions = {
 };
 
 export type RemotePromptAnnotationStore = PromptAnnotationStore & {
-  /** Replaces local state with the server's annotations for this prompt. */
-  load(): Promise<void>;
+  /** Calls onApplied when this read replaces local state with the server annotations. */
+  load(onApplied?: () => void): Promise<void>;
   /** Resolves when every queued write has reached the server. */
   flush(): Promise<void>;
 };
@@ -71,21 +71,24 @@ export function createRemoteAnnotationStore(
   }
 
   /** Adopts the server state unless a write was queued or a newer load started while the GET was in flight. */
-  async function refresh(): Promise<void> {
+  async function refresh(onApplied?: () => void): Promise<void> {
     const started = writes;
     const generation = ++loads;
     const { annotations } = await request("GET", "");
-    if (writes === started && generation === loads) commit(annotations);
+    if (writes === started && generation === loads) {
+      commit(annotations);
+      onApplied?.();
+    }
   }
 
   /** Waits for queued writes to land, including ones queued while it waited, then adopts the server state. */
-  async function load(): Promise<void> {
+  async function load(onApplied?: () => void): Promise<void> {
     let waited: Promise<void>;
     do {
       waited = queue;
       await waited.catch(() => {});
     } while (waited !== queue);
-    await refresh();
+    await refresh(onApplied);
   }
 
   /** Queue before notifying subscribers so their writes follow this one. */

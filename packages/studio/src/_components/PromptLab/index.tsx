@@ -59,7 +59,7 @@ function LoadedLab({ prompt, onError, onPromptChanged }: { prompt: LoadedPrompt;
     events.onmessage = (message) => {
       const event = JSON.parse(message.data) as { root?: string; path?: string };
       if (event.root !== prompt.root || event.path !== prompt.promptPath) return;
-      void store.load().then(() => { showInitialReadError = false; }, () => {});
+      void store.load(() => { showInitialReadError = false; }).catch(() => {});
       onPromptChanged();
     };
     return () => {
