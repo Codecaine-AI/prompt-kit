@@ -15,7 +15,6 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 
 import {
   canonicalizePrompt,
-  ensurePromptNodeIds,
   hashPrompt,
   renderXmlMarkdown,
   validatePrompt,
@@ -507,9 +506,7 @@ function prepareDocument(
   // Round-trip canonical bytes before validation and return. This ensures the
   // in-memory object, hash, journal, and persisted JSON describe one exact value
   // even when an input object carried unknown properties.
-  const document = JSON.parse(
-    canonicalizePrompt(ensurePromptNodeIds(value)),
-  ) as PromptDocument;
+  const document = JSON.parse(canonicalizePrompt(value)) as PromptDocument;
   const validation = validatePrompt(document, { declaredVariables });
   if (!validation.ok) {
     const errors = validation.diagnostics
