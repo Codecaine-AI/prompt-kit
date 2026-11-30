@@ -17,7 +17,7 @@ export function ensurePromptNodeIds(prompt: PromptDocument): PromptDocument {
 }
 
 export function collectPromptIds(prompt: PromptDocument): Set<string> {
-  const ids = new Set<string>();
+  const ids = new Set<string>([prompt.id]);
   const visit = (node: PromptNode) => {
     if ("id" in node && node.id) ids.add(node.id);
     if ("type" in node) {
