@@ -6,7 +6,7 @@ import { ThemeToggle } from "./_components/ThemeToggle";
 import { fetchCatalog, promptHref, promptKeyFromPath, type StudioPrompt } from "./shared/catalog";
 
 /** One nav section per catalog project, one row per prompt. */
-function navSections(prompts: StudioPrompt[]): NavSection[] {
+function navSections(prompts: StudioPrompt[], selected: StudioPrompt | undefined): NavSection[] {
   const projects = new Map<string, NavSection>();
   for (const prompt of prompts) {
     let section = projects.get(prompt.projectId);
@@ -14,7 +14,13 @@ function navSections(prompts: StudioPrompt[]): NavSection[] {
       section = { id: prompt.projectId, label: prompt.projectName, showHeading: true, items: [] };
       projects.set(prompt.projectId, section);
     }
-    section.items.push({ id: prompt.key, label: prompt.title, href: promptHref(prompt.key), icon: <FileText aria-hidden="true" /> });
+    section.items.push({
+      id: prompt.key,
+      label: prompt.title,
+      href: promptHref(prompt.key),
+      icon: <FileText aria-hidden="true" />,
+      current: prompt === selected,
+    });
   }
   return [...projects.values()];
 }
@@ -30,11 +36,12 @@ export function App() {
   }, []);
 
   const selected = prompts?.find((prompt) => prompt.key === key);
+  const sections = navSections(prompts ?? [], selected);
   return (
     <AppShell
       appName="Prompt Studio"
       storageKey="prompt-studio.sidebar"
-      sections={resolveNav(navSections(prompts ?? []), selected ? promptHref(selected.key) : pathname)}
+      sections={selected ? sections : resolveNav(sections, pathname)}
       title={selected?.title ?? "Prompts"}
       actions={<ThemeToggle />}
       lane="full"
