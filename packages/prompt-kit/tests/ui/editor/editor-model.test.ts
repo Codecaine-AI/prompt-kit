@@ -14,9 +14,19 @@ import {
   PROMPT_KIT_SCHEMA_VERSION,
   definePrompt,
   renderXmlMarkdown,
+  validatePrompt,
 } from "../../../src";
 
 describe("prompt editor model", () => {
+  test("opening a valid prompt preserves ID uniqueness", () => {
+    const prompt = definePrompt({
+      id: "node-paragraph-1",
+      nodes: [{ type: "paragraph", content: ["Hello"] }],
+    });
+    expect(validatePrompt(prompt).ok).toBe(true);
+    expect(createPromptEditorModel(prompt).validation.diagnostics).toEqual([]);
+  });
+
   test("adds ids and edits prompt blocks through editor commands", () => {
     const prompt = definePrompt({
       id: "editorPrompt",
