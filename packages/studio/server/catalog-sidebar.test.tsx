@@ -29,9 +29,10 @@ test.each([
 ])("marks the opened $title current in the catalog", async ({ id, title, body }) => {
   const workspace = await mkdtemp(join(tmpdir(), "studio-sidebar-"));
   const api = createStudioApi({ workspace });
+  let fixtureAnnotationReads = 0;
   const server = createServer((request, response) => {
-    // The annotation service is outside the catalog and prompt detail flow.
-    if (request.url?.startsWith("/api/annotations?")) {
+    if (request.method === "GET" && request.url?.startsWith("/api/annotations?")) {
+      fixtureAnnotationReads++;
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ annotations: [] }));
       return;
@@ -59,11 +60,21 @@ test.each([
     const originalUrl = window.location.href;
     const originalFetch = globalThis.fetch;
     const originalEventSource = Object.getOwnPropertyDescriptor(globalThis, "EventSource");
+    const escapedRequests: string[] = [];
+    const annotationRequests: Promise<Response>[] = [];
     try {
       globalThis.fetch = Object.assign(
-        (input: string | URL | Request, init?: RequestInit) =>
-          Bun.fetch(typeof input === "string" ? new URL(input, origin) : input, init),
-        Bun.fetch,
+        (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(input instanceof Request ? input.url : input, origin);
+          if (url.origin !== origin) {
+            escapedRequests.push(url.href);
+            return Promise.reject(new Error(`Request escaped the Studio fixture: ${url.href}`));
+          }
+          const response = nativeFetch(input instanceof Request ? input : url, init);
+          if (url.pathname === "/api/annotations") annotationRequests.push(response);
+          return response;
+        },
+        { preconnect: nativeFetch.preconnect },
       );
       Object.defineProperty(globalThis, "EventSource", {
         value: class extends EventTarget { close() {} },
@@ -82,6 +93,9 @@ test.each([
       await ui.within(opened.getByRole("main")).findByText(body, { exact: true });
       const current = ui.within(opened.getByRole("navigation", { name: "Letters" })).getByRole("link", { name: title });
       expect(current.getAttribute("aria-current")).toBe("page");
+      await ui.act(async () => { await Promise.all(annotationRequests); });
+      expect(escapedRequests).toEqual([]);
+      expect(fixtureAnnotationReads).toBeGreaterThan(0);
     } finally {
       await ui.act(async () => { ui.cleanup(); });
       globalThis.fetch = originalFetch;
