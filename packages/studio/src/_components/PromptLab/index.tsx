@@ -14,9 +14,11 @@ export function PromptLab({ promptKey }: PromptLabProps) {
     fetchPrompt(promptKey).then(setPrompt, (cause: Error) => setError(cause.message));
   }, [promptKey]);
 
-  // An agent saves its edit before it resolves the request: reread the prompt, and keep the current one when its hash is unchanged.
+  // A refresh can update declarations without changing the saved document.
   const reloadPrompt = useCallback(() => {
-    fetchPrompt(promptKey).then((next) => setPrompt((current) => (current?.hash === next.hash ? current : next)), () => {});
+    fetchPrompt(promptKey).then((next) => {
+      setPrompt((current) => current?.hash === next.hash ? { ...next, document: current.document } : next);
+    }, () => {});
   }, [promptKey]);
 
   if (error) return <p className="studio-message" data-tone="danger">{error}</p>;
