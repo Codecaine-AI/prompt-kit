@@ -11,7 +11,12 @@ export function PromptLab({ promptKey }: PromptLabProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchPrompt(promptKey).then(setPrompt, (cause: Error) => setError(cause.message));
+    let active = true;
+    fetchPrompt(promptKey).then(
+      (next) => { if (active) setPrompt(next); },
+      (cause: Error) => { if (active) setError(cause.message); },
+    );
+    return () => { active = false; };
   }, [promptKey]);
 
   const latestReload = useRef(0);
