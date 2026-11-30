@@ -1741,6 +1741,14 @@ export function PromptFlowXml({
 	return (
 		<section
 			onPaste={handleEditorPaste}
+			onMouseDownCapture={(event) => {
+				// Blurring the empty insertion moves the staged bar before mouseup.
+				// Keep focus until the click handler finishes the edit session.
+				if (pending && event.button === 0 && event.target instanceof Element &&
+					event.target.closest("[data-prompt-staged-bar] button")) {
+					event.preventDefault();
+				}
+			}}
 			className={cn(
 				PROMPT_EDITOR_ROOT_CLASS,
 				"flex h-full min-h-0 flex-1 flex-col",
