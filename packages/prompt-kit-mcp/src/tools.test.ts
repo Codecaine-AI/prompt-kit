@@ -49,21 +49,29 @@ test("unknown standalone declarations block the check and its task report", asyn
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("mutation lock rejects standalone declaration drift from its discovered entry", async () => {
+test.each(["apply", "undo"] as const)("%s rejects standalone declaration drift from its discovered entry", async (operation) => {
   const root = await standaloneFixture([], [{ type: "paragraph", id: "body", content: ["text"] }]);
   try {
     const discovery = await discoverPromptProjects(root);
     const project = discovery.projects[0]!;
     const prompt = project.prompts[0]!;
     const tools = createPromptTools({ resolvePrompt: async () => ({ project, prompt }) });
-    const read = await tools.find((tool) => tool.name === "prompts_read")!.execute({ project: project.id, prompt_id: prompt.id });
+    const target = { project: project.id, prompt_id: prompt.id };
+    const read = () => tools.find((tool) => tool.name === "prompts_read")!.execute(target);
+    const original = (await read()).structuredContent;
+    const apply = () => tools.find((tool) => tool.name === "prompts_apply_ops")!.execute({ ...target,
+      task_id: "task", expected_hash: original.hash,
+      ops: [{ op: "update_node", nodeId: "body", patch: { content: ["edited"] } }] });
+    const current = operation === "undo" ? (await apply()).structuredContent : original;
+    expect(current.ok).toBe(true);
     await writeFile(join(root, "codecaine.prompts.json"), JSON.stringify({ name: "standalone-project",
       standalonePrompts: [{ path: "prompt.json", variables: ["changed"] }] }));
-    const changed = await tools.find((tool) => tool.name === "prompts_apply_ops")!.execute({ project: project.id, prompt_id: prompt.id,
-      task_id: "task", expected_hash: read.structuredContent.hash,
-      ops: [{ op: "update_node", nodeId: "body", patch: { content: ["changed"] } }] });
+    const changed = operation === "apply" ? await apply() :
+      await tools.find((tool) => tool.name === "prompts_undo")!.execute({ ...target,
+        task_id: "task", expected_hash: current.hash, change_id: current.changeId });
     expect(changed.isError).toBe(true);
     expect(JSON.stringify(changed.structuredContent)).toContain("declaration configuration changed");
+    expect((await read()).structuredContent.hash).toBe(current.hash);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
