@@ -20,7 +20,7 @@ import {
   buildXmlLineModel,
   nodeRenderedText,
 } from "../../../src/document/render/line-model";
-import { PromptInlineLab, type PromptEditSession } from "../../../src/ui/lab";
+import { PromptInlineLab, type PromptEditSession, type PromptInlineLabProps } from "../../../src/ui/lab";
 
 afterEach(() => {
   cleanup();
@@ -464,6 +464,40 @@ describe("PromptInlineLab dock outline", () => {
 });
 
 describe("PromptInlineLab dock details", () => {
+  test.each<{
+    label: string;
+    declarations: PromptInlineLabProps["declaredVariables"];
+    diagnostic: boolean;
+  }>([
+    { label: "unknown", declarations: "unknown", diagnostic: false },
+    { label: "explicitly empty", declarations: [], diagnostic: true },
+    { label: "default", declarations: undefined, diagnostic: true },
+  ])(
+    "has undeclared variable diagnostic $diagnostic with $label declarations",
+    ({ declarations, diagnostic }) => {
+      const letter: PromptDocument = {
+        kind: "prompt",
+        schemaVersion: "prompt-kit/v1",
+        id: "letter",
+        nodes: [{
+          type: "paragraph",
+          id: "body",
+          content: ["Dear ", { type: "variable", name: "name" }],
+        }],
+      };
+      const { container } = render(
+        <PromptInlineLab prompt={letter} declaredVariables={declarations} />,
+      );
+      fireEvent.click(
+        container.querySelector('[data-prompt-node-id="body"] [data-prompt-row-text]')!,
+      );
+
+      const details = within(container.querySelector<HTMLElement>('[data-lab-zone="details"]')!);
+      const message = details.queryByText("Prompt references undeclared variable: name");
+      expect(message !== null).toBe(diagnostic);
+    },
+  );
+
   test("DETAILS follows the caret silently: an open editor mounts the zone with no selection chrome", () => {
     render(<PromptInlineLab prompt={nestedPrompt} />);
     // The glass dock is always up; the DETAILS zone inside it is not.

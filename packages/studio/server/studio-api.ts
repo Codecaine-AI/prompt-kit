@@ -1,4 +1,5 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
+import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { discoverPromptProjects, ensureDaemon } from "@codecaine-ai/prompt-kit-mcp";
 import { createPromptStore } from "@codecaine-ai/prompt-kit-server";
 
@@ -36,6 +37,12 @@ export type StudioPrompt = {
   title: string;
   promptPath: string;
   declaredVariables: string[];
+};
+
+export type StudioPromptDetail = Omit<StudioPrompt, "declaredVariables"> & {
+  declaredVariables?: string[];
+  document: PromptDocument;
+  hash: string;
 };
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
@@ -109,7 +116,12 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
       const { entry, target } = match;
       const read = await createPromptStore({ root: entry.root }).read({ promptPath: target.promptPath, declaredVariables: target.declaredVariables });
       if (!read.ok) return json(res, 422, { detail: read.detail });
-      return json(res, 200, { ...entry, document: read.document, hash: read.hash });
+      return json(res, 200, {
+        ...entry,
+        declaredVariables: target.declaredVariables,
+        document: read.document,
+        hash: read.hash,
+      } satisfies StudioPromptDetail);
     }
     if (target.kind === "studio") return json(res, 405, { detail: "method not allowed" });
     // The service serves any absolute root. The studio passes on only its own catalog's roots.

@@ -1,8 +1,7 @@
-import type { PromptDocument } from "@codecaine-ai/prompt-kit";
-import type { StudioPrompt } from "../../server/studio-api";
+import type { StudioPrompt, StudioPromptDetail } from "../../server/studio-api";
 
 export type { StudioPrompt };
-export type LoadedPrompt = StudioPrompt & { document: PromptDocument; hash: string };
+export type { StudioPromptDetail as LoadedPrompt };
 
 /** The page route for one prompt. The studio has no router: links reload the page. */
 export const promptHref = (key: string): string => `/p/${key.replace(/[\u0000-\u0020%#?\\]/g, encodeURIComponent)}`;
@@ -21,4 +20,4 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export const fetchCatalog = () => getJson<{ workspace: string; prompts: StudioPrompt[] }>("/api/studio/prompts");
-export const fetchPrompt = (key: string) => getJson<LoadedPrompt>(`/api/studio/prompt?key=${encodeURIComponent(key)}`);
+export const fetchPrompt = (key: string) => getJson<StudioPromptDetail>(`/api/studio/prompt?key=${encodeURIComponent(key)}`);
