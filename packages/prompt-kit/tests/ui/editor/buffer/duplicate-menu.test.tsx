@@ -16,6 +16,7 @@ it.each([
 	const reference: VariableReferenceNode = {
 		type: "variable",
 		name: "topic",
+		fallback: [{ type: "variable", name: "topic", id: "node-variable-1" }],
 		...(inlineId ? { id: inlineId } : {}),
 	};
 	const content = [reference];
@@ -73,5 +74,11 @@ it.each([
 		throw new Error("Duplicate variable missing");
 	}
 	expect(copiedReference.name).toBe("topic");
+	const nested = copiedReference.fallback?.[0];
+	if (!nested || typeof nested === "string") throw new Error("Copied fallback missing");
+	expect(nested.id).toBeDefined();
+	expect(nested.id).not.toBe("node-variable-1");
+	expect(copiedReference.id).not.toBe("node-variable-1");
+	expect(nested.id).not.toBe(copiedReference.id);
 	expect(validatePrompt(next, options)).toEqual({ ok: true, diagnostics: [] });
 });

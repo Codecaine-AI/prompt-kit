@@ -101,10 +101,17 @@ export function assignListItemIds(
 
 function copyInlineIds(content: PromptInline[], used: Set<string>): PromptInline[] {
   return content.map((part) => {
-    if (typeof part === "string" || part.id === undefined) return part;
-    const id = nextPromptNodeId(part.type, used);
-    used.add(id);
-    return { ...part, id };
+    if (typeof part === "string") return part;
+    let copy = part;
+    if (part.id !== undefined) {
+      const id = nextPromptNodeId(part.type, used);
+      used.add(id);
+      copy = { ...part, id };
+    }
+    if (copy.type === "variable" && copy.fallback) {
+      return { ...copy, fallback: copyInlineIds(copy.fallback, used) };
+    }
+    return copy;
   });
 }
 

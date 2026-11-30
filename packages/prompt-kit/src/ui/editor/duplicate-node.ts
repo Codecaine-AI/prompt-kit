@@ -3,6 +3,7 @@ import type {
   ListItemNode,
   PromptBlockNode,
   PromptDocument,
+  PromptNode,
 } from "../../document/nodes/types";
 import { visitPrompt } from "../../document/transforms/visit";
 
@@ -22,8 +23,14 @@ export function duplicateListItem(
 
 function collectIdsForDuplicate(prompt: PromptDocument): Set<string> {
   const used = new Set<string>();
-  visitPrompt(prompt, ({ node }) => {
+  function reserve(node: PromptNode): void {
     if (node.id) used.add(node.id);
-  });
+    if ("type" in node && node.type === "variable") {
+      for (const part of node.fallback ?? []) {
+        if (typeof part !== "string") reserve(part);
+      }
+    }
+  }
+  visitPrompt(prompt, ({ node }) => reserve(node));
   return used;
 }
