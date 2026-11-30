@@ -126,6 +126,17 @@ describe("prompt-edit-session helpers", () => {
 			renderedAfter: "Same\n\nNew",
 		});
 		expect(plan).toMatchObject({ rowStart: 2, delLines: ["Same"], addLines: ["New"] });
+
+		const shifted = buildXmlLineModel({
+			...paragraphs,
+			nodes: [{ type: "paragraph", id: "inserted", content: ["Inserted"] }, ...paragraphs.nodes],
+		});
+		const firstEdit = stagedRowPlan(shifted.lines, {
+			changedIds: ["first"],
+			renderedBefore: before.rendered,
+			renderedAfter: "New\n\nSame",
+		});
+		expect(firstEdit).toMatchObject({ rowStart: 2, delLines: ["Same"], addLines: ["New"] });
 	});
 
 	test("stagedRowPlan anchors list items at their own rows", () => {

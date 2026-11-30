@@ -318,7 +318,8 @@ export function stagedRowPlan(
 		.map((line) => line.text);
 	const before = proposal.renderedBefore.split("\n");
 	const after = proposal.renderedAfter.split("\n");
-	const run = delLines.every((text, offset) => before[rowStart + offset] === text)
+	const snapshotMatches = lines.length === before.length && lines.every((line, i) => line.text === before[i]);
+	const run = snapshotMatches
 		? rowStart
 		: findLineRun(before, delLines);
 	const addLines =
