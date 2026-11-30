@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { validatePromptDocumentShape, type PromptDocument } from "@codecaine-ai/prompt-kit";
+import { normalizeDeclarations } from "./declarations";
 
 export type PromptProfile = "agent" | "single-output" | "generic";
 
@@ -92,13 +93,6 @@ async function confinedExisting(root: string, input: string, kind: "file" | "dir
   return canonical;
 }
 
-function variables(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
-  if (Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0)) return [...new Set(value)].sort();
-  if (object(value)) return Object.keys(value).sort();
-  throw new Error("Variable declarations must be an object or an array of names");
-}
-
 function relativeTarget(root: string, file: string): string {
   return relative(root, file).split(sep).join("/");
 }
@@ -106,7 +100,7 @@ function relativeTarget(root: string, file: string): string {
 async function loadPrompt(
   projectRoot: string,
   file: string,
-  options: { id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; variables?: unknown; source: DiscoveredPrompt["source"];
+  options: { id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; declaration?: Record<string, unknown>; source: DiscoveredPrompt["source"];
     declarationSource?: string; declarationKind?: DiscoveredPrompt["declarationKind"]; declarationIdentity?: string; declarationFingerprint?: string },
 ): Promise<DiscoveredPrompt> {
   const canonical = await realpath(file);
@@ -130,14 +124,18 @@ async function loadPrompt(
     if (!inside(projectRoot, await realpath(cursor))) throw new Error("renderedPath parent symlink escapes project");
     renderedPath = relativeTarget(projectRoot, lexical);
   }
+  const promptProfile = profile(options.profile);
+  const declaredVariables = normalizeDeclarations(
+    options.declaration, options.declarationKind, "Variable declarations must be an object or an array of names",
+  );
   return {
     id: typeof options.id === "string" && options.id ? options.id : document.id,
     title: typeof options.title === "string" && options.title ? options.title : document.title ?? document.id,
-    profile: profile(options.profile),
+    profile: promptProfile,
     target: {
       promptPath: relativeTarget(projectRoot, canonical),
       ...(renderedPath ? { renderedPath } : {}),
-      ...(options.variables !== undefined ? { declaredVariables: variables(options.variables) } : {}),
+      ...(declaredVariables !== undefined ? { declaredVariables } : {}),
     },
     source: options.source,
     ...(options.declarationSource ? { declarationSource: options.declarationSource } : {}),
@@ -161,13 +159,11 @@ async function scanCatalog(projectRoot: string, catalogRoot: string, defaultProf
       const agentDir = parts.length >= 3 && parts.at(-2) === "prompt" ? resolve(catalogRoot, ...parts.slice(0, -2)) : dirname(file);
       const agent = await readJson(join(agentDir, "agent.json"));
       if (agent !== undefined && !object(agent)) throw new Error("agent.json must contain an object");
-      // Kernel agent manifests normalize omitted variables to an authoritative empty object.
-      const declarations = object(agent) ? agent.variables ?? {} : undefined;
       const rel = relativeTarget(projectRoot, file);
       const conventionalRender = parts.at(-2) === "prompt" ? join(dirname(file), "system.md") : join(dirname(file), "prompt.rendered.md");
       prompts.push(await loadPrompt(projectRoot, file, {
         profile: object(agent) ? agent.profile ?? defaultProfile : defaultProfile,
-        variables: declarations,
+        declaration: agent,
         declarationSource: object(agent) ? relativeTarget(projectRoot, join(agentDir, "agent.json")) : undefined,
         declarationKind: object(agent) ? "agent" : undefined,
         declarationFingerprint: object(agent) ? createHash("sha256").update(JSON.stringify(agent)).digest("hex") : undefined,
@@ -210,7 +206,7 @@ async function buildProject(root: string, manifest: Manifest | undefined, conven
       if (!object(entry) || typeof entry.path !== "string") throw new Error("Standalone entry must be a path string or object with path");
       const file = await confinedExisting(root, entry.path, "file");
       prompts.push(await loadPrompt(root, file, { id: entry.id, title: entry.title, profile: entry.profile ?? defaultProfile, renderedPath: entry.renderedPath,
-        variables: entry.variables ?? entry.declaredVariables, source: "standalone", declarationSource: "codecaine.prompts.json",
+        declaration: entry, source: "standalone", declarationSource: "codecaine.prompts.json",
         declarationKind: "standalone", declarationIdentity: entry.path,
         declarationFingerprint: createHash("sha256").update(JSON.stringify(spec)).digest("hex") }));
     } catch (error) { errors.push({ path: object(spec) && typeof spec.path === "string" ? spec.path : String(spec), detail: error instanceof Error ? error.message : String(error) }); }

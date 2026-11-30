@@ -13,6 +13,7 @@ import {
 } from "@codecaine-ai/prompt-kit-server";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { normalizeDeclarations } from "./declarations";
 import type { DiscoveredPrompt, PromptProject } from "./discovery";
 
 export interface PromptToolResult {
@@ -141,11 +142,9 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     if (choice.prompt.declarationFingerprint && currentFingerprint !== choice.prompt.declarationFingerprint) {
       throw new Error("Prompt declaration configuration changed after discovery. Begin a new task from current discovery.");
     }
-    const raw = choice.prompt.declarationKind === "agent" ? declaration.variables ?? {} : declaration.variables ?? declaration.declaredVariables;
-    if (raw === undefined) return undefined;
-    if (Array.isArray(raw) && raw.every((entry) => typeof entry === "string" && entry)) return [...new Set(raw)].sort();
-    if (record(raw)) return Object.keys(raw).sort();
-    throw new Error("The current agent variables declaration must be an object or array of names.");
+    return normalizeDeclarations(
+      declaration, choice.prompt.declarationKind, "The current agent variables declaration must be an object or array of names.",
+    );
   }
 
   function mutationValidator(choice: Awaited<ReturnType<typeof selected>>): PromptStoreValidator {
