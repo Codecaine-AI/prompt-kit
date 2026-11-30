@@ -16,6 +16,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import {
   canonicalizePrompt,
   hashPrompt,
+  PROMPT_HASH_PREFIX,
   renderXmlMarkdown,
   validatePromptDocumentShape,
   type PromptDocument,
@@ -24,6 +25,7 @@ import { compilePromptEditOps } from "@codecaine-ai/prompt-kit/authoring";
 
 import { confinePath, PathConfinementError } from "./confine";
 import { validateStoredFallbacks } from "./stored-fallbacks";
+import { editStoredEnvelope } from "./stored-prompt-bytes";
 import type {
   ApplyPromptOpsInput,
   CreatePromptStoreOptions,
@@ -53,8 +55,7 @@ interface ResolvedTarget {
   journalRelativeDir: string;
 }
 
-interface ChangeRecord {
-  version: 1;
+interface ChangeFields {
   id: string;
   promptFile: string;
   promptPath: string;
@@ -75,9 +76,21 @@ interface ChangeRecord {
   renderedHeader: string;
 }
 
+type ChangeRecord = ChangeFields & (
+  | { version: 1 }
+  | {
+      version: 2;
+      beforeBytes: string;
+      afterBytes: string;
+      beforeBytesHash: string;
+      afterBytesHash: string;
+    }
+);
+
 interface LoadedPrompt {
   document: PromptDocument;
   hash: string;
+  bytes: string;
 }
 
 interface LockOwner {
@@ -135,7 +148,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         }
         const records = await loadChangeRecords(resolved);
         const [latest, next] = records
-          .filter((record) => record.phase === "complete" && record.afterHash === current.hash)
+          .filter((record) => record.phase === "complete" && matchesRevision(current, record, "after"))
           .sort(compareChangeOrder);
         return {
           ok: true,
@@ -225,7 +238,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
           status: 500,
         });
       }
-      if (current.hash !== record.afterHash) {
+      if (!matchesRevision(current, record, "after")) {
         return {
           ...fail(
             "undo_conflict",
@@ -239,6 +252,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         source: input.source ?? `undo:${input.changeId}`,
         validate: input.validate,
         undoOf: input.changeId,
+        restoreBytes: record.version === 2 ? record.beforeBytes : canonicalizePrompt(record.beforeDocument),
         sequence,
       });
     });
@@ -291,6 +305,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
       validate?: SavePromptInput["validate"];
       changedIds?: string[];
       undoOf?: string;
+      restoreBytes?: string;
     },
   ): Promise<PromptMutationResult> {
     let committed = false;
@@ -353,13 +368,22 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
       }
 
       const afterHash = hashPrompt(document);
+      const canonical = canonicalizePrompt(document);
+      const afterBytes = meta.restoreBytes ?? (
+        current.bytes === canonicalizePrompt(current.document)
+          ? canonical
+          : editStoredEnvelope(current.bytes, current.document, document)
+      );
+      if (!bytesDescribeRevision(afterBytes, canonical)) {
+        throw new Error("prompt bytes do not describe the candidate revision");
+      }
       if (!Number.isSafeInteger(meta.sequence)) {
         throw new Error("prompt change sequence exhausted");
       }
       const id = `${Date.now().toString(36)}-${randomUUID()}`;
       const now = new Date().toISOString();
       const record: ChangeRecord = {
-        version: 1,
+        version: 2,
         id,
         promptFile: target.promptFile,
         promptPath: target.promptPath,
@@ -373,6 +397,10 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         afterHash,
         beforeDocument: current.document,
         afterDocument: document,
+        beforeBytes: current.bytes,
+        afterBytes,
+        beforeBytesHash: bytesHash(current.bytes),
+        afterBytesHash: bytesHash(afterBytes),
         phase: "prepared",
         undoOf: meta.undoOf,
         rendered,
@@ -382,7 +410,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
       await mkdir(target.journalDir, { recursive: true, mode: 0o700 });
       await rejectSymlink(target.journalDir);
       await atomicWrite(journalFile, jsonBytes(record));
-      await atomicWrite(target.promptFile, canonicalizePrompt(document));
+      if (afterBytes !== current.bytes) await atomicWrite(target.promptFile, afterBytes);
       committed = true;
       record.phase = "canonical_committed";
       record.updatedAt = new Date().toISOString();
@@ -506,9 +534,8 @@ function prepareDocument(
       },
     };
   }
-  // Round-trip canonical bytes before validation and return. This ensures the
-  // in-memory object, hash, journal, and persisted JSON describe one exact value
-  // even when an input object carried unknown properties.
+  // Validate and return the normalized model. The store tracks its raw bytes
+  // independently, including fields outside the document schema.
   const document = JSON.parse(canonicalizePrompt(value as PromptDocument)) as PromptDocument;
   const validation = validateStoredFallbacks(
     document,
@@ -535,9 +562,9 @@ async function loadPrompt(
   promptFile: string,
   declaredVariables?: string[],
 ): Promise<LoadedPrompt> {
-  let raw: string;
+  let input: Buffer;
   try {
-    raw = await readFile(promptFile, "utf8");
+    input = await readFile(promptFile);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw Object.assign(new Error(`prompt not found: ${promptFile}`), {
@@ -547,8 +574,10 @@ async function loadPrompt(
     }
     throw error;
   }
+  let raw: string;
   let parsed: unknown;
   try {
+    raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input);
     parsed = JSON.parse(raw);
   } catch (error) {
     throw Object.assign(new Error(`invalid prompt JSON: ${(error as Error).message}`), {
@@ -576,7 +605,7 @@ async function loadPrompt(
       errors: rawVariableErrors,
     });
   }
-  return { document: prepared.document, hash: hashPrompt(prepared.document) };
+  return { document: prepared.document, hash: hashPrompt(prepared.document), bytes: raw };
 }
 
 function validateRenderedVariables(rendered: string, declared?: string[]): string[] {
@@ -631,7 +660,7 @@ async function loadChangeRecords(target: ResolvedTarget): Promise<ChangeRecord[]
         status: 500,
       });
     }
-    if (record.version !== 1 || !recordBindsToTarget(record, target)) continue;
+    if (!knownRecord(record) || !recordBindsToTarget(record, target)) continue;
     if (!validRecordHashes(record)) {
       throw Object.assign(new Error(`corrupt change journal hashes: ${record.id}`), {
         storeCode: "storage_error",
@@ -689,7 +718,7 @@ async function recoverIncomplete(
         status: 500,
       });
     }
-    if (record.version !== 1) continue;
+    if (!knownRecord(record)) continue;
     const incomplete = record.phase === "prepared" || record.phase === "canonical_committed";
     const sequence = changeSequence(record);
     if (!incomplete && sequence === 0) continue;
@@ -716,7 +745,7 @@ async function recoverIncomplete(
       });
     }
     const current = await loadPrompt(target.promptFile);
-    if (current.hash === record.afterHash) {
+    if (matchesRevision(current, record, "after")) {
       const rendered = record.rendered ?? renderXmlMarkdown(current.document);
       const recoveredTarget = {
         ...target.target,
@@ -726,7 +755,7 @@ async function recoverIncomplete(
       record.phase = "complete";
       record.recovered = true;
       recovered = true;
-    } else if (current.hash === record.beforeHash) {
+    } else if (matchesRevision(current, record, "before")) {
       record.phase = "aborted";
     } else {
       throw Object.assign(
@@ -894,13 +923,41 @@ function recordBindsToTarget(record: ChangeRecord, target: ResolvedTarget): bool
 
 function validRecordHashes(record: ChangeRecord): boolean {
   try {
-    return (
-      hashPrompt(record.beforeDocument) === record.beforeHash &&
-      hashPrompt(record.afterDocument) === record.afterHash
-    );
+    if (!knownRecord(record)) return false;
+    const before = canonicalizePrompt(record.beforeDocument);
+    const after = canonicalizePrompt(record.afterDocument);
+    if (PROMPT_HASH_PREFIX + bytesHash(before) !== record.beforeHash ||
+      PROMPT_HASH_PREFIX + bytesHash(after) !== record.afterHash) return false;
+    if (record.version === 1) {
+      return !["beforeBytes", "afterBytes", "beforeBytesHash", "afterBytesHash"]
+        .some((field) => Object.hasOwn(record, field));
+    }
+    return bytesHash(record.beforeBytes) === record.beforeBytesHash &&
+      bytesHash(record.afterBytes) === record.afterBytesHash &&
+      bytesDescribeRevision(record.beforeBytes, before) &&
+      bytesDescribeRevision(record.afterBytes, after);
   } catch {
     return false;
   }
+}
+
+function knownRecord(record: ChangeRecord): boolean {
+  return record.version === 1 || record.version === 2;
+}
+
+function matchesRevision(current: LoadedPrompt, record: ChangeRecord, side: "before" | "after"): boolean {
+  return current.hash === record[`${side}Hash`] &&
+    (record.version === 1 || current.bytes === record[`${side}Bytes`]);
+}
+
+function bytesHash(bytes: string): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function bytesDescribeRevision(bytes: string, canonical: string): boolean {
+  if (bytes === canonical) return true;
+  const parsed: unknown = JSON.parse(bytes);
+  return validatePromptDocumentShape(parsed).valid && canonicalizePrompt(parsed as PromptDocument) === canonical;
 }
 
 function jsonBytes(value: unknown): string {
