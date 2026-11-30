@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -10,6 +10,7 @@ import {
   definePrompt,
   hashPrompt,
   type PromptDocument,
+  type PromptInline,
 } from "@codecaine-ai/prompt-kit";
 import { PROMPT_DOCUMENT_ROOT_ID } from "@codecaine-ai/prompt-kit/authoring";
 import { createPromptStore, RENDERED_PROMPT_HEADER } from "../src";
@@ -40,6 +41,134 @@ async function fixture(initial = doc("before")) {
 }
 
 describe("filesystem prompt store", () => {
+  test.each([
+    {
+      fixtureName: "legacy-fallback-collision",
+      blockId: "node-paragraph-1",
+      declaredVariables: ["subject", "inner"],
+      rendered: "{{tool:search}}",
+      hash: "pk1-0599613a74423d84633743b6da7851c9225c0a1baab32fc41d503e2dd2a782ff",
+      code: "duplicate_node_id",
+      replacementFallback: [{
+        type: "variable", name: "inner", fallback: [
+          { type: "reference", id: "node-paragraph-1", kind: "tool", name: "lookup" },
+        ],
+      }] satisfies PromptInline[],
+    },
+    {
+      fixtureName: "legacy-fallback-variable",
+      blockId: "intro",
+      declaredVariables: ["subject"],
+      rendered: "default text",
+      hash: "pk1-e98f495ec18c1b7893b5f1dae081c3c0d0721c963287eb9c195b97ea2e717cf5",
+      code: "unknown_variable",
+      replacementFallback: [{
+        type: "variable", name: "inner", fallback: ["replacement text"],
+      }] satisfies PromptInline[],
+    },
+  ])("opens, edits, repairs, and restores $fixtureName", async ({
+    fixtureName, blockId, declaredVariables, rendered, hash, code, replacementFallback,
+  }) => {
+    const { root, store } = await fixture();
+    const target = { promptPath: "prompt.json", declaredVariables: [...declaredVariables] };
+    const file = join(root, target.promptPath);
+    const original = await readFile(new URL(`./fixtures/${fixtureName}.json`, import.meta.url), "utf8");
+    await writeFile(file, original);
+    const beforeRead = await stat(file);
+
+    const opened = await store.read(target);
+    if (!opened.ok) throw new Error(opened.detail);
+    expect(opened).toMatchObject({ hash, rendered, document: JSON.parse(original) });
+    expect(await readFile(file, "utf8")).toBe(original);
+    expect(await stat(file)).toMatchObject({ ino: beforeRead.ino, mtimeMs: beforeRead.mtimeMs });
+    expect(await readdir(root)).toEqual(["prompt.json"]);
+
+    const same = await store.save(target, { document: opened.document, expectedHash: hash });
+    expect(same).toMatchObject({ ok: true, hash });
+    expect(await readFile(file, "utf8")).toBe(original);
+
+    const newViolation = { ...opened.document, nodes: [
+      ...opened.document.nodes,
+      { ...opened.document.nodes[0]!, id: "other" },
+    ] };
+    expect(await store.save(target, { document: newViolation, expectedHash: hash }))
+      .toMatchObject({ ok: false, diagnostics: [expect.objectContaining({ code })] });
+    expect(await store.applyOps(target, {
+      expectedHash: hash,
+      ops: [{ op: "update_node", nodeId: blockId, patch: { content: [
+        { type: "variable", name: "subject", fallback: replacementFallback },
+      ] } }],
+    })).toMatchObject({ ok: false, diagnostics: [expect.objectContaining({ code })] });
+    expect(await readFile(file, "utf8")).toBe(original);
+
+    const edited = await store.applyOps(target, {
+      expectedHash: hash,
+      ops: [{ op: "insert_into", parentNodeId: PROMPT_DOCUMENT_ROOT_ID, index: 0,
+        node: { type: "paragraph", content: ["Unrelated edit"] } }],
+    });
+    if (!edited.ok) throw new Error(edited.detail);
+    expect(JSON.parse(await readFile(file, "utf8")).nodes[1]).toEqual(opened.document.nodes[0]);
+
+    expect(await store.save(target, { document: doc("repair"), expectedHash: hash }))
+      .toMatchObject({ ok: false, status: 409, currentHash: edited.hash });
+    const repaired = await store.save(target, {
+      document: doc("repair"), expectedHash: edited.hash, source: "studio",
+    });
+    if (!repaired.ok) throw new Error(repaired.detail);
+    expect(repaired.rendered).toBe("repair");
+    expect(await store.readLatestChange(target, repaired.hash)).toEqual({
+      ok: true, change: { changeId: repaired.changeId, afterHash: repaired.hash, source: "studio" },
+    });
+    expect(await store.save(target, { document: opened.document, expectedHash: repaired.hash }))
+      .toMatchObject({ ok: false, diagnostics: [expect.objectContaining({ code })] });
+
+    const restoredEdit = await store.undo(target, { expectedHash: repaired.hash, changeId: repaired.changeId });
+    expect(restoredEdit).toMatchObject({ ok: true, hash: edited.hash });
+    // The undo of the repair restored the revision at which the first edit
+    // was committed, so it can now be undone to the original revision.
+    const restoredOriginal = await store.undo(target, { expectedHash: edited.hash, changeId: edited.changeId });
+    expect(restoredOriginal).toMatchObject({ ok: true, hash, rendered, document: opened.document });
+    expect(await readFile(file, "utf8")).toBe(original);
+  });
+
+  test.each([
+    ["string", "application-specific text"],
+    ["array", [{ type: "reference", id: "node-paragraph-1", kind: "tool", name: "lookup" }]],
+  ])("ignores an extra %s fallback on the document envelope", async (_shape, fallback) => {
+    const { root, target, store } = await fixture();
+    const document = doc("Body", false);
+    const extension = { ...document, type: "variable", fallback };
+    const bytes = JSON.stringify(extension);
+    const file = join(root, target.promptPath);
+    await writeFile(file, bytes);
+
+    const opened = await store.read(target);
+    expect(opened).toMatchObject({
+      ok: true,
+      hash: hashPrompt(document),
+      document: { ...document, nodes: [{ type: "paragraph", id: "node-paragraph-1", content: ["Body"] }] },
+    });
+    expect(hashPrompt(extension)).toBe(hashPrompt(document));
+    expect(await readFile(file, "utf8")).toBe(bytes);
+    expect(await readdir(root)).toEqual(["prompt.json"]);
+  });
+
+  test("rejects ordinary duplicate IDs on both save and read", async () => {
+    const original = doc("before");
+    const { root, store, target } = await fixture(original);
+    const file = join(root, target.promptPath);
+    const duplicate = { ...original, nodes: [...original.nodes, ...doc("second").nodes] };
+    const failure = { ok: false, diagnostics: [expect.objectContaining({ code: "duplicate_node_id" })] };
+    expect(await store.save(target, { document: duplicate, expectedHash: hashPrompt(original) }))
+      .toMatchObject(failure);
+    expect(await readFile(file, "utf8")).toBe(canonicalizePrompt(original));
+
+    const duplicateBytes = canonicalizePrompt(duplicate);
+    await writeFile(file, duplicateBytes);
+    expect(await store.read(target)).toMatchObject(failure);
+    expect(await readFile(file, "utf8")).toBe(duplicateBytes);
+  });
+
   test("read normalizes in memory without mutating disk and derives flat render path", async () => {
     const f = await fixture(doc("read only", false));
     const before = await readFile(join(f.root, "prompt.json"), "utf8");

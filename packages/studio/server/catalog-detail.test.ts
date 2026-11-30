@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { createPromptEditorModel } from "@codecaine-ai/prompt-kit/ui";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,36 @@ test("Studio opens a listed standalone prompt with unknown variable declarations
     expect({ status: detail.status, body: await detail.json() }).toMatchObject({
       status: 200, body: { document },
     });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test("Studio opens a stored fallback collision with its original anchor and revision", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "studio-detail-"));
+  try {
+    const bytes = await readFile(new URL(
+      "../../prompt-kit-server/tests/fixtures/legacy-fallback-collision.json", import.meta.url,
+    ), "utf8");
+    const path = join(workspace, "prompt.json");
+    await writeFile(path, bytes);
+    await writeFile(join(workspace, "codecaine.prompts.json"), JSON.stringify({
+      standalonePrompts: [{ path: "prompt.json", variables: ["subject", "inner"] }],
+    }));
+
+    const get = studioGet(workspace);
+    const listing: { prompts: StudioPrompt[] } = await (await get("/api/studio/prompts")).json();
+    const [entry] = listing.prompts;
+    if (!entry) throw new Error("Stored prompt is missing from the catalog");
+    const detail = await get("/api/studio/prompt?key=" + encodeURIComponent(entry.key));
+    expect({ status: detail.status, body: await detail.json() }).toMatchObject({
+      status: 200,
+      body: {
+        hash: "pk1-0599613a74423d84633743b6da7851c9225c0a1baab32fc41d503e2dd2a782ff",
+        document: JSON.parse(bytes),
+      },
+    });
+    expect(await readFile(path, "utf8")).toBe(bytes);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

@@ -1,0 +1,26 @@
+{
+  "kind": "prompt",
+  "schemaVersion": "prompt-kit/v1",
+  "id": "legacy",
+  "nodes": [
+    {
+      "type": "paragraph",
+      "id": "intro",
+      "content": [
+        {
+          "type": "variable",
+          "name": "subject",
+          "fallback": [
+            {
+              "type": "variable",
+              "name": "inner",
+              "fallback": [
+                "default text"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

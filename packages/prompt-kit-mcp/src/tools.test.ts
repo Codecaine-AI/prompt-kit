@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverPromptProjects } from "./discovery";
@@ -82,5 +82,46 @@ test("fresh standalone declarations validate rendered placeholder references", a
       expected_hash: read.hash, ops: [{ op: "update_node", nodeId: "raw", patch: { value: "Hello {{undeclared}}" } }] });
     expect(changed.isError).toBe(true);
     expect(JSON.stringify(changed.structuredContent)).toContain("undeclared");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("MCP can edit and restore a prompt with an undeclared legacy fallback", async () => {
+  const original = await readFile(new URL(
+    "../../prompt-kit-server/tests/fixtures/legacy-fallback-variable.json", import.meta.url,
+  ), "utf8");
+  const root = await standaloneFixture(["subject"], []);
+  try {
+    const file = join(root, "prompt.json");
+    await writeFile(file, original);
+    const service = createInteractionService({ runtimeFingerprint: () => "runtime", guidance: guidance as never });
+    const discovery = await service.call(root, "prompts_discover", {});
+    const [{ id: project }] = discovery.structuredContent.projects as Array<{ id: string }>;
+    const task = (await service.call(root, "prompts_begin", { project })).structuredContent.task_id;
+    await service.call(root, "prompts_guidance", { task_id: task, topic: "standards" });
+    const target = { project, prompt_id: "legacy" };
+    const read = (await service.call(root, "prompts_read", target)).structuredContent;
+    expect(read).toMatchObject({ ok: true, rendered: "default text" });
+    expect(await readFile(file, "utf8")).toBe(original);
+
+    const mutation = { ...target, task_id: task, expected_hash: read.hash };
+    const rejected = (await service.call(root, "prompts_apply_ops", { ...mutation, ops: [{
+      op: "update_node", nodeId: "intro", patch: { content: [{
+        type: "variable", name: "subject", fallback: [{
+          type: "variable", name: "new-variable", fallback: ["default text"],
+        }],
+      }] },
+    }] })).structuredContent;
+    expect(rejected).toMatchObject({ ok: false, code: "validation_failed" });
+    expect(await readFile(file, "utf8")).toBe(original);
+
+    const edit = (await service.call(root, "prompts_apply_ops", { ...mutation, ops: [{
+      op: "update_node", nodeId: "intro", patch: { metadata: { note: "Edited" } },
+    }] })).structuredContent;
+    expect(edit).toMatchObject({ ok: true, rendered: "default text" });
+    const undone = (await service.call(root, "prompts_undo", {
+      ...mutation, expected_hash: edit.hash, change_id: edit.changeId,
+    })).structuredContent;
+    expect(undone).toMatchObject({ ok: true, hash: read.hash });
+    expect(await readFile(file, "utf8")).toBe(original);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
