@@ -17,7 +17,7 @@ import { EDITOR_COLORS, EDITOR_METRICS } from "../../surface/editor-surface";
  */
 export interface PromptFlowStagedRegion {
 	key: string;
-	/** Inclusive row range (line-model indices) this region replaces. */
+	/** Inclusive row range in the saved line model this region replaces. */
 	rowStart: number;
 	rowEnd: number;
 	delLines: string[];
@@ -29,7 +29,7 @@ export interface PromptFlowStagedRegion {
  * bar) — content below it is pushed down, Cursor-⌘K style. */
 export interface PromptFlowInlineInsert {
 	key: string;
-	/** Line-model row index the element renders immediately above. */
+	/** Saved line-model row index the element renders immediately above. */
 	row: number;
 	element: ReactNode;
 	/**

@@ -280,11 +280,14 @@ export function PromptFlowXml({
 		onPromptChange,
 	});
 
-	const lineModel = useMemo(
-		() => buildXmlLineModel(prompt, { variables: undefined }),
-		[prompt],
+	const savedLines = useMemo(
+		() => buildXmlLineModel(savedPrompt, { variables: undefined }).lines,
+		[savedPrompt],
 	);
-	const lines = lineModel.lines;
+	const lines = useMemo(
+		() => pending ? buildXmlLineModel(pending.prompt, { variables: undefined }).lines : savedLines,
+		[pending, savedLines],
+	);
 
 	const [hoverNodeId, setHoverNodeId] = useState<string | null>(null);
 	// The hovered LIST ITEM, when the hovered row is an item row (item rows
@@ -1619,8 +1622,7 @@ export function PromptFlowXml({
 		return { regionsByStart: byStart, replacedRows: replaced };
 	}, [stagedRegions]);
 	const savedRowIndices = useMemo(() => {
-		if (!pending || replacedRows.size === 0) return undefined;
-		const savedLines = buildXmlLineModel(savedPrompt).lines;
+		if (!pending) return undefined;
 		let savedIndex = 0;
 		// The temporary paragraph adds rows without changing the order of the
 		// host's rows. Match those in order, skipping the new content and gap.
@@ -1631,17 +1633,17 @@ export function PromptFlowXml({
 			}
 			return -1;
 		});
-	}, [pending, replacedRows, savedPrompt, lines]);
+	}, [pending, savedLines, lines]);
 	const insertsByRow = useMemo(() => {
 		const byRow = new Map<number, PromptFlowInlineInsert[]>();
 		for (const insert of inlineInserts ?? []) {
-			const row = Math.max(0, Math.min(insert.row, lines.length - 1));
+			const row = Math.max(0, Math.min(insert.row, savedLines.length - 1));
 			const bucket = byRow.get(row) ?? [];
 			bucket.push(insert);
 			byRow.set(row, bucket);
 		}
 		return byRow;
-	}, [inlineInserts, lines.length]);
+	}, [inlineInserts, savedLines.length]);
 
 	// The ONE highlighted unit — edit target ?? dragged ?? hovered, the same
 	// precedence the wash always had, but each source resolves to its OWNING
@@ -1923,8 +1925,8 @@ export function PromptFlowXml({
 								);
 							})()}
 						{lines.flatMap((line, index) => {
-							const rowInserts = insertsByRow.get(index);
 							const savedIndex = savedRowIndices?.[index] ?? index;
+							const rowInserts = insertsByRow.get(savedIndex);
 							const rowRegions = regionsByStart.get(savedIndex);
 							const rowReplaced = replacedRows.has(savedIndex);
 							if (!rowInserts && !rowRegions && rowReplaced) {
