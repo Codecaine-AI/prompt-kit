@@ -7,6 +7,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StrictMode } from "react";
 import { createStudioApi, type StudioPromptDetail } from "./studio-api";
 
 const nativeFetch = Bun.fetch;
@@ -248,29 +249,41 @@ test.each<{
   }
 });
 
-test("Studio keeps the newest prompt text when an earlier reload finishes last", async () => {
-  const key = "catalog/letter";
-  const target = { root: "/catalog", path: "letter.json" };
-  function revision(text: string) {
-    return Response.json({
-      key, root: target.root, promptPath: target.path, id: "letter", hash: text,
-      declaredVariables: [], document: { kind: "prompt", schemaVersion: "prompt-kit/v1",
-        id: "letter", nodes: [{ type: "paragraph", id: "body", content: [text] }] },
-    });
-  }
+const promptKey = "catalog/letter";
+const promptEvent = { root: "/catalog", path: "letter.json" };
+
+function revision(text: string) {
+  return Response.json({
+    key: promptKey,
+    root: promptEvent.root,
+    promptPath: promptEvent.path,
+    id: "letter",
+    hash: text,
+    declaredVariables: [],
+    document: {
+      kind: "prompt", schemaVersion: "prompt-kit/v1", id: "letter",
+      nodes: [{ type: "paragraph", id: "body", content: [text] }],
+    },
+  });
+}
+
+async function withPromptReplies(
+  replies: Promise<Response>[],
+  run: (publish: () => void) => Promise<void>,
+) {
 
   let publish: (() => void) | undefined;
   class LocalEvents {
     onmessage?: (event: MessageEvent) => void;
     constructor() {
-      publish = () => this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(target) }));
+      publish = () => this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(promptEvent) }));
     }
-    close() {}
+    close() {
+      publish = undefined;
+    }
   }
   const originalEvents = Object.getOwnPropertyDescriptor(globalThis, "EventSource");
   Object.defineProperty(globalThis, "EventSource", { configurable: true, value: LocalEvents });
-  const older = Promise.withResolvers<Response>();
-  const replies = [Promise.resolve(revision("Initial text")), older.promise, Promise.resolve(revision("Newest text"))];
   const localFetch = async (input: Parameters<typeof fetch>[0]) => {
     if (String(input).includes("/api/annotations?")) return Response.json({ annotations: [] });
     if (String(input).startsWith("/api/studio/prompt?")) {
@@ -283,19 +296,68 @@ test("Studio keeps the newest prompt text when an earlier reload finishes last",
   globalThis.fetch = Object.assign(localFetch, { preconnect: nativeFetch.preconnect });
 
   try {
-    const view = ui.render(<PromptLab promptKey={key} />);
-    await view.findByText("Initial text");
-    const publishReply = publish;
-    if (!publishReply) throw new Error("Studio did not subscribe to annotation events");
-    await ui.act(async () => { publishReply(); publishReply(); });
-    expect(view.queryByText("Newest text")).toBeTruthy();
-    await ui.act(async () => { older.resolve(revision("Earlier text")); });
-    expect(view.queryByText("Newest text")).toBeTruthy();
-    expect(view.queryByText("Earlier text")).toBeNull();
+    await run(() => {
+      if (!publish) throw new Error("Studio did not subscribe to annotation events");
+      publish();
+    });
   } finally {
     ui.cleanup();
     globalThis.fetch = originalFetch;
     if (originalEvents) Object.defineProperty(globalThis, "EventSource", originalEvents);
     else Reflect.deleteProperty(globalThis, "EventSource");
   }
+}
+
+test("Studio keeps the newest prompt text when an earlier reload finishes last", async () => {
+  const older = Promise.withResolvers<Response>();
+  const replies = [Promise.resolve(revision("Initial text")), older.promise, Promise.resolve(revision("Newest text"))];
+  await withPromptReplies(replies, async (publish) => {
+    const view = ui.render(<PromptLab promptKey={promptKey} />);
+    await view.findByText("Initial text");
+    await ui.act(async () => { publish(); publish(); });
+    expect(view.queryByText("Newest text")).toBeTruthy();
+    await ui.act(async () => { older.resolve(revision("Earlier text")); });
+    expect(view.queryByText("Newest text")).toBeTruthy();
+    expect(view.queryByText("Earlier text")).toBeNull();
+  });
+});
+
+test.each([
+  { outcome: "success", reply: () => revision("Earlier text") },
+  { outcome: "failure", reply: () => Response.json({ detail: "Obsolete startup failure" }, { status: 503 }) },
+])("Studio keeps reloaded text after a discarded startup $outcome", async ({ reply }) => {
+  const discardedStartup = Promise.withResolvers<Response>();
+  const currentStartup = Promise.withResolvers<Response>();
+  const replies = [
+    discardedStartup.promise,
+    currentStartup.promise,
+    Promise.resolve(revision("Newest text")),
+  ];
+  await withPromptReplies(replies, async (publish) => {
+    const view = ui.render(<StrictMode><PromptLab promptKey={promptKey} /></StrictMode>);
+    await ui.act(async () => { currentStartup.resolve(revision("Initial text")); });
+    expect(view.getByText("Initial text")).toBeTruthy();
+    await ui.act(async () => { publish(); });
+    expect(view.getByText("Newest text")).toBeTruthy();
+
+    await ui.act(async () => { discardedStartup.resolve(reply()); });
+    expect(view.queryByText("Earlier text")?.textContent).toBeUndefined();
+    expect(view.queryByText("Obsolete startup failure")?.textContent).toBeUndefined();
+    expect(view.getByText("Newest text")).toBeTruthy();
+  });
+});
+
+test("Studio shows the current startup failure after Strict Mode replays startup", async () => {
+  const discardedStartup = Promise.withResolvers<Response>();
+  const currentStartup = Promise.withResolvers<Response>();
+  await withPromptReplies([discardedStartup.promise, currentStartup.promise], async () => {
+    const view = ui.render(<StrictMode><PromptLab promptKey={promptKey} /></StrictMode>);
+    await ui.act(async () => {
+      currentStartup.resolve(Response.json({ detail: "Current startup failure" }, { status: 503 }));
+    });
+    expect(view.getByText("Current startup failure")).toBeTruthy();
+    await ui.act(async () => { discardedStartup.resolve(revision("Earlier text")); });
+    expect(view.getByText("Current startup failure")).toBeTruthy();
+    expect(view.queryByText("Earlier text")).toBeNull();
+  });
 });
