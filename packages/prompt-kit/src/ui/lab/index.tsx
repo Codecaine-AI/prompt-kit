@@ -248,7 +248,8 @@ export interface LabManifest {
 
 export interface PromptInlineLabProps {
   prompt: PromptDocument;
-  declaredVariables?: string[];
+  /** Defaults to an empty set. Pass "unknown" when declarations are unavailable. */
+  declaredVariables?: string[] | "unknown";
   renderVariables?: Record<string, unknown>;
   className?: string;
   onDraftChange?: (prompt: PromptDocument) => void;
@@ -595,7 +596,7 @@ export function PromptInlineLab({
     () =>
       createPromptEditorModel(draftPrompt, {
         selectedNodeId,
-        declaredVariables,
+        declaredVariables: declaredVariables === "unknown" ? undefined : declaredVariables,
         renderVariables,
       }),
     [draftPrompt, selectedNodeId, declaredVariables, renderVariables],

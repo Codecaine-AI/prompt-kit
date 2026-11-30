@@ -54,7 +54,7 @@ function LoadedLab({ prompt, onError, onPromptChanged }: { prompt: LoadedPrompt;
     <div className="studio-lab">
       <PromptInlineLab
         prompt={prompt.document}
-        declaredVariables={prompt.declaredVariables}
+        declaredVariables={prompt.declaredVariables ?? "unknown"}
         savedHash={prompt.hash}
         annotationStore={store}
         followTheme

@@ -65,6 +65,8 @@ test("Studio Lab accepts a typed variable when the standalone prompt omits decla
     const emptyEntry = listing.prompts.find(({ id }) => id === "empty");
     const omittedEntry = listing.prompts.find(({ id }) => id === "omitted");
     if (!emptyEntry || !omittedEntry) throw new Error("Both standalone prompts must be listed");
+    expect(omittedEntry.declaredVariables).toEqual([]);
+    expect(emptyEntry.declaredVariables).toEqual([]);
 
     const empty = await get("/api/studio/prompt?key=" + encodeURIComponent(emptyEntry.key));
     expect(empty.status).toBe(422);
