@@ -128,6 +128,30 @@ describe("prompt annotation store", () => {
 });
 
 describe("Prompt UI remote annotation store", () => {
+  test("a resolution made by a subscriber survives reload", async () => {
+    const root = await fixture();
+    const options = { baseUrl: "http://prompt.test", promptPath: PROMPT_PATH };
+    const page = createRemoteAnnotationStore({ ...options, fetch: serve(root).fetch });
+    const unsubscribe = page.subscribe(() => {
+      const open = page.list().find((annotation) => annotation.status === "open");
+      if (open) {
+        unsubscribe();
+        page.resolve(open.id);
+      }
+    });
+    const filed = page.add({
+      target: { kind: "prompt-node", docId: "editor", nodeId: "intro" },
+      body: "Tighten the opening.",
+      intent: "agent-request",
+      author: "ford",
+    });
+    await page.flush();
+
+    const reloaded = createRemoteAnnotationStore({ ...options, fetch: serve(root).fetch });
+    await reloaded.load();
+    expect(reloaded.list().find((annotation) => annotation.id === filed.id)?.status).toBe("resolved");
+  });
+
   test("a request filed through the UI store comes back after a reload", async () => {
     const root = await fixture();
     const before = serve(root);
