@@ -623,7 +623,7 @@ async function loadChangeRecords(target: ResolvedTarget): Promise<ChangeRecord[]
         status: 500,
       });
     }
-    if (record.phase !== "complete" && record.renderedFile !== target.renderedFile) {
+    if (record.phase !== "complete" && record.phase !== "aborted" && record.renderedFile !== target.renderedFile) {
       throw Object.assign(new Error(`incomplete change ${record.id} targets a different derived render path`), {
         storeCode: "storage_error",
         status: 500,
