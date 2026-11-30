@@ -1,4 +1,5 @@
 import type { PromptBlockNode, PromptDocument } from "../document/nodes/types";
+import { isPathPrefix } from "../document/path";
 import { validatePromptDocumentShape } from "../document/schema/validate-shape";
 import {
 	PROMPT_DOCUMENT_ROOT_ID,
@@ -162,10 +163,6 @@ function deepEquals(a: unknown, b: unknown): boolean {
 	const ar = a as Record<string, unknown>, br = b as Record<string, unknown>;
 	const ak = Object.keys(ar).filter((key) => ar[key] !== undefined), bk = Object.keys(br).filter((key) => br[key] !== undefined);
 	return ak.length === bk.length && ak.every((key) => deepEquals(ar[key], br[key]));
-}
-
-function isPathPrefix(prefix: readonly (string | number)[], path: readonly (string | number)[]): boolean {
-	return prefix.length <= path.length && prefix.every((segment, index) => segment === path[index]);
 }
 
 /** Narrow untrusted JSON into semantic edit operations with stable typed errors. */

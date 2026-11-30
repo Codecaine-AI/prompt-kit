@@ -3,6 +3,7 @@
 "use client";
 
 import cn from "classnames";
+import { isPathPrefix } from "../../../document/path";
 import type { PromptDiagnostic, PromptDocument } from "../../../index";
 import type {
 	PromptEditorModel,
@@ -32,7 +33,7 @@ export function PromptFlowInspector({
 				(diagnostic) =>
 					diagnostic.nodeId === selectedEntry.id ||
 					(diagnostic.path !== undefined &&
-						selectedEntry.path.every((segment, index) => diagnostic.path?.[index] === segment)),
+						isPathPrefix(selectedEntry.path, diagnostic.path)),
 			)
 		: [];
 
