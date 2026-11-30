@@ -111,6 +111,23 @@ describe("prompt-edit-session helpers", () => {
 		expect(plan.addLines).toEqual(["Hi there"]);
 	});
 
+	test("preview shows the replacement for the second identical paragraph", () => {
+		const paragraphs: PromptDocument = {
+			...prompt,
+			nodes: [
+				{ type: "paragraph", id: "first", content: ["Same"] },
+				{ type: "paragraph", id: "second", content: ["Same"] },
+			],
+		};
+		const before = buildXmlLineModel(paragraphs);
+		const plan = stagedRowPlan(before.lines, {
+			changedIds: ["second"],
+			renderedBefore: before.rendered,
+			renderedAfter: "Same\n\nNew",
+		});
+		expect(plan).toMatchObject({ rowStart: 2, delLines: ["Same"], addLines: ["New"] });
+	});
+
 	test("stagedRowPlan anchors list items at their own rows", () => {
 		const plan = stagedRowPlan(lines, itemProposal)!;
 		expect(plan.delLines).toEqual(["- First item"]);
