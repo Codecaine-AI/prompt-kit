@@ -5,7 +5,7 @@ export type { StudioPrompt };
 export type LoadedPrompt = StudioPrompt & { document: PromptDocument; hash: string };
 
 /** The page route for one prompt. The studio has no router: links reload the page. */
-export const promptHref = (key: string): string => `/p/${key}`;
+export const promptHref = (key: string): string => `/p/${key.replace(/[\u0000-\u0020%#?\\]/g, encodeURIComponent)}`;
 
 /** The prompt key in the current URL, or null on the index page. */
 export function promptKeyFromPath(pathname: string): string | null {
