@@ -50,7 +50,10 @@ function LoadedLab({ prompt, onError, onPromptChanged }: { prompt: LoadedPrompt;
   );
 
   useEffect(() => {
-    store.load().catch((cause: Error) => onError(`Requests not loaded: ${cause.message}`));
+    let active = true;
+    store.load().catch((cause: Error) => {
+      if (active) onError(`Requests not loaded: ${cause.message}`);
+    });
     // An agent's reply or resolve arrives on the event stream: reload this prompt's requests and text.
     const events = new EventSource("/api/events");
     events.onmessage = (message) => {
@@ -59,7 +62,10 @@ function LoadedLab({ prompt, onError, onPromptChanged }: { prompt: LoadedPrompt;
       void store.load().catch(() => {});
       onPromptChanged();
     };
-    return () => events.close();
+    return () => {
+      active = false;
+      events.close();
+    };
   }, [store, prompt.root, prompt.promptPath, onError, onPromptChanged]);
 
   return (
