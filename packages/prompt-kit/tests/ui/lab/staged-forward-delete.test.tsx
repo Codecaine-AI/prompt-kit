@@ -1,5 +1,5 @@
-import { afterEach, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, expect, jest, test } from "bun:test";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { buildXmlLineModel } from "../../../src/document/render/line-model";
 import type { ParagraphNode, PromptBlockNode, PromptDocument } from "../../../src/index";
 import { PromptInlineLab, type PromptEditSession } from "../../../src/ui/lab";
@@ -13,6 +13,7 @@ function paragraph(id: string, text: string): ParagraphNode {
 function mountLab(
   nodes: PromptBlockNode[],
   changes: { ids: string[]; before: string; after: string }[],
+  onSave?: React.ComponentProps<typeof PromptInlineLab>["onSave"],
 ) {
   const prompt: PromptDocument = {
     kind: "prompt",
@@ -32,7 +33,7 @@ function mountLab(
   }));
   const drafts: PromptDocument[] = [];
   const view = render(<PromptInlineLab prompt={prompt} declaredVariables="unknown"
-    promptEditSession={{ requests: [], proposals }}
+    onSave={onSave} promptEditSession={{ requests: [], proposals }}
     onDraftChange={(draft) => drafts.push(draft)} />);
   return { view, drafts };
 }
@@ -111,4 +112,28 @@ test("Delete preserves a visible source of a proposal that overlaps an earlier p
 
   expect(drafts).toEqual([]);
   expect(view.getByText("Second paragraph")).toBeDefined();
+});
+
+test("Delete keeps a staged child when an earlier proposal overlaps its section", async () => {
+  jest.useFakeTimers();
+  try {
+    const children = [paragraph("a", "Alpha"), paragraph("b", "Bravo"), paragraph("c", "Charlie")];
+    const saves: PromptDocument[] = [];
+    const { view, drafts } = mountLab([{ type: "section", id: "section", tag: "rules", children }], [
+      { ids: ["c"], before: "Charlie", after: "Proposed ending" },
+      { ids: ["section"], before: "Bravo", after: "Proposed middle" },
+    ], async (doc) => {
+      saves.push(doc);
+      return { hash: "saved" };
+    });
+    fireEvent.click(view.getByText("Alpha"));
+    deleteAtEnd();
+    await act(async () => { jest.advanceTimersByTime(1600); });
+
+    expect(saves).toEqual([]);
+    expect(drafts).toEqual([]);
+    expect(view.getByText("Bravo")).toBeDefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });
