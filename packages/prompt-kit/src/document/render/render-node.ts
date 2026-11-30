@@ -1,3 +1,4 @@
+import { renderOpenTag } from "./open-tag";
 import type {
   ContextUsageNode,
   ExampleNode,
@@ -11,7 +12,7 @@ import type {
   SectionNode,
   VariableReferenceNode,
 } from "../nodes/types";
-import { escapeXmlAttribute, escapeXmlText } from "./escaping";
+import { escapeXmlText } from "./escaping";
 import { DEFAULT_INDENT, indent, indentMultiline } from "./indentation";
 
 export interface XmlMarkdownRenderOptions {
@@ -129,21 +130,6 @@ function renderSection(
   const body = renderNodes(node.children, level + 1, ctx);
   if (body.length === 0) return `${pad}${open}\n${pad}</${node.tag}>`;
   return `${pad}${open}\n${body}\n${pad}</${node.tag}>`;
-}
-
-function renderOpenTag(
-  tag: string,
-  attrs?: SectionNode["attrs"],
-): string {
-  const renderedAttrs = Object.entries(attrs ?? {})
-    .filter((entry): entry is [string, string | number | boolean] => {
-      const value = entry[1];
-      return value !== null && value !== undefined;
-    })
-    .map(([key, value]) => `${key}="${escapeXmlAttribute(String(value))}"`);
-
-  if (renderedAttrs.length === 0) return `<${tag}>`;
-  return `<${tag} ${renderedAttrs.join(" ")}>`;
 }
 
 function renderList(

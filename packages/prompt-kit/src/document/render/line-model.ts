@@ -1,3 +1,4 @@
+import { renderOpenTag } from "./open-tag";
 import type {
 	CodeBlockNode,
 	ContextUsageNode,
@@ -11,7 +12,6 @@ import type {
 } from "../nodes/types";
 import {
 	createRenderContext,
-	escapeXmlAttribute,
 	escapeXmlText,
 	indent,
 	renderInline,
@@ -517,20 +517,6 @@ function hasRenderedAttributes(attrs?: SectionNode["attrs"]): boolean {
 	return Object.values(attrs ?? {}).some(
 		(value) => value !== null && value !== undefined,
 	);
-}
-
-function renderOpenTag(
-	tag: string,
-	attrs?: SectionNode["attrs"],
-): string {
-	const renderedAttrs = Object.entries(attrs ?? {})
-		.filter((entry): entry is [string, string | number | boolean] => {
-			const value = entry[1];
-			return value !== null && value !== undefined;
-		})
-		.map(([key, value]) => `${key}="${escapeXmlAttribute(String(value))}"`);
-	if (renderedAttrs.length === 0) return `<${tag}>`;
-	return `<${tag} ${renderedAttrs.join(" ")}>`;
 }
 
 function pushLine(
