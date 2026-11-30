@@ -41,12 +41,12 @@ export function buildSafeEnv(root: string, source: NodeJS.ProcessEnv = process.e
   Object.assign(env, {
     HOME: home, TMPDIR: join(root, "tmp"), BUN_OPTIONS: "--no-env-file",
     CODECAINE_PROMPTS_STATE_DIR: join(home, "state"), CODECAINE_ACTION_LOG: join(home, "action-log.sqlite"),
-    CODECAINE_ENV_FILE: join(home, "empty.env"), PROMPT_KIT_STUDIO_WORKSPACE: root, PROMPT_KIT_STUDIO_PORT: "0",
+    CODECAINE_ENV_FILE: join(home, "empty.env"), CLAUDE_PROJECT_DIR: join(root, "workspace"), PROMPT_KIT_STUDIO_WORKSPACE: join(root, "workspace"), PROMPT_KIT_STUDIO_PORT: "0",
   });
   for (const [name, dir] of [["CLAUDE_CONFIG_DIR", ".claude"], ["PI_CODING_AGENT_DIR", ".pi/agent"], ["CODEX_HOME", ".codex"]]) {
     if (source[name] !== undefined) env[name] = join(home, dir);
   }
-  for (const dir of [home, env.TMPDIR, env.CODECAINE_PROMPTS_STATE_DIR]) mkdirSync(confined(root, dir), { recursive: true });
+  for (const dir of [home, env.TMPDIR, env.CLAUDE_PROJECT_DIR, env.CODECAINE_PROMPTS_STATE_DIR]) mkdirSync(confined(root, dir), { recursive: true });
   writeFileSync(confined(root, env.CODECAINE_ENV_FILE), "", { flag: "wx", mode: 0o600 });
   return env;
 }

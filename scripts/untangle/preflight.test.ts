@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { scanText } from "./env-scan";
 import { buildSafeEnv, checkEnv, inventory } from "./preflight";
 
 test("all source environment reads have a class, including literal names inside template expressions", () => {
@@ -18,6 +19,17 @@ test("all source environment reads have a class, including literal names inside 
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
 
+test("inventory includes literal and aliased environment reads", () => {
+  const hits = scanText("read.ts", [
+    'const config = process.env;',
+    'const key = "SECOND_OPTION";',
+    'process["env"].FIRST_OPTION;',
+    'process.env[key];',
+    'config.THIRD_OPTION;',
+  ].join("\n"));
+  expect(hits.map(hit => hit.name)).toEqual(["FIRST_OPTION", "SECOND_OPTION", "THIRD_OPTION"]);
+});
+
 test("safe env uses an empty config and refuses paths, ports, secrets and reachable URLs", async () => {
   const root = mkdtempSync(join(tmpdir(), "env-"));
   const server = createServer(socket => socket.end());
@@ -27,6 +39,10 @@ test("safe env uses an empty config and refuses paths, ports, secrets and reacha
     expect(Object.keys(env)).not.toContain("EXTRA");
     expect(env.CODEX_HOME).toBe(join(env.HOME, ".codex"));
     expect(readFileSync(env.CODECAINE_ENV_FILE, "utf8")).toBe("");
+    const child = Bun.spawnSync([process.execPath, "--no-env-file", "-e",
+      "console.log(process.env.CLAUDE_PROJECT_DIR || process.cwd())"], { env });
+    expect(child.exitCode).toBe(0);
+    expect(child.stdout.toString().trim()).toBe(join(root, "workspace"));
     await checkEnv(root, env);
     symlinkSync(tmpdir(), join(root, "outside"));
     for (const [key, value] of [
