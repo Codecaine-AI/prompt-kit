@@ -34,6 +34,7 @@ import type {
 	PromptFlowChangeHandler,
 	PromptFlowViewProps,
 } from "../types";
+import { samePath } from "../../../document/path";
 import { buildXmlLineModel, type XmlLine } from "../../../document/render/line-model";
 import { resolveAutoformat, resolveLineAutoformat } from "./autoformat";
 import { caretAnchor } from "./caret-rect";
@@ -429,7 +430,7 @@ export function PromptFlowXml({
 			if (target) {
 				const boundary = target.index + (position === "after" ? 1 : 0);
 				const siblings = model.tree.filter((entry) =>
-					JSON.stringify(entry.parentPath) === JSON.stringify(target.parentPath));
+					samePath(entry.parentPath, target.parentPath));
 				const candidates = [boundary, boundary - 1].map((index) =>
 					siblings.find((entry) => entry.index === index));
 				const empty = candidates.find((entry) => entry?.node.type === "paragraph" &&
