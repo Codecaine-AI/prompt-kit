@@ -177,6 +177,21 @@ describe("filesystem prompt store", () => {
         ok: true,
         change: { changeId: second.changeId, afterHash: second.hash, source: "studio" },
       });
+
+      const movedRoot = f.root + "-moved";
+      await rename(f.root, movedRoot);
+      roots.push(movedRoot);
+      const movedStore = createPromptStore({ root: movedRoot });
+      const third = await movedStore.save({ ...f.target, renderedPath: "new.md" }, {
+        document,
+        expectedHash: second.hash,
+        source: "after-move",
+      });
+      if (!third.ok) throw new Error(third.detail);
+      expect(await movedStore.readLatestChange(f.target, third.hash)).toEqual({
+        ok: true,
+        change: { changeId: third.changeId, afterHash: third.hash, source: "after-move" },
+      });
     } finally {
       setSystemTime();
     }

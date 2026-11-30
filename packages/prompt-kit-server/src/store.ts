@@ -689,11 +689,11 @@ async function recoverIncomplete(
     const incomplete = record.phase === "prepared" || record.phase === "canonical_committed";
     const sequence = changeSequence(record);
     if (!incomplete && sequence === 0) continue;
-    // The journal may be shared by several prompts. Only this prompt's writes
-    // are serialized by the lock held by the caller.
-    if (!recordBindsToTarget(record, target)) continue;
+    // The journal moves with the canonical file. Its sequence follows that
+    // file even when the derived render moves to a different relative path.
+    if (basename(record.promptFile) !== basename(target.promptFile)) continue;
     lastSequence = Math.max(lastSequence, sequence);
-    if (!incomplete) continue;
+    if (!incomplete || !recordBindsToTarget(record, target)) continue;
     const relocated = record.promptFile !== target.promptFile;
     if (relocated) {
       record.promptFile = target.promptFile;
