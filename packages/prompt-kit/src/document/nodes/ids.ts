@@ -136,11 +136,7 @@ export function prepareBlockForInsert(
   node: PromptBlockNode,
   prompt: PromptDocument,
 ): PromptBlockNode {
-  const occupied = new Set<string>([prompt.id]);
-  visitPrompt(prompt, ({ node }) => {
-    if (node.id) occupied.add(node.id);
-    visitInsertInline(node, (id) => occupied.add(id));
-  });
+  const occupied = collectPromptIds(prompt);
   const used = new Set(occupied);
   const nodeIds = collectBlockIds(node);
   const prepared =
