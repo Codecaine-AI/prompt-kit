@@ -64,6 +64,7 @@ interface ChangeRecord {
   source?: string;
   createdAt: string;
   updatedAt: string;
+  sequence?: number;
   beforeHash: string;
   afterHash: string;
   beforeDocument: PromptDocument;
@@ -134,12 +135,13 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
           };
         }
         const records = await loadChangeRecords(resolved);
-        const latest = records
+        const [latest, next] = records
           .filter((record) => record.phase === "complete" && record.afterHash === current.hash)
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+          .sort(compareChangeOrder);
         return {
           ok: true,
-          change: latest
+          // Legacy records can share both timestamps and have no known order.
+          change: latest && (!next || compareChangeOrder(latest, next) !== 0)
             ? { changeId: latest.id, afterHash: latest.afterHash, source: latest.source }
             : null,
         };
@@ -153,10 +155,11 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
     target: PromptTarget,
     input: SavePromptInput,
   ): Promise<PromptMutationResult> {
-    return mutate(target, input.expectedHash, async (root, resolved, current) => {
+    return mutate(target, input.expectedHash, async (root, resolved, current, sequence) => {
       return commitCandidate(root, resolved, current, input.document, {
         source: input.source,
         validate: input.validate,
+        sequence,
       });
     });
   }
@@ -165,7 +168,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
     target: PromptTarget,
     input: ApplyPromptOpsInput,
   ): Promise<PromptMutationResult> {
-    return mutate(target, input.expectedHash, async (root, resolved, current) => {
+    return mutate(target, input.expectedHash, async (root, resolved, current, sequence) => {
       const compiled = compilePromptEditOps(current.document, input.ops);
       if (!compiled.ok) {
         return {
@@ -181,6 +184,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         source: input.source,
         validate: input.validate,
         changedIds: compiled.changedIds,
+        sequence,
       });
     });
   }
@@ -189,7 +193,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
     target: PromptTarget,
     input: UndoPromptInput,
   ): Promise<PromptMutationResult> {
-    return mutate(target, input.expectedHash, async (root, resolved, current) => {
+    return mutate(target, input.expectedHash, async (root, resolved, current, sequence) => {
       if (!/^[a-z0-9]+-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.changeId)) {
         return fail("change_not_found", `invalid change id: ${input.changeId}`, 404);
       }
@@ -236,6 +240,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         source: input.source ?? `undo:${input.changeId}`,
         validate: input.validate,
         undoOf: input.changeId,
+        sequence,
       });
     });
   }
@@ -247,6 +252,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
       root: string,
       target: ResolvedTarget,
       current: LoadedPrompt,
+      sequence: number,
     ) => Promise<PromptMutationResult>,
   ): Promise<PromptMutationResult> {
     try {
@@ -257,7 +263,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         lockRoot,
         lockTimeoutMs,
         async () => {
-          const recovered = await recoverIncomplete(resolved);
+          const { recovered, lastSequence } = await recoverIncomplete(resolved);
           const current = await loadPrompt(resolved.promptFile);
           if (current.hash !== expectedHash) {
             return {
@@ -265,7 +271,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
               currentHash: current.hash,
             };
           }
-          const result = await action(root, resolved, current);
+          const result = await action(root, resolved, current, lastSequence + 1);
           if (result.ok && recovered) result.recovered = true;
           return result;
         },
@@ -281,6 +287,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
     current: LoadedPrompt,
     inputDocument: PromptDocument,
     meta: {
+      sequence: number;
       source?: string;
       validate?: SavePromptInput["validate"];
       changedIds?: string[];
@@ -345,6 +352,9 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
       }
 
       const afterHash = hashPrompt(document);
+      if (!Number.isSafeInteger(meta.sequence)) {
+        throw new Error("prompt change sequence exhausted");
+      }
       const id = `${Date.now().toString(36)}-${randomUUID()}`;
       const now = new Date().toISOString();
       const record: ChangeRecord = {
@@ -357,6 +367,7 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
         source: meta.source,
         createdAt: now,
         updatedAt: now,
+        sequence: meta.sequence,
         beforeHash: current.hash,
         afterHash,
         beforeDocument: current.document,
@@ -634,15 +645,33 @@ async function loadChangeRecords(target: ResolvedTarget): Promise<ChangeRecord[]
   return records;
 }
 
-async function recoverIncomplete(target: ResolvedTarget): Promise<boolean> {
+function changeSequence(record: ChangeRecord): number {
+  const sequence = record.sequence;
+  return typeof sequence === "number" && Number.isSafeInteger(sequence) && sequence > 0
+    ? sequence
+    : 0;
+}
+
+function compareChangeOrder(a: ChangeRecord, b: ChangeRecord): number {
+  return b.updatedAt.localeCompare(a.updatedAt) ||
+    changeSequence(b) - changeSequence(a) ||
+    b.createdAt.localeCompare(a.createdAt);
+}
+
+async function recoverIncomplete(
+  target: ResolvedTarget,
+): Promise<{ recovered: boolean; lastSequence: number }> {
   let names: string[];
   try {
     names = await readdir(target.journalDir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { recovered: false, lastSequence: 0 };
+    }
     throw error;
   }
   let recovered = false;
+  let lastSequence = 0;
   for (const name of names.sort()) {
     if (!name.endsWith(".json")) continue;
     const file = join(target.journalDir, name);
@@ -656,13 +685,15 @@ async function recoverIncomplete(target: ResolvedTarget): Promise<boolean> {
         status: 500,
       });
     }
-    if (
-      record.version !== 1 ||
-      (record.phase !== "prepared" && record.phase !== "canonical_committed")
-    ) {
-      continue;
-    }
+    if (record.version !== 1) continue;
+    const incomplete = record.phase === "prepared" || record.phase === "canonical_committed";
+    const sequence = changeSequence(record);
+    if (!incomplete && sequence === 0) continue;
+    // The journal may be shared by several prompts. Only this prompt's writes
+    // are serialized by the lock held by the caller.
     if (!recordBindsToTarget(record, target)) continue;
+    lastSequence = Math.max(lastSequence, sequence);
+    if (!incomplete) continue;
     const relocated = record.promptFile !== target.promptFile;
     if (relocated) {
       record.promptFile = target.promptFile;
@@ -702,7 +733,7 @@ async function recoverIncomplete(target: ResolvedTarget): Promise<boolean> {
     record.updatedAt = new Date().toISOString();
     await atomicWrite(file, jsonBytes(record));
   }
-  return recovered;
+  return { recovered, lastSequence };
 }
 
 export async function atomicWrite(path: string, bytes: string): Promise<void> {
