@@ -35,7 +35,7 @@ export type StudioPrompt = {
   id: string;
   title: string;
   promptPath: string;
-  declaredVariables: string[];
+  declaredVariables?: string[];
 };
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
@@ -91,7 +91,7 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
       id: prompt.id,
       title: prompt.title,
       promptPath: prompt.target.promptPath,
-      declaredVariables: prompt.target.declaredVariables ?? [],
+      declaredVariables: prompt.target.declaredVariables,
     })));
   }
 
