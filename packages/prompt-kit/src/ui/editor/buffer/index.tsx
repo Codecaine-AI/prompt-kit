@@ -425,7 +425,7 @@ export function PromptFlowXml({
 	}, [lines, editTarget, focusEdit]);
 
 	function insertAndEdit(type: PromptBlockNodeType, targetId: string | null, position: "before" | "after" | "child" = "after") {
-		// Reuse only an empty paragraph immediately beside this sibling boundary.
+		// Reuse only a visible empty paragraph beside this sibling boundary.
 		// Never search descendants: a blank section body is a different location.
 		if (type === "paragraph" && position !== "child" && targetId) {
 			const target = entriesById.get(targetId);
@@ -436,7 +436,9 @@ export function PromptFlowXml({
 				const candidates = [boundary, boundary - 1].map((index) =>
 					siblings.find((entry) => entry.index === index));
 				const empty = candidates.find((entry) => entry?.node.type === "paragraph" &&
-					entry.node.content.every((part) => typeof part === "string" && part.length === 0));
+					entry.node.content.every((part) => typeof part === "string" && part.length === 0) &&
+					lines.some((line, index) => line.nodeId === entry.id && line.editable &&
+						!replacedRows.has(savedRowIndices?.[index] ?? index)));
 				if (empty) {
 					focusEdit({ nodeId: empty.id, caret: 0 });
 					return;
