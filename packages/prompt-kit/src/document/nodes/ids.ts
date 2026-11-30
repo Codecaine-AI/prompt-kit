@@ -1,8 +1,8 @@
+import { visitBlockNode, visitPrompt } from "../transforms/visit";
 import type {
   ListItemNode,
   PromptBlockNode,
   PromptDocument,
-  PromptNode,
 } from "./types";
 
 /**
@@ -18,44 +18,9 @@ export function ensurePromptNodeIds(prompt: PromptDocument): PromptDocument {
 
 export function collectPromptIds(prompt: PromptDocument): Set<string> {
   const ids = new Set<string>([prompt.id]);
-  const visit = (node: PromptNode) => {
-    if ("id" in node && node.id) ids.add(node.id);
-    if ("type" in node) {
-      switch (node.type) {
-        case "section":
-        case "example":
-          node.children.forEach(visit);
-          return;
-        case "bulletList":
-        case "orderedList":
-          node.items.forEach(visit);
-          return;
-        case "field":
-          node.children?.forEach(visit);
-          return;
-        case "contextUsage":
-          node.instructions.forEach(visit);
-          return;
-        case "paragraph":
-          node.content.forEach((part) => {
-            if (typeof part !== "string") visit(part);
-          });
-          return;
-        case "listItem":
-          node.children?.forEach(visit);
-          node.content.forEach((part) => {
-            if (typeof part !== "string") visit(part);
-          });
-          return;
-        case "codeBlock":
-        case "raw":
-        case "variable":
-        case "reference":
-          return;
-      }
-    }
-  };
-  prompt.nodes.forEach(visit);
+  visitPrompt(prompt, ({ node }) => {
+    if (node.id) ids.add(node.id);
+  });
   return ids;
 }
 
@@ -138,41 +103,30 @@ export function prepareBlockForInsert(
 ): PromptBlockNode {
   const used = collectPromptIds(prompt);
   const nodeIds = collectBlockIds(node);
-  if (nodeIds.length > 0 && nodeIds.every((id) => !used.has(id))) {
-    return assignBlockIds(node, used);
-  }
-  return assignBlockIds(stripBlockIds(node), used);
+  const prepared =
+    nodeIds.length > 0 && nodeIds.every((id) => !used.has(id))
+      ? node
+      : stripBlockIds(node);
+
+  // Reserve the IDs that survive stripping before assigning any new ones.
+  visitBlockNode(prepared, ({ node }) => {
+    if (node.id) used.add(node.id);
+  });
+  return assignBlockIds(prepared, used);
 }
 
 export function collectBlockIds(node: PromptBlockNode): string[] {
   const ids: string[] = [];
-  const visitBlock = (block: PromptBlockNode) => {
-    if (block.id) ids.push(block.id);
-    switch (block.type) {
-      case "section":
-      case "example":
-        block.children.forEach(visitBlock);
-        return;
-      case "bulletList":
-      case "orderedList":
-        block.items.forEach((item) => {
-          if (item.id) ids.push(item.id);
-          item.children?.forEach(visitBlock);
-        });
-        return;
-      case "field":
-        block.children?.forEach(visitBlock);
-        return;
-      case "contextUsage":
-        block.instructions.forEach(visitBlock);
-        return;
-      case "paragraph":
-      case "codeBlock":
-      case "raw":
-        return;
+  visitBlockNode(node, ({ node }) => {
+    if (
+      node.id &&
+      "type" in node &&
+      node.type !== "variable" &&
+      node.type !== "reference"
+    ) {
+      ids.push(node.id);
     }
-  };
-  visitBlock(node);
+  });
   return ids;
 }
 

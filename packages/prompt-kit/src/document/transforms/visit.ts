@@ -28,8 +28,8 @@ export function visitPrompt(prompt: PromptDocument, visitor: Visitor): void {
 export function visitBlockNode(
   node: PromptBlockNode,
   visitor: Visitor,
-  parent: PromptNode,
-  path: Array<string | number>,
+  parent?: PromptNode,
+  path: Array<string | number> = [],
 ): void {
   visitor({ node, parent, path });
 
