@@ -318,7 +318,9 @@ export function stagedRowPlan(
 		.map((line) => line.text);
 	const before = proposal.renderedBefore.split("\n");
 	const after = proposal.renderedAfter.split("\n");
-	const run = findLineRun(before, delLines);
+	const run = delLines.every((text, offset) => before[rowStart + offset] === text)
+		? rowStart
+		: findLineRun(before, delLines);
 	const addLines =
 		run >= 0
 			? afterRegionForRun(before, after, run, run + delLines.length - 1)
