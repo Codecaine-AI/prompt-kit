@@ -22,10 +22,10 @@ test("all source environment reads have a class, including literal names inside 
 test("inventory includes literal and aliased environment reads", () => {
   const hits = scanText("read.ts", [
     'const config = process.env;',
-    'const key = "SECOND_OPTION";',
+    'const key = "SECOND_OPTION" as const;',
     'process["env"].FIRST_OPTION;',
     'process.env[key];',
-    'config.THIRD_OPTION;',
+    '(config).THIRD_OPTION;',
   ].join("\n"));
   expect(hits.map(hit => hit.name)).toEqual(["FIRST_OPTION", "SECOND_OPTION", "THIRD_OPTION"]);
 });

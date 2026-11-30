@@ -12,7 +12,14 @@ export const DEPENDENCY_NAMES: readonly { name: string; cite: string }[] = [
   { name: "TMPDIR", cite: "node:os tmpdir(): the lock root of packages/prompt-kit-server/src/store.ts createPromptStore" },
 ];
 
+function unwrap(node: ts.Node): ts.Node {
+  while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) ||
+         ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)) node = node.expression;
+  return node;
+}
+
 function isEnv(node: ts.Node, aliases: ReadonlySet<string>): boolean {
+  node = unwrap(node);
   return (ts.isIdentifier(node) && aliases.has(node.text)) ||
     (ts.isPropertyAccessExpression(node) && node.name.text === "env") ||
     (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "env");
@@ -26,10 +33,11 @@ export function scanText(file: string, text: string): EnvHit[] {
   function collect(node: ts.Node) {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
         ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const)) {
-      if (isEnv(node.initializer, aliases)) aliases.add(node.name.text);
-      if (ts.isStringLiteralLike(node.initializer)) {
+      const value = unwrap(node.initializer);
+      if (isEnv(value, aliases)) aliases.add(node.name.text);
+      if (ts.isStringLiteralLike(value)) {
         const values = keys.get(node.name.text) ?? new Set<string>();
-        values.add(node.initializer.text);
+        values.add(value.text);
         keys.set(node.name.text, values);
       }
     }
@@ -43,7 +51,7 @@ export function scanText(file: string, text: string): EnvHit[] {
   function visit(node: ts.Node) {
     if (ts.isPropertyAccessExpression(node) && isEnv(node.expression, aliases)) add(node.name.text, node);
     if (ts.isElementAccessExpression(node) && isEnv(node.expression, aliases)) {
-      const key = node.argumentExpression;
+      const key = unwrap(node.argumentExpression);
       if (ts.isStringLiteralLike(key)) add(key.text, node);
       else if (ts.isIdentifier(key)) for (const name of keys.get(key.text) ?? []) add(name, node);
     }

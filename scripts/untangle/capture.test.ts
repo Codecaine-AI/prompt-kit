@@ -26,6 +26,10 @@ test("independent fixture captures agree and a changed render reports its path",
     expect(same.stdout.toString()).toBe("");
     const captured = await Bun.file(files[1]).json();
     for (const { name } of captured.tools) expect(["read", "write"]).toContain(toolClass(name));
+    const editor = captured.prompts.find((prompt: { id: string }) => prompt.id === "promptEditorPrompt");
+    expect(editor?.annotations.body.annotations).toContainEqual(expect.objectContaining({
+      id: "c0dd8595-1592-4d25-889d-c407cbd30ac6", status: "resolved",
+    }));
     captured.prompts[0].rendered += "changed";
     await Bun.write(files[1], JSON.stringify(captured));
     const changed = run("capture-diff.ts", ...files);

@@ -21,6 +21,12 @@ export function copyCorpus(repo: string, workspace: string) {
       return true;
     } });
   }
+  // The catalog keeps this sample beside its agent. The store reads a prompt-local sidecar.
+  const agent = join(workspace, "packages/prompt-kit-mcp/catalog/prompt-editor");
+  const sample = confined(workspace, join(agent, "annotations.json"));
+  const sidecar = confined(workspace, join(agent, "prompt/.prompt-kit/annotations/prompt.annotations.json"));
+  mkdirSync(dirname(sidecar), { recursive: true });
+  copyFileSync(sample, sidecar);
 }
 
 function normalize(value: unknown, replacements: Map<string, string>): unknown {
