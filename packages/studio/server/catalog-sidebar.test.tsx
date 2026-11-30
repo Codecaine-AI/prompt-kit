@@ -222,3 +222,55 @@ test.each<{
     await rm(workspace, { recursive: true, force: true });
   }
 });
+
+test("Studio keeps the newest prompt text when an earlier reload finishes last", async () => {
+  const key = "catalog/letter";
+  const target = { root: "/catalog", path: "letter.json" };
+  function revision(text: string) {
+    return Response.json({
+      key, root: target.root, promptPath: target.path, id: "letter", hash: text,
+      declaredVariables: [], document: { kind: "prompt", schemaVersion: "prompt-kit/v1",
+        id: "letter", nodes: [{ type: "paragraph", id: "body", content: [text] }] },
+    });
+  }
+
+  let publish: (() => void) | undefined;
+  class LocalEvents {
+    onmessage?: (event: MessageEvent) => void;
+    constructor() {
+      publish = () => this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(target) }));
+    }
+    close() {}
+  }
+  const originalEvents = Object.getOwnPropertyDescriptor(globalThis, "EventSource");
+  Object.defineProperty(globalThis, "EventSource", { configurable: true, value: LocalEvents });
+  const older = Promise.withResolvers<Response>();
+  const replies = [Promise.resolve(revision("Initial text")), older.promise, Promise.resolve(revision("Newest text"))];
+  const localFetch = async (input: Parameters<typeof fetch>[0]) => {
+    if (String(input).includes("/api/annotations?")) return Response.json({ annotations: [] });
+    if (String(input).startsWith("/api/studio/prompt?")) {
+      const reply = replies.shift();
+      if (reply) return reply;
+    }
+    throw new Error("Unexpected fetch: " + String(input));
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(localFetch, { preconnect: nativeFetch.preconnect });
+
+  try {
+    const view = ui.render(<PromptLab promptKey={key} />);
+    await view.findByText("Initial text");
+    const publishReply = publish;
+    if (!publishReply) throw new Error("Studio did not subscribe to annotation events");
+    await ui.act(async () => { publishReply(); publishReply(); });
+    expect(view.queryByText("Newest text")).toBeTruthy();
+    await ui.act(async () => { older.resolve(revision("Earlier text")); });
+    expect(view.queryByText("Newest text")).toBeTruthy();
+    expect(view.queryByText("Earlier text")).toBeNull();
+  } finally {
+    ui.cleanup();
+    globalThis.fetch = originalFetch;
+    if (originalEvents) Object.defineProperty(globalThis, "EventSource", originalEvents);
+    else Reflect.deleteProperty(globalThis, "EventSource");
+  }
+});
