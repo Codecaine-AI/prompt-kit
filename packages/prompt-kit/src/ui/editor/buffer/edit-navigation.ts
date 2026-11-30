@@ -6,6 +6,7 @@ import type {
 } from "../model";
 
 import type { XmlLine } from "../../../document/render/line-model";
+import { samePath } from "../../../document/path";
 
 /**
  * One place the caret can live. Items get one point per item line; multi-line
@@ -168,11 +169,4 @@ function isSiblingParagraph(
 	const entryB = entriesById.get(b.nodeId);
 	if (!entryA || !entryB) return false;
 	return samePath(entryA.parentPath, entryB.parentPath);
-}
-
-function samePath(
-	a: readonly (string | number)[],
-	b: readonly (string | number)[],
-): boolean {
-	return a.length === b.length && a.every((part, index) => part === b[index]);
 }

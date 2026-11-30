@@ -10,6 +10,7 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { samePath } from "../../document/path";
 import type {
 	PromptBlockNode,
 	PromptDocument,
@@ -314,9 +315,7 @@ export function canHaveChildren(node: PromptBlockNode): boolean {
 	);
 }
 
-export function samePath(a: readonly (string | number)[], b: readonly (string | number)[]): boolean {
-	return a.length === b.length && a.every((part, index) => part === b[index]);
-}
+export { samePath };
 
 export function humanizeTag(tag: string): string {
 	return tag.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
