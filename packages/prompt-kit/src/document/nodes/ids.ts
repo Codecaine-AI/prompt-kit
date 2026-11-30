@@ -21,7 +21,7 @@ export function collectPromptIds(prompt: PromptDocument): Set<string> {
   const ids = new Set<string>([prompt.id]);
   visitPrompt(prompt, ({ node }) => {
     if (node.id) ids.add(node.id);
-  });
+  }, { includeFallbacks: true });
   return ids;
 }
 
