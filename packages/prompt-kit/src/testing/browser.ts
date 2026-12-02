@@ -44,7 +44,7 @@ export const probe = (page: Page): Promise<Probe> =>
 	page.evaluate(() => (globalThis as unknown as { __probe: { counts: () => Probe } }).__probe.counts());
 
 /**
- * Opens `fixture` (a path under src/, such as "mount/PromptKitMount.browser.fixture.ts")
+ * Opens `fixture` (a path under src/, such as "ui/lab/TrackLab.browser.fixture.ts")
  * and runs `run` on the page. A page error or console error fails the check.
  */
 export async function withFixture(

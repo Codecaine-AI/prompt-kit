@@ -15,7 +15,7 @@ import {
 } from "../../../../src/ui/editor/transactions";
 
 import { buildXmlLineModel, type XmlLine } from "../../../../src/document/render/line-model";
-import { handleEditorKey, type EditTarget } from "../../../../src/ui/editor/buffer/editor-keymap";
+import { handleEditorKey, type EditorKeyEvent, type EditTarget } from "../../../../src/ui/editor/buffer/editor-keymap";
 import { registerNestedLists } from "../../../../src/ui/editor/steps/node-mutations";
 
 /* --------------------------------------------------------------- *
@@ -90,7 +90,7 @@ function press(
 			preventDefault() {
 				prevented = true;
 			},
-		} as unknown as React.KeyboardEvent<HTMLTextAreaElement>,
+		} as unknown as EditorKeyEvent,
 		line,
 		{
 			lines,

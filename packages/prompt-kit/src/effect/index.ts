@@ -1,7 +1,6 @@
 // The Effect UI entry, with no React: the components an Effect UI host
 // renders, the Schemas of their props and events, and the services they
-// need from it. React hosts keep the old subpaths (./ui/lab, ./ui/style),
-// whose components are wrappers over the mount entry.
+// need from it.
 export {
 	PromptLab,
 	PromptLabEvents,
