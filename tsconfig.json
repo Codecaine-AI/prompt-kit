@@ -1,23 +1,39 @@
 {
-  // The gate project for `port-gate --root .`: the Effect side of this repo,
-  // the prompt-kit MCP. Each package also has its own tsconfig, which its
+  // The gate project for `port-gate --root .`: the Effect side of this repo.
+  // Batch 1.2: the prompt-kit MCP. Batch 1.7: packages/prompt-kit and
+  // packages/studio. Each package also has its own tsconfig, which its
   // typecheck script uses.
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
+    "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["bun"],
     "paths": {
       "@sinclair/typebox": ["./node_modules/@sinclair/typebox", "../node_modules/@sinclair/typebox"],
-      "@sinclair/typebox/*": ["./node_modules/@sinclair/typebox/*", "../node_modules/@sinclair/typebox/*"]
+      "@sinclair/typebox/*": ["./node_modules/@sinclair/typebox/*", "../node_modules/@sinclair/typebox/*"],
+      // One copy of the React types for the whole program, as in the package tsconfigs.
+      "react": ["./packages/prompt-kit/node_modules/@types/react", "./node_modules/@types/react", "../node_modules/@types/react"],
+      "react/*": ["./packages/prompt-kit/node_modules/@types/react/*", "./node_modules/@types/react/*", "../node_modules/@types/react/*"],
+      "react-dom": ["./packages/prompt-kit/node_modules/@types/react-dom", "./node_modules/@types/react-dom", "../node_modules/@types/react-dom"],
+      "react-dom/*": ["./packages/prompt-kit/node_modules/@types/react-dom/*", "./node_modules/@types/react-dom/*", "../node_modules/@types/react-dom/*"]
     }
   },
-  "include": ["packages/prompt-kit-mcp/src/**/*"],
+  "include": [
+    "packages/prompt-kit-mcp/src/**/*",
+    "packages/prompt-kit/src",
+    "packages/prompt-kit/tests",
+    "packages/studio/src",
+    "packages/studio/server",
+    "packages/studio/vite.config.ts"
+  ],
   "exclude": ["node_modules"]
 }

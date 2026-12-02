@@ -2,17 +2,17 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
+import { studioViteConfig } from "../vite.config";
 import { createRemoteAnnotationStore } from "@codecaine-ai/prompt-kit/annotations";
 import { stopDaemon } from "../../prompt-kit-mcp/src/lifecycle";
 
 /**
- * Starts the real studio (its Vite dev server and vite.config.ts) on a temp
- * catalog, with a real Prompt service in a temp state folder. The studio
- * starts the service itself, as it does for Ford.
+ * Starts the real studio (its Vite dev server and the config of vite.config.ts)
+ * on a temp catalog, with a real Prompt service in a temp state folder. The
+ * studio starts the service itself, as it does for Ford.
  */
-const STUDIO_DIR = resolve(import.meta.dir, "..");
 const previousEnv = { ...process.env };
 let workspace: string;
 let stateDir: string;
@@ -39,14 +39,8 @@ beforeAll(async () => {
     nodes: [{ type: "paragraph", id: "body", content: ["Say hello."] }],
   }));
   const port = await freePort();
-  // The environment is the interface under test: vite.config.ts reads the studio's Config from it,
-  // and the Prompt service the studio starts reads its state folder from it.
-  Object.assign(process.env, {
-    CODECAINE_PROMPTS_STATE_DIR: stateDir,
-    PROMPT_KIT_STUDIO_WORKSPACE: workspace,
-    PROMPT_KIT_STUDIO_PORT: String(port),
-  });
-  studio = await createServer({ configFile: join(STUDIO_DIR, "vite.config.ts"), logLevel: "silent" });
+  process.env.CODECAINE_PROMPTS_STATE_DIR = stateDir;
+  studio = await createServer({ ...studioViteConfig({ port, workspace }), configFile: false, logLevel: "silent" });
   await studio.listen();
   origin = `http://127.0.0.1:${port}`;
 }, 30_000);
