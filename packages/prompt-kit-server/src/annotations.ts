@@ -57,8 +57,8 @@ export interface PromptAnnotationFailure {
   code: PromptAnnotationErrorCode;
   status: number;
   detail: string;
-  currentHash?: string;
-  issues?: ValidationIssue[];
+  currentHash?: string | undefined;
+  issues?: ValidationIssue[] | undefined;
 }
 
 export interface PromptAnnotationsSnapshot {
@@ -75,12 +75,12 @@ export type PromptAnnotationMutationResult =
 
 interface Guarded {
   /** Rejects the write when the annotations document moved past this hash. */
-  expectedHash?: string;
+  expectedHash?: string | undefined;
 }
 
 export interface AddPromptAnnotationInput extends Guarded {
   /** Client-chosen id, so an optimistic UI keeps its id. Generated when absent. */
-  id?: string;
+  id?: string | undefined;
   target: unknown;
   body: string;
   intent: string;
@@ -88,20 +88,20 @@ export interface AddPromptAnnotationInput extends Guarded {
 }
 
 export interface ReplyPromptAnnotationInput extends Guarded {
-  id?: string;
+  id?: string | undefined;
   author: string;
   body: string;
 }
 
 export interface ResolvePromptAnnotationInput extends Guarded {
-  resolution?: string;
-  actor?: string;
+  resolution?: string | undefined;
+  actor?: string | undefined;
 }
 
 export interface SetPromptAnnotationThreadInput extends Guarded {
   /** The binding to store, or null to clear it. */
   thread: PromptAnnotationThread | null;
-  actor?: string;
+  actor?: string | undefined;
 }
 
 export interface PromptAnnotationFileStore {
@@ -115,8 +115,8 @@ export interface PromptAnnotationFileStore {
 
 export interface CreatePromptAnnotationFileStoreOptions {
   root: string;
-  lockRoot?: string;
-  lockTimeoutMs?: number;
+  lockRoot?: string | undefined;
+  lockTimeoutMs?: number | undefined;
 }
 
 type Listener = (event: PromptAnnotationEvent) => void;

@@ -10,7 +10,7 @@ import { makeInteractionService, type InteractionService } from "./service";
 import { DaemonError, implementationFingerprintEffect, PACKAGE_ROOT, StateDirectory, writeDaemonState } from "./lifecycle";
 
 /** One deterministic kernel-owned TCP port is the singleton lease for a canonical state directory. */
-export function daemonLeasePort(canonicalStateDirectory: string): number {
+function daemonLeasePort(canonicalStateDirectory: string): number {
   const word = createHash("sha256").update(canonicalStateDirectory).digest().readUInt32BE(0);
   return 20_000 + word % 20_000;
 }
@@ -98,7 +98,7 @@ export const handleRpcEffect = Effect.fn("daemon.handleRpc")(function* (service:
 });
 
 /** Promise facade of handleRpcEffect: Config comes from the process environment. */
-export function handleRpc(service: InteractionService, body: RpcBody) {
+function handleRpc(service: InteractionService, body: RpcBody) {
   return Effect.runPromise(handleRpcEffect(service, body));
 }
 

@@ -35,8 +35,8 @@ import { Schema } from "effect"
  * its layout, that test fails and this mirror must be updated in lockstep.
  */
 
-export const XmlLineRole = Schema.Literals(["gap", "open", "close", "content", "fence", "item"])
-export type XmlLineRole = typeof XmlLineRole.Type
+const XmlLineRole = Schema.Literals(["gap", "open", "close", "content", "fence", "item"])
+type XmlLineRole = typeof XmlLineRole.Type
 
 // Port note (S-STRUCT): XmlLine stays a TypeScript type: an in-process render result that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface XmlLine {

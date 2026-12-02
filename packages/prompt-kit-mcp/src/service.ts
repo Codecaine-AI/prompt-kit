@@ -43,8 +43,8 @@ export interface InteractionServiceOptions {
 }
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
-export const DEFAULT_TASK_IDLE_MS = 30 * MINUTE;
-export const DEFAULT_TASK_MAX_AGE_MS = 12 * HOUR;
+const DEFAULT_TASK_IDLE_MS = 30 * MINUTE;
+const DEFAULT_TASK_MAX_AGE_MS = 12 * HOUR;
 const SWEEP_EVERY_MS = MINUTE, RETIRED_KEEP_MS = 24 * HOUR, MAX_RETIRED = 5000;
 /** One prompts_capabilities page stays within 4,096 bytes. */
 const CAPABILITIES_PAGE_BYTES = 4096;

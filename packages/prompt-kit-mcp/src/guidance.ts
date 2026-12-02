@@ -1,6 +1,6 @@
 import type { GuidanceTopic } from "@codecaine-ai/prompt-kit-server";
 
-export { loadGuidance, type GuidanceSnapshot, type GuidanceSource } from "@codecaine-ai/prompt-kit-server";
+export { loadGuidance } from "@codecaine-ai/prompt-kit-server";
 
 /** A served topic part holds at most this many bytes, unless one line alone is longer. */
 export const TOPIC_PART_BYTES = 24_576;

@@ -6,9 +6,9 @@ import { Data, Effect } from "effect";
 import { normalizeDeclarations } from "./declarations";
 import { isMissing, messageOf } from "./errors";
 
-export type PromptProfile = "agent" | "single-output" | "generic";
+type PromptProfile = "agent" | "single-output" | "generic";
 
-export interface PromptTarget {
+interface PromptTarget {
   promptPath: string;
   renderedPath?: string;
   declaredVariables?: string[];
@@ -27,7 +27,7 @@ export interface DiscoveredPrompt {
   declarationFingerprint?: string;
 }
 
-export interface PromptDiscoveryIssue {
+interface PromptDiscoveryIssue {
   path: string;
   detail: string;
 }
