@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { createStudioApi } from "./server/studio-api";
+import { readStudioConfig } from "./server/studio-config";
 
 const STUDIO_DIR = dirname(fileURLToPath(import.meta.url));
 /** The prompt-kit checkout: the default catalog. */
@@ -14,8 +15,9 @@ const PROMPT_KIT_DIR = resolve(STUDIO_DIR, "../..");
  * serve their TS sources and font files, or it answers 403.
  */
 const CORE_DIR = resolve(PROMPT_KIT_DIR, "..");
-const PORT = Number(process.env.PROMPT_KIT_STUDIO_PORT ?? 4860);
-const WORKSPACE = resolve(process.env.PROMPT_KIT_STUDIO_WORKSPACE ?? PROMPT_KIT_DIR);
+const SETTINGS = readStudioConfig();
+const PORT = SETTINGS.port;
+const WORKSPACE = resolve(SETTINGS.workspace ?? PROMPT_KIT_DIR);
 
 /** The catalog routes and the Prompt service proxy, in dev and preview alike. */
 function studioApiPlugin(): Plugin {

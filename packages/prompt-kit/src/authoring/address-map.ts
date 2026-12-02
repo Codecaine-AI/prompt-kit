@@ -1,3 +1,4 @@
+import { invariant } from "../lib/invariant";
 import type { PromptDocument } from "../document/nodes/types";
 import { blockEntries } from "./tree";
 import {
@@ -27,12 +28,12 @@ export function readPromptAddressMap(doc: PromptDocument): PromptAddressMap {
 
 function assertAddressableIds(nodes: readonly import("../document/nodes/types").PromptBlockNode[]): void {
 	for (const node of nodes) {
-		if (!node.id) throw new Error("readPromptAddressMap requires a document normalized with ensurePromptNodeIds.");
+		invariant(node.id, "readPromptAddressMap requires a document normalized with ensurePromptNodeIds.");
 		switch (node.type) {
 			case "bulletList":
 			case "orderedList":
 				for (const item of node.items) {
-					if (!item.id) throw new Error("readPromptAddressMap requires a document normalized with ensurePromptNodeIds.");
+					invariant(item.id, "readPromptAddressMap requires a document normalized with ensurePromptNodeIds.");
 					assertAddressableIds(item.children ?? []);
 				}
 				break;

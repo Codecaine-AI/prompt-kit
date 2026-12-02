@@ -17,16 +17,18 @@ import { DEFAULT_INDENT, indent, indentMultiline } from "./indentation";
 import { Schema } from "effect"
 
 export const XmlMarkdownRenderOptions = Schema.Struct({
-  indentText: Schema.mutableKey(Schema.optionalKey(Schema.String)),
-  variables: Schema.mutableKey(Schema.optionalKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown)))),
-  missingVariable: Schema.mutableKey(Schema.optionalKey(Schema.Literals(["placeholder", "empty", "error"])))
+  indentText: Schema.mutableKey(Schema.optional(Schema.String)),
+  variables: Schema.mutableKey(Schema.optional(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown)))),
+  missingVariable: Schema.mutableKey(Schema.optional(Schema.Literals(["placeholder", "empty", "error"])))
 })
 export type XmlMarkdownRenderOptions = typeof XmlMarkdownRenderOptions.Type
 
 export const XmlMarkdownRenderContext = Schema.Struct({
   indentText: Schema.mutableKey(Schema.String),
   variables: Schema.mutableKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown))),
-  missingVariable: Schema.mutableKey(Schema.Literals(["placeholder", "empty", "error"]))
+  missingVariable: Schema.mutableKey(Schema.Literals(["placeholder", "empty", "error"])),
+  /** In "error" mode, the first variable with no value and no fallback. renderXmlMarkdown fails with it. */
+  missing: Schema.mutableKey(Schema.optional(Schema.String))
 })
 export type XmlMarkdownRenderContext = typeof XmlMarkdownRenderContext.Type
 
@@ -105,7 +107,8 @@ function renderVariable(
   }
   if (ctx.missingVariable === "empty") return "";
   if (ctx.missingVariable === "error") {
-    throw new Error(`Missing prompt variable: ${variable.name}`);
+    ctx.missing ??= variable.name;
+    return "";
   }
   return `{{${variable.name}}}`;
 }
@@ -176,7 +179,7 @@ function renderField(
 }
 
 function renderCodeBlock(
-  node: { language?: string; code: string },
+  node: { language?: string | undefined; code: string },
   level: number,
   ctx: XmlMarkdownRenderContext,
 ): string {

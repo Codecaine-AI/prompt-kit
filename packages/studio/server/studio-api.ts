@@ -1,9 +1,9 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
-import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { discoverPromptProjects, ensureDaemon } from "@codecaine-ai/prompt-kit-mcp";
 import { createPromptStore } from "@codecaine-ai/prompt-kit-server";
+import { Cause, Data, Effect, Exit, Schema } from "effect";
 import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "../src/shared/catalog-paths";
-import { Schema } from "effect"
+import type { StudioPrompt, StudioPromptDetail } from "../src/shared/studio-prompt";
 
 /**
  * The studio's server half, a connect-style middleware that Vite mounts in
@@ -32,26 +32,32 @@ export type StudioApiOptions = {
   service?: () => Promise<PromptService>;
 };
 
-export const StudioPrompt = Schema.Struct({
-  /** `<projectId>/<promptId>`: the page route and the lookup key. */
-  key: Schema.mutableKey(Schema.String),
-  projectId: Schema.mutableKey(Schema.String),
-  projectName: Schema.mutableKey(Schema.String),
-  /** Absolute project root: the annotation routes' `root` parameter. */
-  root: Schema.mutableKey(Schema.String),
-  id: Schema.mutableKey(Schema.String),
-  title: Schema.mutableKey(Schema.String),
-  promptPath: Schema.mutableKey(Schema.String),
-  declaredVariables: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String)))
-})
-export type StudioPrompt = typeof StudioPrompt.Type
+export type { StudioPrompt, StudioPromptDetail };
 
-// TODO(port:S-STRUCT) StudioPromptDetail stays a TypeScript type: it intersects `Omit<StudioPrompt, "declaredVariables">`, which is not a struct of this file.
-export type StudioPromptDetail = Omit<StudioPrompt, "declaredVariables"> & {
-  declaredVariables?: string[];
-  document: PromptDocument;
-  hash: string;
-};
+/** A step of a studio request failed: catalog discovery or a prompt read. The runner answers 500. */
+export class StudioApiError extends Data.TaggedError("StudioApiError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+/** The Prompt service could not be found or started. The runner answers 502. */
+export class PromptServiceUnavailable extends Data.TaggedError("PromptServiceUnavailable")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+/** What a handled request answers: a JSON body, or a pipe to the Prompt service. */
+type Reply =
+  | { readonly _tag: "Json"; readonly status: number; readonly body: unknown }
+  | { readonly _tag: "Proxy"; readonly service: PromptService; readonly upstream: URL };
+
+const reply = (status: number, body: unknown): Reply => ({ _tag: "Json", status, body });
+
+const messageOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
+
+/** A Promise from an unported package, with its rejection as a StudioApiError. */
+const attempt = <A>(evaluate: () => Promise<A>): Effect.Effect<A, StudioApiError> =>
+  Effect.tryPromise({ try: evaluate, catch: (cause) => new StudioApiError({ message: messageOf(cause), cause }) });
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
 
@@ -101,10 +107,8 @@ function isPlainSegment(raw: string): boolean {
 export function createStudioApi(options: StudioApiOptions): Middleware {
   const service = options.service ?? ensureDaemon;
 
-  // TODO(port:A-CALLBACK): catalog: convertible: no await or throw in try, no runner in reach, no returned Promise
-  async function catalog() {
-    const discovery = await discoverPromptProjects(options.workspace);
-    return discovery.projects.flatMap((project) => project.prompts.map((prompt) => ({
+  const catalog = attempt(() => discoverPromptProjects(options.workspace)).pipe(
+    Effect.map((discovery) => discovery.projects.flatMap((project) => project.prompts.map((prompt) => ({
       target: prompt.target,
       entry: {
         key: `${project.id}/${prompt.id}`,
@@ -116,42 +120,61 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
         promptPath: prompt.target.promptPath,
         declaredVariables: prompt.target.declaredVariables ?? [],
       } satisfies StudioPrompt,
-    })));
-  }
+    })))),
+  );
 
-  // TODO(port:A-CALLBACK): handle: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
-  async function handle(req: IncomingMessage, res: ServerResponse, target: Route): Promise<void> {
+  const handle = Effect.fn("studio.handle")(function* (method: string | undefined, target: Route) {
     const url = new URL(target.path + target.search, "http://studio.local");
-    if (url.pathname === STUDIO_CATALOG_PATH && req.method === "GET") {
-      return json(res, 200, { workspace: options.workspace, prompts: (await catalog()).map(({ entry }) => entry) });
+    if (url.pathname === STUDIO_CATALOG_PATH && method === "GET") {
+      return reply(200, { workspace: options.workspace, prompts: (yield* catalog).map(({ entry }) => entry) });
     }
-    if (url.pathname === STUDIO_PROMPT_PATH && req.method === "GET") {
-      const match = (await catalog()).find(({ entry }) => entry.key === url.searchParams.get("key"));
-      if (!match) return json(res, 404, { detail: "prompt not found in the catalog" });
-      const { entry, target } = match;
-      const read = await createPromptStore({ root: entry.root }).read({ promptPath: target.promptPath, declaredVariables: target.declaredVariables });
-      if (!read.ok) return json(res, 422, { detail: read.detail });
-      return json(res, 200, {
+    if (url.pathname === STUDIO_PROMPT_PATH && method === "GET") {
+      const key = url.searchParams.get("key");
+      const match = (yield* catalog).find(({ entry }) => entry.key === key);
+      if (!match) return reply(404, { detail: "prompt not found in the catalog" });
+      const { entry, target: promptTarget } = match;
+      const read = yield* attempt(() =>
+        createPromptStore({ root: entry.root }).read({
+          promptPath: promptTarget.promptPath,
+          ...(promptTarget.declaredVariables === undefined ? {} : { declaredVariables: promptTarget.declaredVariables }),
+        }),
+      );
+      if (!read.ok) return reply(422, { detail: read.detail });
+      return reply(200, {
         ...entry,
-        declaredVariables: target.declaredVariables,
+        declaredVariables: promptTarget.declaredVariables,
         document: read.document,
         hash: read.hash,
       } satisfies StudioPromptDetail);
     }
-    if (target.kind === "studio") return json(res, 405, { detail: "method not allowed" });
+    if (target.kind === "studio") return reply(405, { detail: "method not allowed" });
     // The service serves any absolute root. The studio passes on only its own catalog's roots.
     const root = url.searchParams.get("root");
-    if (url.pathname !== "/api/events" && !(await catalog()).some(({ entry }) => entry.root === root)) {
-      return json(res, 403, { detail: "root is not a project in the studio's catalog" });
+    if (url.pathname !== "/api/events" && !(yield* catalog).some(({ entry }) => entry.root === root)) {
+      return reply(403, { detail: "root is not a project in the studio's catalog" });
     }
-    let upstream: PromptService;
-    try {
-      upstream = await service();
-    } catch (error) {
-      return json(res, 502, { detail: `Prompt service is not available: ${error instanceof Error ? error.message : String(error)}` });
-    }
+    const upstream = yield* Effect.tryPromise({
+      try: service,
+      catch: (cause) => new PromptServiceUnavailable({ message: `Prompt service is not available: ${messageOf(cause)}`, cause }),
+    });
     // The service's own origin is the only host: the request contributes just the checked path and query.
-    proxy(req, res, upstream, new URL(`${new URL(upstream.url).origin}${target.path}${target.search}`));
+    return { _tag: "Proxy", service: upstream, upstream: new URL(`${new URL(upstream.url).origin}${target.path}${target.search}`) } satisfies Reply;
+  });
+
+  /** The studio's one runner: it turns each handled request's Exit into the HTTP answer. */
+  function answer(req: IncomingMessage, res: ServerResponse, exit: Exit.Exit<Reply, StudioApiError | PromptServiceUnavailable>): void {
+    if (Exit.isSuccess(exit)) {
+      const value = exit.value;
+      if (value._tag === "Json") json(res, value.status, value.body);
+      else proxy(req, res, value.service, value.upstream);
+      return;
+    }
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    const error = Cause.squash(exit.cause);
+    json(res, error instanceof PromptServiceUnavailable ? 502 : 500, { detail: messageOf(error) });
   }
 
   return (req, res, next) => {
@@ -160,10 +183,10 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
     if (target === "reject") return json(res, 404, { detail: "Not found" });
     // The proxy holds the token, so only the studio's own page may use it.
     if (!sameOrigin(req)) return json(res, 403, { detail: "Forbidden origin" });
-    handle(req, res, target).catch((error: unknown) => {
-      if (res.headersSent) res.destroy();
-      else json(res, 500, { detail: error instanceof Error ? error.message : String(error) });
-    });
+    Effect.runFork(handle(req.method, target).pipe(
+      Effect.exit,
+      Effect.flatMap((exit) => Effect.sync(() => answer(req, res, exit))),
+    ));
   };
 }
 

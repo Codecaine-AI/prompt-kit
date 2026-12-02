@@ -33,6 +33,7 @@ export {
 } from "./store";
 
 export {
+  AnnotationRequestError,
   createRemoteAnnotationStore,
   type RemoteAnnotationStoreOptions,
   type RemotePromptAnnotationStore,

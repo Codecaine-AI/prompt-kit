@@ -285,9 +285,12 @@ const promptEvent = { root: "/catalog", path: "letter.json" };
 function revision(text: string) {
   return Response.json({
     key: promptKey,
+    projectId: "catalog",
+    projectName: "Catalog",
     root: promptEvent.root,
     promptPath: promptEvent.path,
     id: "letter",
+    title: "Letter",
     hash: text,
     declaredVariables: [],
     document: {
