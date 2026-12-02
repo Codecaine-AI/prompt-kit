@@ -1,11 +1,9 @@
 /**
- * Host slots: a place in an Effect UI view where a React host puts its own
- * React content, as `revisionsZone` was. The view draws an empty element
- * with the `HostSlot` Mount. The Mount hands the element to the `HostSlots`
- * service while the element lives, and the React wrapper portals the host's
- * content into it. With no React host, `HostSlots.none` drops the element.
- *
- * Wave 5 deletes this module with the mount entry.
+ * Host slots: a place in an Effect UI view where the host puts its own
+ * content, as `revisionsZone` was. The view draws an empty element with the
+ * `HostSlot` Mount. The Mount hands the element to the `HostSlots` service
+ * while the element lives, and the host puts its content into it. A host with
+ * no content of its own provides `HostSlots.none`.
  */
 import { Component, Mount } from "@effect/ui";
 import { Context, Effect, Layer, Schema } from "effect";
