@@ -3,7 +3,7 @@ export interface AutosaveControllerState {
   saving: boolean;
 }
 
-export interface AutosaveCompletion<T> {
+interface AutosaveCompletion<T> {
   value: T;
   revision: number;
   isLatest: boolean;

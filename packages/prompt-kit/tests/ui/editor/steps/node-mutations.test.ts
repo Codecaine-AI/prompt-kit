@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import {
 	canonicalizePrompt,
 	type ParagraphNode,
@@ -63,7 +63,7 @@ function expectRoundTrip(
 }
 
 describe("splitParagraphSteps", () => {
-	test("splits at the caret and focuses the new paragraph at offset 0", () => {
+	it("splits at the caret and focuses the new paragraph at offset 0", () => {
 		const before = doc(paragraph("hello world"));
 		const result = splitParagraphSteps(
 			before,
@@ -79,14 +79,14 @@ describe("splitParagraphSteps", () => {
 		expect(result.steps.map((step) => step.op)).toEqual(["update", "insert"]);
 	});
 
-	test("at end-of-text it degenerates to a clean add-below", () => {
+	it("at end-of-text it degenerates to a clean add-below", () => {
 		const before = doc(paragraph("done"), paragraph("after"));
 		const result = splitParagraphSteps(before, idAt(before, 0), "done", "");
 		expect(texts(result.prompt)).toEqual(["done", "", "after"]);
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("at caret 0 it pushes the text down into the new paragraph", () => {
+	it("at caret 0 it pushes the text down into the new paragraph", () => {
 		const before = doc(paragraph("text"));
 		const result = splitParagraphSteps(before, idAt(before, 0), "", "text");
 		expect(texts(result.prompt)).toEqual(["", "text"]);
@@ -94,7 +94,7 @@ describe("splitParagraphSteps", () => {
 });
 
 describe("mergeParagraphsSteps", () => {
-	test("concatenates into the previous paragraph with the caret at the join", () => {
+	it("concatenates into the previous paragraph with the caret at the join", () => {
 		const before = doc(paragraph("hello "), paragraph("world"));
 		const result = mergeParagraphsSteps(
 			before,
@@ -107,7 +107,7 @@ describe("mergeParagraphsSteps", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("structured inline content survives the merge", () => {
+	it("structured inline content survives the merge", () => {
 		const before = doc(
 			{ type: "paragraph", content: ["hi "] },
 			{
@@ -127,7 +127,7 @@ describe("mergeParagraphsSteps", () => {
 		]);
 	});
 
-	test("merging an empty paragraph up leaves the caret at the end", () => {
+	it("merging an empty paragraph up leaves the caret at the end", () => {
 		const before = doc(paragraph("kept"), paragraph(""));
 		const result = mergeParagraphsSteps(
 			before,
@@ -138,7 +138,7 @@ describe("mergeParagraphsSteps", () => {
 		expect(result.caretOffset).toBe("kept".length);
 	});
 
-	test("refuses to merge when either side is not a paragraph", () => {
+	it("refuses to merge when either side is not a paragraph", () => {
 		const before = doc(paragraph("text"), { type: "raw", value: "literal" });
 		const result = mergeParagraphsSteps(
 			before,
@@ -151,7 +151,7 @@ describe("mergeParagraphsSteps", () => {
 });
 
 describe("removeParagraphSteps", () => {
-	test("removes an empty paragraph as one invertible step", () => {
+	it("removes an empty paragraph as one invertible step", () => {
 		const before = doc(paragraph("keep"), paragraph(""));
 		const result = removeParagraphSteps(before, idAt(before, 1));
 		expect(texts(result.prompt)).toEqual(["keep"]);

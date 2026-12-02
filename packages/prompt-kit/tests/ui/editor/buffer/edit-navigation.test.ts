@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptBlockNode, PromptDocument } from "../../../../src/index";
 import {
 	createPromptEditorModel,
@@ -61,7 +61,7 @@ function backspaceAt(
 }
 
 describe("collectEditPoints", () => {
-	test("yields one ordered caret target per editable line", () => {
+	it("yields one ordered caret target per editable line", () => {
 		const { lines, points } = build(doc(paragraph("one"), bullets("a", "b")));
 		expect(points).toHaveLength(3);
 		expect(points.map((point) => lines[point.row]!.text.trim())).toEqual([
@@ -76,7 +76,7 @@ describe("collectEditPoints", () => {
 		]);
 	});
 
-	test("multi-line leaves collapse to a single point on their first line", () => {
+	it("multi-line leaves collapse to a single point on their first line", () => {
 		const { points } = build(
 			doc({ type: "raw", value: "line one\nline two\nline three" }),
 		);
@@ -84,7 +84,7 @@ describe("collectEditPoints", () => {
 		expect(points[0]!.itemIndex).toBeUndefined();
 	});
 
-	test("findEditPointIndex matches on node id and item index together", () => {
+	it("findEditPointIndex matches on node id and item index together", () => {
 		const { points } = build(doc(bullets("a", "b", "c")));
 		const target = points[2]!;
 		expect(
@@ -100,17 +100,17 @@ describe("collectEditPoints", () => {
 });
 
 describe("resolveBackspace decision table", () => {
-	test("nothing precedes the first caret target", () => {
+	it("nothing precedes the first caret target", () => {
 		expect(backspaceAt(doc(paragraph("one"), paragraph("two")), 0)).toEqual({
 			kind: "none",
 		});
 	});
 
-	test("a paragraph cannot join a list across a section boundary", () => {
+	it("a paragraph cannot join a list across a section boundary", () => {
 		expect(backspaceAt(doc(section("notes", bullets("a")), paragraph("b")), 2).kind).toBe("focus-previous");
 	});
 
-	test("sibling paragraphs merge", () => {
+	it("sibling paragraphs merge", () => {
 		const result = backspaceAt(doc(paragraph("one"), paragraph("two")), 1);
 		expect(result.kind).toBe("merge-paragraphs");
 		// A list item removes its list level, empty or not.
@@ -129,7 +129,7 @@ describe("resolveBackspace decision table", () => {
 		});
 	});
 
-	test("paragraphs in different containers never merge", () => {
+	it("paragraphs in different containers never merge", () => {
 		// The top-level paragraph's caret target follows the section's last
 		// paragraph directly, but merging would pull text across the tag boundary.
 		const input = doc(section("notes", paragraph("inside")), paragraph("outside"));
@@ -138,14 +138,14 @@ describe("resolveBackspace decision table", () => {
 		expect(resolveDeleteForward(lines, points, 1, entriesById).kind).toBe("none");
 	});
 
-	test("an empty paragraph is removed and focus goes back", () => {
+	it("an empty paragraph is removed and focus goes back", () => {
 		const result = backspaceAt(doc(paragraph("one"), paragraph("")), 1, true);
 		expect(result.kind).toBe("remove-empty-paragraph");
 		if (result.kind !== "remove-empty-paragraph") throw new Error("unreachable");
 		expect(result.previous).toBeDefined();
 	});
 
-	test("a raw block only moves the caret — it never merges", () => {
+	it("a raw block only moves the caret — it never merges", () => {
 		const result = backspaceAt(
 			doc(paragraph("one"), { type: "raw", value: "literal" }),
 			1,
@@ -155,7 +155,7 @@ describe("resolveBackspace decision table", () => {
 });
 
 describe("resolveDeleteForward", () => {
-	test("mirrors the item merge from the row above", () => {
+	it("mirrors the item merge from the row above", () => {
 		const { lines, entriesById, points } = build(doc(bullets("a", "b")));
 		const result = resolveDeleteForward(lines, points, 0, entriesById);
 		expect(result.kind).toBe("merge-items");
@@ -168,14 +168,14 @@ describe("resolveDeleteForward", () => {
 		).toBe("merge-paragraphs");
 	});
 
-	test("does nothing at the last caret target", () => {
+	it("does nothing at the last caret target", () => {
 		const { lines, entriesById, points } = build(doc(paragraph("only")));
 		expect(resolveDeleteForward(lines, points, 0, entriesById).kind).toBe(
 			"none",
 		);
 	});
 
-	test("does not pull a paragraph across a container boundary", () => {
+	it("does not pull a paragraph across a container boundary", () => {
 		const { lines, entriesById, points } = build(
 			doc(paragraph("outside"), section("notes", paragraph("inside"))),
 		);

@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, it } from "@effect/vitest"
 import { definePrompt, validatePrompt } from "../../../src";
 import { createPromptEditorModel } from "../../../src/ui/editor/model";
 
-test("opening a valid prompt reserves the ID of a variable in a field value", () => {
+it("opening a valid prompt reserves the ID of a variable in a field value", () => {
   const prompt = definePrompt({
     id: "demo",
     nodes: [

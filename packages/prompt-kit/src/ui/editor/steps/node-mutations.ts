@@ -1,8 +1,6 @@
 // Slice: list-item / block mutation helpers used by the interaction layer.
 // All mutations route through the *WithStep helpers (directly or via
 // list-item-steps) so they commit as invertible transactions.
-"use client";
-
 import type {
 	CodeBlockNode,
 	FieldNode,
@@ -26,7 +24,7 @@ import {
 
 import { concatInline, setListItemContentStep } from "./list-item-steps";
 import { updateNode } from "../shared";
-import type { PromptFlowViewProps } from "../types";
+import type { PromptFlowChangeHandler } from "../types";
 import type { XmlLine } from "../../../document/render/line-model";
 
 /** Display ordered markers as decimal, alphabetic, then Roman by list depth. */
@@ -104,7 +102,7 @@ export function retagSection(
 	prompt: PromptDocument,
 	entry: PromptEditorTreeEntry,
 	tag: string,
-	onPromptChange: PromptFlowViewProps["onPromptChange"],
+	onPromptChange: PromptFlowChangeHandler,
 ): void {
 	updateNode(prompt, entry, onPromptChange, (current) =>
 		current.type === "section" ? { ...current, tag } : current,
@@ -313,7 +311,7 @@ export function commitEdit(
 	entry: PromptEditorTreeEntry,
 	line: XmlLine,
 	nextValue: string,
-	onPromptChange: PromptFlowViewProps["onPromptChange"],
+	onPromptChange: PromptFlowChangeHandler,
 ): void {
 	const node = entry.node;
 	switch (node.type) {

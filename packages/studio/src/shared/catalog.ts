@@ -1,6 +1,5 @@
-import { Data, Effect, Option, Schema } from "effect";
-import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "./catalog-paths";
-import { StudioCatalog, StudioPromptDetail, type StudioPrompt } from "./studio-prompt";
+import { Effect, Option, Schema } from "effect";
+import type { StudioPrompt, StudioPromptDetail } from "./studio-prompt";
 
 export type { StudioPrompt };
 export type { StudioPromptDetail as LoadedPrompt };
@@ -11,24 +10,31 @@ export const promptHref = (key: string): string => `/p/${key.replace(/[\u0000- %
 /** The prompt key in the current URL, or null on the index page. */
 export function promptKeyFromPath(pathname: string): string | null {
   const match = /^\/p\/(.+?)\/?$/.exec(pathname);
-  return match ? decodeURIComponent(match[1]!) : null;
+  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
 }
 
-/** A studio API call failed: the network, a non-2xx answer, or a body of the wrong shape. */
-export class StudioRequestError extends Data.TaggedError("StudioRequestError")<{
-  readonly message: string;
-  readonly status?: number;
-  readonly cause?: unknown;
-}> {}
+/** A studio API call failed: the network, a non-2xx answer, or a body of the wrong shape. Status 0: no answer. */
+export class StudioRequestError extends Schema.TaggedError<StudioRequestError>()("StudioRequestError", {
+  message: Schema.String,
+  status: Schema.Number,
+}) {}
 
 const ErrorBody = Schema.Struct({ detail: Schema.optionalKey(Schema.String) });
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
-function getJson<S extends Schema.Top & { readonly DecodingServices: never }>(path: string, schema: S): Effect.Effect<S["Type"], StudioRequestError> {
+/**
+ * One request to the studio's own origin, its JSON body decoded with `schema`. The fetch stops when
+ * the Effect is interrupted. The queries (src/queries) and the Commands of the prompt page run it.
+ */
+export function requestJson<S extends Schema.Top & { readonly DecodingServices: never }>(
+  path: string,
+  schema: S,
+  init: RequestInit = {},
+): Effect.Effect<S["Type"], StudioRequestError> {
   return Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
-      try: () => fetch(path),
-      catch: (cause) => new StudioRequestError({ message: cause instanceof Error ? cause.message : String(cause), cause }),
+      try: (signal) => fetch(path, { ...init, signal }),
+      catch: (cause) => new StudioRequestError({ message: cause instanceof Error ? cause.message : String(cause), status: 0 }),
     });
     const body = yield* Effect.tryPromise(() => response.json()).pipe(Effect.orElseSucceed((): unknown => ({})));
     if (!response.ok) {
@@ -36,14 +42,7 @@ function getJson<S extends Schema.Top & { readonly DecodingServices: never }>(pa
       return yield* new StudioRequestError({ message: Option.getOrElse(detail, () => `${path} answered ${response.status}`), status: response.status });
     }
     return yield* Schema.decodeUnknownEffect(schema)(body).pipe(
-      Effect.mapError((cause) => new StudioRequestError({ message: `${path} answered with an unexpected body`, status: response.status, cause })),
+      Effect.mapError(() => new StudioRequestError({ message: `${path} answered with an unexpected body`, status: response.status })),
     );
   });
 }
-
-/** The page's one runner: the React views call these Promise facades. */
-const run = <A>(effect: Effect.Effect<A, StudioRequestError>): Promise<A> => Effect.runPromise(effect);
-
-export const fetchCatalog = (): Promise<StudioCatalog> => run(getJson(STUDIO_CATALOG_PATH, StudioCatalog));
-export const fetchPrompt = (key: string): Promise<StudioPromptDetail> =>
-  run(getJson(`${STUDIO_PROMPT_PATH}?key=${encodeURIComponent(key)}`, StudioPromptDetail));

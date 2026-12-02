@@ -24,11 +24,11 @@ export type AnnotationStoreAddInput = {
   author: string;
 };
 
-export const AnnotationStoreReplyInput = Schema.Struct({
+const AnnotationStoreReplyInput = Schema.Struct({
   author: Schema.mutableKey(Schema.String),
   body: Schema.mutableKey(Schema.String)
 })
-export type AnnotationStoreReplyInput = typeof AnnotationStoreReplyInput.Type
+type AnnotationStoreReplyInput = typeof AnnotationStoreReplyInput.Type
 
 export type PromptAnnotationStore = {
   /** Appends an open annotation (generated id + createdAt) and returns it. */

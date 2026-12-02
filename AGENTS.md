@@ -1,15 +1,21 @@
 # Prompt Kit agent notes
 
 Prompt Kit is a Bun workspace with four packages. The parent Codecaine core
-workspace installs the dependencies. Run `bun install` in the core folder, not
-here.
+workspace installs the dependencies. Run `bun run mirror` here first (it
+downloads the pinned `@effect/ui` tarballs into `.mirror/`), then `bun install`
+in the core folder, not here.
 
 | Package | Folder | Test root |
 | --- | --- | --- |
-| `@codecaine-ai/prompt-kit` (document model, authoring, annotations, React UI) | `packages/prompt-kit` | `packages/prompt-kit/tests` |
+| `@codecaine-ai/prompt-kit` (document model, authoring, annotations, Effect UI) | `packages/prompt-kit` | `packages/prompt-kit/tests`, and `*.test.ts` beside each component in `src` |
 | `@codecaine-ai/prompt-kit-server` (store, routes, guidance) | `packages/prompt-kit-server` | `packages/prompt-kit-server/tests` |
 | `@codecaine-ai/prompt-kit-mcp` (MCP tools, CLI, install, daemon) | `packages/prompt-kit-mcp` | `packages/prompt-kit-mcp/src` |
-| `@codecaine-ai/prompt-kit-studio` (Studio app and its API) | `packages/studio` | `packages/studio/server` |
+| `@codecaine-ai/prompt-kit-studio` (Studio app and its API) | `packages/studio` | `packages/studio/server` and `packages/studio/src` |
+
+The UI is Effect UI. `./effect` exports the components for Effect UI hosts.
+React hosts keep `./ui/lab`, `./ui/style` and `./ui/surface`: their React
+components are thin wrappers in `src/react` over the one mount entry
+(`PromptKitMount`). Wave 5 deletes `src/react` when the last React host flips.
 
 Other core packages import `@codecaine-ai/prompt-kit` and
 `@codecaine-ai/prompt-kit-server`. Before you remove an export, search the
@@ -30,13 +36,16 @@ Diff base for the changed-files gate: `origin/main`.
 ```bash
 { git diff --name-only --diff-filter=d origin/main; git ls-files --others --exclude-standard; } \
   | grep -E '\.test\.tsx?$' \
-  | while read -r f; do p=$(echo "$f" | cut -d/ -f1-2); (cd "$p" && bun test "./${f#$p/}"); done
+  | while read -r f; do p=$(echo "$f" | cut -d/ -f1-2); (cd "$p" && bun run test -- "${f#$p/}"); done
 ```
 
-- Each test runs from its own package folder. `packages/prompt-kit` needs its
-  `bunfig.toml` preloads (happy-dom and the React dedup), so a run from the
-  repo root fails.
-- Keep the `./` prefix. Without it `bun test` treats a path as a name filter.
+- Each test runs from its own package folder. `packages/prompt-kit` and
+  `packages/studio` run vitest under Bun (`bun --bun vitest --run`), with
+  happy-dom for unit tests. `packages/prompt-kit-server` and
+  `packages/prompt-kit-mcp` run `bun test`.
+- Browser checks (`*.browser.test.ts`) drive Chromium from the machine's
+  Playwright cache, one file at a time (vitest project `browser`). The package
+  harness serves pages on 127.0.0.1:4110-4115, the studio's on 4116-4119.
 
 ### Tier 2: before a PR
 

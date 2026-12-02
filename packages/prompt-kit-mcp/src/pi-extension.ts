@@ -26,7 +26,7 @@ export interface PiExtensionAPI {
 }
 
 /** The bridge could not connect, list or call. pi shows the message. */
-export class PiBridgeError extends Data.TaggedError("PiBridgeError")<{ readonly detail: string }> {
+class PiBridgeError extends Data.TaggedError("PiBridgeError")<{ readonly detail: string }> {
   override get message(): string { return this.detail; }
 }
 const fail = (detail: string) => Effect.fail(new PiBridgeError({ detail }));

@@ -6,7 +6,7 @@
 // from it on every commit. Rebuilding — rather than patching — is what keeps
 // key order stable while a key is being renamed.
 
-export type PromptAttrValue = string | number | boolean | null | undefined;
+type PromptAttrValue = string | number | boolean | null | undefined;
 export type PromptAttrs = Record<string, PromptAttrValue>;
 
 export interface AttrRow {
@@ -15,7 +15,7 @@ export interface AttrRow {
 }
 
 /** Text the editor shows for a stored value; null/undefined render nothing. */
-export function attrValueText(value: PromptAttrValue): string {
+function attrValueText(value: PromptAttrValue): string {
 	return value === null || value === undefined ? "" : String(value);
 }
 

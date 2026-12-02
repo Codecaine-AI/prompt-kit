@@ -29,7 +29,7 @@ function attrValue(line: string, pattern: RegExp): string {
  * labeled "doc" is no map) — `name`, then `title`, then `path` — otherwise
  * the bare tag name.
  */
-export function contextSectionLabel(line: string): string {
+function contextSectionLabel(line: string): string {
 	for (const pattern of [NAME_ATTR, TITLE_ATTR, PATH_ATTR]) {
 		const value = attrValue(line, pattern);
 		if (value.length > 0) return value;

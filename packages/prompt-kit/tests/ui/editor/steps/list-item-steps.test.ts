@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import {
 	canonicalizePrompt,
 	type BulletListNode,
@@ -68,7 +68,7 @@ function expectRoundTrip(before: PromptDocument, step: PromptStep, after: Prompt
 }
 
 describe("list-item step composition", () => {
-	test("insert adds an empty item and reports its index", () => {
+	it("insert adds an empty item and reports its index", () => {
 		const before = bulletDoc("a", "b");
 		const result = insertListItemStep(before, "list1", 1);
 		expect(result.step).toBeDefined();
@@ -78,14 +78,14 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("insert clamps beyond the end (append)", () => {
+	it("insert clamps beyond the end (append)", () => {
 		const before = bulletDoc("a");
 		const result = insertListItemStep(before, "list1", 99);
 		expect(result.focusItemIndex).toBe(1);
 		expect(firstList(result.prompt).items).toHaveLength(2);
 	});
 
-	test("remove deletes the item and focuses the previous", () => {
+	it("remove deletes the item and focuses the previous", () => {
 		const before = bulletDoc("a", "b", "c");
 		const result = removeListItemStep(before, "list1", 1);
 		expect(result.step).toBeDefined();
@@ -97,7 +97,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("setContent parses inline and round-trips", () => {
+	it("setContent parses inline and round-trips", () => {
 		const before = bulletDoc("a", "b");
 		const result = setListItemContentStep(before, "list1", 0, "hello {{name}}");
 		expect(result.step).toBeDefined();
@@ -106,7 +106,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("nest moves an item into a child list of the previous item", () => {
+	it("nest moves an item into a child list of the previous item", () => {
 		const before = bulletDoc("parent", "child");
 		const result = nestListItemStep(before, "list1", 1);
 		expect(result.step).toBeDefined();
@@ -118,7 +118,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("nest appends to an existing trailing child list", () => {
+	it("nest appends to an existing trailing child list", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -137,7 +137,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("nest is a no-op for the first item", () => {
+	it("nest is a no-op for the first item", () => {
 		const before = bulletDoc("only", "second");
 		const result = nestListItemStep(before, "list1", 0);
 		expect(result.step).toBeUndefined();
@@ -149,7 +149,7 @@ describe("list-item step composition", () => {
 	 * named — sometimes one that did not exist a moment ago — so the result has
 	 * to say which list, and with which id the surface is about to render it.
 	 */
-	test("nest names the list the item landed in", () => {
+	it("nest names the list the item landed in", () => {
 		const before = bulletDoc("parent", "child");
 		const result = nestListItemStep(before, "list1", 1);
 		const created = firstList(result.prompt).items[0]!
@@ -163,7 +163,7 @@ describe("list-item step composition", () => {
 		expect(created.id).toBeUndefined();
 	});
 
-	test("nest into an existing child list lands on its new last item", () => {
+	it("nest into an existing child list lands on its new last item", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -187,7 +187,7 @@ describe("list-item step composition", () => {
 	// nested siblings behind under the parent, so the outdented item jumped
 	// below its former context. Standard outliner semantics now: trailing
 	// former siblings become CHILDREN of the outdented item.
-	test("unnest hoists a nested item after its parent, carrying trailing siblings as its children", () => {
+	it("unnest hoists a nested item after its parent, carrying trailing siblings as its children", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -216,7 +216,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("unnest keeps preceding siblings under the parent, carries only trailing ones", () => {
+	it("unnest keeps preceding siblings under the parent, carries only trailing ones", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -243,7 +243,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("unnest appends trailing siblings AFTER the hoisted item's own subtree", () => {
+	it("unnest appends trailing siblings AFTER the hoisted item's own subtree", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -274,7 +274,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("unnest hoists from the NAMED child list, not just the last one", () => {
+	it("unnest hoists from the NAMED child list, not just the last one", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -305,7 +305,7 @@ describe("list-item step composition", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("nest then unnest returns to the original document", () => {
+	it("nest then unnest returns to the original document", () => {
 		const before = bulletDoc("parent", "child");
 		const nested = nestListItemStep(before, "list1", 1);
 		const restored = unnestListItemStep(nested.prompt, "list1", 0, 0);
@@ -314,7 +314,7 @@ describe("list-item step composition", () => {
 });
 
 describe("split / merge — the Enter and Backspace pair", () => {
-	test("split cuts the item at the caret and focuses the new one at 0", () => {
+	it("split cuts the item at the caret and focuses the new one at 0", () => {
 		const before = bulletDoc("hello world", "next");
 		const result = splitListItemStep(before, "list1", 0, "hello ", "world");
 		expect(result.step).toBeDefined();
@@ -342,7 +342,7 @@ describe("split / merge — the Enter and Backspace pair", () => {
 	// split item carries a nested list, the after-caret text now becomes the
 	// FIRST item of that child list — the row directly under the caret — and
 	// the children stay with the original item.
-	test("split with a nested list lands the new item as the child list's FIRST item", () => {
+	it("split with a nested list lands the new item as the child list's FIRST item", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -371,7 +371,7 @@ describe("split / merge — the Enter and Backspace pair", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("split targets the FIRST child list when several exist", () => {
+	it("split targets the FIRST child list when several exist", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -402,7 +402,7 @@ describe("split / merge — the Enter and Backspace pair", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("split with non-list children only keeps the sibling splice", () => {
+	it("split with non-list children only keeps the sibling splice", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -422,7 +422,7 @@ describe("split / merge — the Enter and Backspace pair", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("merge joins an item into the previous one, caret at the join", () => {
+	it("merge joins an item into the previous one, caret at the join", () => {
 		const before = bulletDoc("hello ", "world", "tail");
 		const result = mergeListItemsStep(before, "list1", 1);
 		expect(result.step).toBeDefined();
@@ -443,7 +443,7 @@ describe("split / merge — the Enter and Backspace pair", () => {
 		expect(canonicalizePrompt(rejoined.prompt)).toBe(canonicalizePrompt(whole));
 	});
 
-	test("merge preserves nested children of BOTH items, in order", () => {
+	it("merge preserves nested children of BOTH items, in order", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -467,14 +467,14 @@ describe("split / merge — the Enter and Backspace pair", () => {
 		]);
 	});
 
-	test("merge is a no-op for the first item", () => {
+	it("merge is a no-op for the first item", () => {
 		const before = bulletDoc("a", "b");
 		expect(mergeListItemsStep(before, "list1", 0).step).toBeUndefined();
 	});
 });
 
 describe("moveListItemStep (drag-drop reorder)", () => {
-	test("moves an item down: slot named in ORIGINAL indexing", () => {
+	it("moves an item down: slot named in ORIGINAL indexing", () => {
 		// `a` is a multi-line item: its nested child list must move with it.
 		const before = docWith({
 			type: "bulletList",
@@ -530,7 +530,7 @@ describe("moveListItemStep (drag-drop reorder)", () => {
 		]);
 	});
 
-	test("reorders a NESTED list through its addressable ancestor", () => {
+	it("reorders a NESTED list through its addressable ancestor", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -557,7 +557,7 @@ describe("moveListItemStep (drag-drop reorder)", () => {
 });
 
 describe("moveListItemsStep (group drag-drop reorder)", () => {
-	test("moves a contiguous run forward in order as one invertible step", () => {
+	it("moves a contiguous run forward in order as one invertible step", () => {
 		const before = bulletDoc("a", "b", "c", "d", "e");
 		// Items 1..2 ("b","c") to the slot before "e" (original index 4).
 		const result = moveListItemsStep(before, "list1", 1, 2, 4);
@@ -578,7 +578,7 @@ describe("moveListItemsStep (group drag-drop reorder)", () => {
 		);
 	});
 
-	test("moves a run backward keeping order", () => {
+	it("moves a run backward keeping order", () => {
 		const before = bulletDoc("a", "b", "c", "d");
 		// Items 2..3 ("c","d") to the front.
 		const result = moveListItemsStep(before, "list1", 2, 2, 0);
@@ -591,7 +591,7 @@ describe("moveListItemsStep (group drag-drop reorder)", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("no-ops on the run's own edges and on slots inside the run", () => {
+	it("no-ops on the run's own edges and on slots inside the run", () => {
 		const before = bulletDoc("a", "b", "c", "d", "e");
 		// Leading edge, trailing edge: putting the run back where it is.
 		expect(moveListItemsStep(before, "list1", 1, 2, 1).step).toBeUndefined();
@@ -600,14 +600,14 @@ describe("moveListItemsStep (group drag-drop reorder)", () => {
 		expect(moveListItemsStep(before, "list1", 1, 2, 2).step).toBeUndefined();
 	});
 
-	test("no-ops when the run is out of range or empty", () => {
+	it("no-ops when the run is out of range or empty", () => {
 		const before = bulletDoc("a", "b", "c");
 		expect(moveListItemsStep(before, "list1", 2, 2, 0).step).toBeUndefined();
 		expect(moveListItemsStep(before, "list1", -1, 2, 0).step).toBeUndefined();
 		expect(moveListItemsStep(before, "list1", 0, 0, 2).step).toBeUndefined();
 	});
 
-	test("clamps a beyond-the-end slot to append", () => {
+	it("clamps a beyond-the-end slot to append", () => {
 		const before = bulletDoc("a", "b", "c", "d");
 		const result = moveListItemsStep(before, "list1", 0, 2, 99);
 		expect(firstList(result.prompt).items.map((i) => i.content)).toEqual([
@@ -619,7 +619,7 @@ describe("moveListItemsStep (group drag-drop reorder)", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("each item's nested children ride along with the run", () => {
+	it("each item's nested children ride along with the run", () => {
 		const before = bulletDoc("a", "b", "c");
 		const withChildren = docWith({
 			...firstList(before),
@@ -644,7 +644,7 @@ describe("moveListItemsStep (group drag-drop reorder)", () => {
 });
 
 describe("removeListItemsStep (structural-selection run delete)", () => {
-	test("removes a contiguous run as ONE invertible update step", () => {
+	it("removes a contiguous run as ONE invertible update step", () => {
 		// `b` carries a nested list: the round trip proves undo restores it.
 		const before = docWith({
 			type: "bulletList",
@@ -670,7 +670,7 @@ describe("removeListItemsStep (structural-selection run delete)", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("out-of-range runs are no-ops", () => {
+	it("out-of-range runs are no-ops", () => {
 		const before = bulletDoc("a", "b");
 		expect(removeListItemsStep(before, "list1", 1, 2).step).toBeUndefined();
 		expect(removeListItemsStep(before, "list1", -1, 1).step).toBeUndefined();
@@ -701,7 +701,7 @@ describe("duplicateListItemStep", () => {
 		return ids;
 	}
 
-	test("inserts the copy directly after the source and round-trips (invert removes it)", () => {
+	it("inserts the copy directly after the source and round-trips (invert removes it)", () => {
 		const before = bulletDoc("a", "b", "c");
 		const result = duplicateListItemStep(before, "list1", 1);
 		expect(result.step).toBeDefined();
@@ -717,7 +717,7 @@ describe("duplicateListItemStep", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("the copy carries FRESH ids for itself and every nested child", () => {
+	it("the copy carries FRESH ids for itself and every nested child", () => {
 		const before = docWith({
 			type: "bulletList",
 			id: "list1",
@@ -775,7 +775,7 @@ describe("duplicateListItemStep", () => {
 		expectRoundTrip(before, result.step!, result.prompt);
 	});
 
-	test("out-of-range index is a no-op", () => {
+	it("out-of-range index is a no-op", () => {
 		const before = bulletDoc("a", "b");
 		expect(duplicateListItemStep(before, "list1", 5).step).toBeUndefined();
 		expect(duplicateListItemStep(before, "list1", -1).step).toBeUndefined();
@@ -851,7 +851,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		return found as BulletListNode;
 	}
 
-	test("moves a run between top-level lists: ids ride along, inverse moves it back", () => {
+	it("moves a run between top-level lists: ids ride along, inverse moves it back", () => {
 		const before = twoListDoc();
 		const result = moveListItemsAcrossStep(before, "list-a", 1, 2, "list-b", 1);
 		// Distinct roots: one update step per touched list, one transaction.
@@ -888,7 +888,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		);
 	});
 
-	test("drops into an EMPTY list, clamping any slot to 0", () => {
+	it("drops into an EMPTY list, clamping any slot to 0", () => {
 		const before: PromptDocument = {
 			...twoListDoc(),
 			nodes: [
@@ -913,7 +913,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		);
 	});
 
-	test("nested → outer under one root is ONE invertible step (drag-unnest)", () => {
+	it("nested → outer under one root is ONE invertible step (drag-unnest)", () => {
 		const before = nestedDoc();
 		// The lone nested bullet leaves its sub-list for the outer list's tail.
 		const result = moveListItemsAcrossStep(before, "inner", 0, 1, "outer", 3);
@@ -926,7 +926,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		expectRoundTrip(before, result.steps[0]!, result.prompt);
 	});
 
-	test("outer → nested under one root is ONE invertible step (drag-indent)", () => {
+	it("outer → nested under one root is ONE invertible step (drag-indent)", () => {
 		const before = nestedDoc();
 		const result = moveListItemsAcrossStep(before, "outer", 2, 1, "inner", 1);
 		expect(result.steps).toHaveLength(1);
@@ -937,7 +937,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		expectRoundTrip(before, result.steps[0]!, result.prompt);
 	});
 
-	test("same-list input keeps moveListItemsStep semantics (delegation)", () => {
+	it("same-list input keeps moveListItemsStep semantics (delegation)", () => {
 		const before = twoListDoc();
 		const across = moveListItemsAcrossStep(before, "list-a", 0, 1, "list-a", 3);
 		const direct = moveListItemsStep(before, "list-a", 0, 1, 3);
@@ -951,7 +951,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		).toHaveLength(0);
 	});
 
-	test("degenerate input is a no-op with empty steps", () => {
+	it("degenerate input is a no-op with empty steps", () => {
 		const before = twoListDoc();
 		const cases = [
 			moveListItemsAcrossStep(before, "list-a", -1, 1, "list-b", 0),
@@ -966,7 +966,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		}
 	});
 
-	test("destination inside the moved run's own subtree is a no-op", () => {
+	it("destination inside the moved run's own subtree is a no-op", () => {
 		const before = nestedDoc();
 		// o2 carries `inner`; dropping o2 into inner would detach the target.
 		const result = moveListItemsAcrossStep(before, "outer", 1, 1, "inner", 0);
@@ -974,7 +974,7 @@ describe("moveListItemsAcrossStep (cross-list drag-drop)", () => {
 		expect(result.prompt).toBe(before);
 	});
 
-	test("nest-creating drop composes move + nest as ONE transaction's steps", () => {
+	it("nest-creating drop composes move + nest as ONE transaction's steps", () => {
 		const before = twoListDoc();
 		const steps: PromptStep[] = [];
 		// Land b1 directly after a3 (the parent-to-be, index 2 of list-a)…

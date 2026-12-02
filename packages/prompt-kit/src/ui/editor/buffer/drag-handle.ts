@@ -1,7 +1,5 @@
 // Slice: canonical drag-handle resolution — which ONE unit owns the handle,
 // and where that handle sits horizontally.
-"use client";
-
 import { EDITOR_METRICS, promptEditorIndentForSpaces } from "../../surface/editor-surface";
 import type { XmlLine } from "../../../document/render/line-model";
 import type { NodeRange } from "./node-geometry";
@@ -147,7 +145,7 @@ export function itemHandleUnit(
 }
 
 /** Leading indent of a rendered line, in space characters. */
-export function leadingIndentCh(text: string): number {
+function leadingIndentCh(text: string): number {
 	return text.match(/^ */)?.[0]?.length ?? 0;
 }
 

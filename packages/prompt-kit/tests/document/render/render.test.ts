@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { definePrompt, type ListItemNode } from "../../../src/document/nodes";
 import { renderXmlMarkdown } from "../../../src/document/render/render";
@@ -11,7 +11,7 @@ function listItem(
 }
 
 describe("renderXmlMarkdown", () => {
-  test("renders nested sections and lists as XML-tagged Markdown", () => {
+  it("renders nested sections and lists as XML-tagged Markdown", () => {
     const prompt = definePrompt({
       id: "sourceScoutPrompt",
       archetype: "workflow",
@@ -66,7 +66,7 @@ describe("renderXmlMarkdown", () => {
 </workflow>`);
   });
 
-  test("renders variable references with provided values or placeholders", () => {
+  it("renders variable references with provided values or placeholders", () => {
     const prompt = definePrompt({
       id: "requestPrompt",
       archetype: "workflow",
@@ -93,7 +93,7 @@ describe("renderXmlMarkdown", () => {
     expect(renderXmlMarkdown(prompt)).toContain("Current request: {{userRequest}}");
   });
 
-  test("renders context usage as a structured node", () => {
+  it("renders context usage as a structured node", () => {
     const prompt = definePrompt({
       id: "contextPrompt",
       archetype: "workflow",

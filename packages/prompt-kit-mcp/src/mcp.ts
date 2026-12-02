@@ -16,7 +16,7 @@ import { MCP_INSTRUCTIONS } from "./instructions";
 import { daemonFetchEffect, ensureDaemonEffect } from "./lifecycle";
 
 /** The local service answered a request with an error, or the bridge could not reach it. */
-export class BridgeFailed extends Data.TaggedError("BridgeFailed")<{ readonly detail: string }> {
+class BridgeFailed extends Data.TaggedError("BridgeFailed")<{ readonly detail: string }> {
   override get message(): string { return this.detail; }
 }
 const fail = (detail: string) => Effect.fail(new BridgeFailed({ detail }));
@@ -79,11 +79,6 @@ const connectStdio = Effect.fn("mcp.connectStdio")(function* (initialWorkspace: 
   yield* Effect.tryPromise({ try: () => server.connect(new StdioServerTransport()), catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
   return server;
 });
-
-/** Promise facade of the stdio connect: resolves with the connected server. */
-export function startMcp(initialWorkspace: string): Promise<Server> {
-  return Effect.runPromise(connectStdio(initialWorkspace));
-}
 
 /** Serve the bridge over stdio until the client disconnects: stdin ends or the transport closes. */
 export const serveStdio = Effect.fn("mcp.serveStdio")(function* (initialWorkspace: string) {

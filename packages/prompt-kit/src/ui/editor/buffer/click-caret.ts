@@ -1,8 +1,6 @@
 // Slice: click-point → caret-offset mapping for entering edit mode at the
 // clicked character instead of position 0. DOM-only; kept out of the pure
 // keyboard-model module.
-"use client";
-
 import type { XmlLine } from "../../../document/render/line-model";
 
 /**
@@ -125,23 +123,4 @@ export function caretForLineClick(
 		return base + Math.min(local, contentLines[lineIndex]?.length ?? 0);
 	}
 	return local;
-}
-
-/**
- * ONE click → ONE caret, shared by every editable row: paragraphs, fields,
- * raw / code lines and list items all resolve a click through this function, so
- * there is a single definition of "start editing where I clicked". A point that
- * resolves to no text position falls back to caret-at-end (clicking past the
- * end of a line), never to caret-at-zero.
- */
-export function caretForRowClick(
-	line: XmlLine,
-	container: HTMLElement,
-	clientX: number,
-	clientY: number,
-	displayPrefix: number,
-): number | "end" {
-	const offset = caretOffsetFromPoint(container, clientX, clientY);
-	if (offset === undefined) return "end";
-	return caretForLineClick(line, offset, displayPrefix);
 }

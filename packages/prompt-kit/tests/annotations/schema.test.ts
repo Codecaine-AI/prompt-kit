@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { PROMPT_KIT_SCHEMA_VERSION, type PromptDocument } from "../../src/document/nodes/types";
 import { ensurePromptNodeIds } from "../../src/document/nodes/ids";
@@ -66,7 +66,7 @@ function documentWith(
 }
 
 describe("promptNodeTargetAdapter", () => {
-  test("validates a well-formed target", () => {
+  it("validates a well-formed target", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptNodeTargetAdapter.validateTarget(
       { kind: "prompt-node", docId: "prompt-doc-1", nodeId: sectionId },
@@ -81,7 +81,7 @@ describe("promptNodeTargetAdapter", () => {
     });
   });
 
-  test("accepts user-editable node ids outside the strict isId pattern", () => {
+  it("accepts user-editable node ids outside the strict isId pattern", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptNodeTargetAdapter.validateTarget(
       { kind: "prompt-node", docId: "prompt-doc-1", nodeId: "my node (draft)" },
@@ -92,7 +92,7 @@ describe("promptNodeTargetAdapter", () => {
     expect(target?.nodeId).toBe("my node (draft)");
   });
 
-  test("rejects a missing docId", () => {
+  it("rejects a missing docId", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptNodeTargetAdapter.validateTarget(
       { kind: "prompt-node", nodeId: sectionId },
@@ -108,7 +108,7 @@ describe("promptNodeTargetAdapter", () => {
     ]);
   });
 
-  test("rejects empty nodeId", () => {
+  it("rejects empty nodeId", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptNodeTargetAdapter.validateTarget(
       { kind: "prompt-node", docId: "prompt-doc-1", nodeId: "" },
@@ -124,7 +124,7 @@ describe("promptNodeTargetAdapter", () => {
     ]);
   });
 
-  test("keys and labels targets", () => {
+  it("keys and labels targets", () => {
     const target = targetForNode(doc, sectionId);
     expect(promptAnnotationSchema.targetKey(target)).toBe(
       `prompt-node:prompt-doc-1:${sectionId}`,
@@ -132,7 +132,7 @@ describe("promptNodeTargetAdapter", () => {
     expect(promptAnnotationSchema.targetLabel(target)).toBe(`Node ${sectionId}`);
   });
 
-  test("does not report an existing LIST ITEM id as dangling", () => {
+  it("does not report an existing LIST ITEM id as dangling", () => {
     // promptHasNode's visitPrompt walk reaches list items, so an item-id
     // target resolves like any block target.
     expect(itemId).toBeTruthy();
@@ -162,7 +162,7 @@ describe("promptRangeTargetAdapter", () => {
     quote,
   };
 
-  test("validates a well-formed target", () => {
+  it("validates a well-formed target", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptRangeTargetAdapter.validateTarget(
       { ...rangeTarget },
@@ -173,7 +173,7 @@ describe("promptRangeTargetAdapter", () => {
     expect(target).toEqual(rangeTarget);
   });
 
-  test("rejects missing/invalid fields with per-field issues", () => {
+  it("rejects missing/invalid fields with per-field issues", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptRangeTargetAdapter.validateTarget(
       { kind: "prompt-range", docId: "", nodeId: "", start: -1, end: 4, quote: "" },
@@ -189,7 +189,7 @@ describe("promptRangeTargetAdapter", () => {
     ]);
   });
 
-  test("rejects end <= start and non-integer offsets", () => {
+  it("rejects end <= start and non-integer offsets", () => {
     const issues: { path: string; message: string }[] = [];
     const target = promptRangeTargetAdapter.validateTarget(
       { ...rangeTarget, start: 4, end: 4 },
@@ -214,7 +214,7 @@ describe("promptRangeTargetAdapter", () => {
     ]);
   });
 
-  test("keys and labels targets", () => {
+  it("keys and labels targets", () => {
     expect(promptAnnotationSchema.targetKey(rangeTarget)).toBe(
       `prompt-range:prompt-doc-1:${paragraphId}:${rangeTarget.start}-${rangeTarget.end}`,
     );
@@ -223,7 +223,7 @@ describe("promptRangeTargetAdapter", () => {
     );
   });
 
-  test("label normalizes whitespace and truncates long quotes", () => {
+  it("label normalizes whitespace and truncates long quotes", () => {
     const longQuote =
       "  A   very\nlong selection whose text keeps going well past forty characters  ";
     const label = promptRangeTargetAdapter.label({
@@ -235,7 +235,7 @@ describe("promptRangeTargetAdapter", () => {
     expect(label).not.toContain("\n");
   });
 
-  test("round-trips through the schema alongside prompt-node annotations", () => {
+  it("round-trips through the schema alongside prompt-node annotations", () => {
     const input = documentWith(
       annotation(),
       annotation({ id: "ann-2", target: rangeTarget }),
@@ -246,13 +246,13 @@ describe("promptRangeTargetAdapter", () => {
   });
 
   describe("dangling", () => {
-    test("skips while the document is not loaded", () => {
+    it("skips while the document is not loaded", () => {
       expect(promptRangeTargetAdapter.dangling(rangeTarget, null)).toBe("skip");
       // Once loaded, it resolves while the quote still appears in the text.
       expect(promptRangeTargetAdapter.dangling(rangeTarget, doc)).toBeNull();
     });
 
-    test("flags a document id mismatch", () => {
+    it("flags a document id mismatch", () => {
       expect(
         promptRangeTargetAdapter.dangling(
           { ...rangeTarget, docId: "other-doc" },
@@ -261,7 +261,7 @@ describe("promptRangeTargetAdapter", () => {
       ).toBe('Annotation targets document "other-doc" but "prompt-doc-1" is loaded.');
     });
 
-    test("flags a missing node", () => {
+    it("flags a missing node", () => {
       expect(
         promptRangeTargetAdapter.dangling(
           { ...rangeTarget, nodeId: "node-gone" },
@@ -270,7 +270,7 @@ describe("promptRangeTargetAdapter", () => {
       ).toBe('Node "node-gone" no longer exists.');
     });
 
-    test("resolves a range anchored on a LIST ITEM id", () => {
+    it("resolves a range anchored on a LIST ITEM id", () => {
       // An item's rendered text is its own line; offsets index that string.
       const itemText = nodeRenderedText(buildXmlLineModel(doc).lines, itemId);
       const itemQuote = "First item";
@@ -291,7 +291,7 @@ describe("promptRangeTargetAdapter", () => {
       ).toBeNull();
     });
 
-    test("flags quote drift after the node's text is edited", () => {
+    it("flags quote drift after the node's text is edited", () => {
       const drifted = JSON.parse(JSON.stringify(doc)) as PromptDocument;
       (
         drifted.nodes[0] as unknown as { children: { content: string[] }[] }
@@ -304,7 +304,7 @@ describe("promptRangeTargetAdapter", () => {
 });
 
 describe("promptAnnotationSchema.validateDocument", () => {
-  test("round-trips a document with prompt-node annotations", () => {
+  it("round-trips a document with prompt-node annotations", () => {
     const input = documentWith(
       annotation(),
       annotation({
@@ -322,7 +322,7 @@ describe("promptAnnotationSchema.validateDocument", () => {
     }
   });
 
-  test("rejects an unknown target kind with the configured message", () => {
+  it("rejects an unknown target kind with the configured message", () => {
     const result = promptAnnotationSchema.validateDocument(
       documentWith(
         annotation({
@@ -341,7 +341,7 @@ describe("promptAnnotationSchema.validateDocument", () => {
     }
   });
 
-  test("rejects intents and statuses outside the configured sets", () => {
+  it("rejects intents and statuses outside the configured sets", () => {
     const result = promptAnnotationSchema.validateDocument(
       documentWith(
         annotation({ intent: "todo" as never, status: "archived" as never }),
@@ -362,7 +362,7 @@ describe("promptAnnotationSchema.validateDocument", () => {
     }
   });
 
-  test("surfaces target field issues at nested paths", () => {
+  it("surfaces target field issues at nested paths", () => {
     const result = promptAnnotationSchema.validateDocument(
       documentWith(annotation({ target: { kind: "prompt-node" } as never })),
     );
@@ -383,7 +383,7 @@ describe("promptAnnotationSchema.validateDocument", () => {
 });
 
 describe("promptAnnotationSchema.detectDanglingTargets", () => {
-  test("skips checks while the document is not loaded", () => {
+  it("skips checks while the document is not loaded", () => {
     const dangling = promptAnnotationSchema.detectDanglingTargets(
       documentWith(annotation({ target: targetForNode(doc, "gone") })),
       { "prompt-node": null },
@@ -391,7 +391,7 @@ describe("promptAnnotationSchema.detectDanglingTargets", () => {
     expect(dangling).toEqual([]);
   });
 
-  test("flags a document id mismatch", () => {
+  it("flags a document id mismatch", () => {
     const dangling = promptAnnotationSchema.detectDanglingTargets(
       documentWith(
         annotation({
@@ -409,7 +409,7 @@ describe("promptAnnotationSchema.detectDanglingTargets", () => {
     ]);
   });
 
-  test("flags a missing node and passes present nodes", () => {
+  it("flags a missing node and passes present nodes", () => {
     const dangling = promptAnnotationSchema.detectDanglingTargets(
       documentWith(
         annotation({ target: targetForNode(doc, "node-gone") }),
@@ -422,7 +422,7 @@ describe("promptAnnotationSchema.detectDanglingTargets", () => {
     ]);
   });
 
-  test("resolves nested list item ids assigned by ensurePromptNodeIds", () => {
+  it("resolves nested list item ids assigned by ensurePromptNodeIds", () => {
     const listItemId = (doc.nodes[1] as { items: { id?: string }[] }).items[0]!
       .id!;
     const dangling = promptAnnotationSchema.detectDanglingTargets(
@@ -438,7 +438,7 @@ describe("promptAnnotationSchema.detectDanglingTargets", () => {
 /* ------------------------------------------------------------------ */
 
 describe("target fingerprints", () => {
-  test("withTargetFingerprint stamps the node's content, and drift is detectable", () => {
+  it("withTargetFingerprint stamps the node's content, and drift is detectable", () => {
     const filed = withTargetFingerprint(doc, targetForNode(doc, paragraphId));
     expect(filed.fingerprint).toEqual(expect.any(String));
     // Nothing has moved yet.
@@ -465,13 +465,13 @@ describe("target fingerprints", () => {
     expect(targetFingerprintChanged(edited, untouched)).toBe(false);
   });
 
-  test("an UNSTAMPED target never reports drift (older documents stay quiet)", () => {
+  it("an UNSTAMPED target never reports drift (older documents stay quiet)", () => {
     const plain = targetForNode(doc, paragraphId);
     expect(plain.fingerprint).toBeUndefined();
     expect(targetFingerprintChanged(doc, plain)).toBe(false);
   });
 
-  test("document-level targets carry no fingerprint", () => {
+  it("document-level targets carry no fingerprint", () => {
     const target: PromptNodeTarget = {
       kind: "prompt-node",
       docId: doc.id,
@@ -482,7 +482,7 @@ describe("target fingerprints", () => {
     expect(promptTargetFingerprint(doc, wholeDoc)).toBeUndefined();
   });
 
-  test("the field is additive: absent validates, present validates, junk does not", () => {
+  it("the field is additive: absent validates, present validates, junk does not", () => {
     const issues: ValidationIssue[] = [];
     // Absent — every document written before the field existed.
     expect(
@@ -528,7 +528,7 @@ describe("target fingerprints", () => {
     ]);
   });
 
-  test("a fingerprint never changes a target's identity or its dangling check", () => {
+  it("a fingerprint never changes a target's identity or its dangling check", () => {
     const plain = targetForNode(doc, paragraphId);
     const filed = withTargetFingerprint(doc, plain);
     expect(promptAnnotationSchema.targetKey(filed)).toBe(

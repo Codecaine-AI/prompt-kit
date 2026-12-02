@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptDocument, SectionNode } from "@codecaine-ai/prompt-kit";
 import {
 	PROMPT_DOCUMENT_ROOT_ID,
@@ -46,7 +46,7 @@ const section = (tag: string, children: PromptDocument["nodes"] = []): SectionNo
 });
 
 describe("semantic authoring operations", () => {
-	test("later operations address a node inserted earlier in the same batch", () => {
+	it("later operations address a node inserted earlier in the same batch", () => {
 		const result = compilePromptEditOps(document(), [
 			{ op: "insert_after", refNodeId: "purpose-text", node: { type: "paragraph", id: "draft", content: ["Draft."] } },
 			{ op: "update_node", nodeId: "draft", patch: { content: ["Final."] } },
@@ -59,7 +59,7 @@ describe("semantic authoring operations", () => {
 		expect(result.doc.nodes.at(-1)).toMatchObject({ id: "draft", content: ["Final."] });
 	});
 
-	test("root insertion uses the documented root address and index", () => {
+	it("root insertion uses the documented root address and index", () => {
 		const result = compilePromptEditOps(document(), [{
 			op: "insert_into",
 			parentNodeId: PROMPT_DOCUMENT_ROOT_ID,
@@ -72,7 +72,7 @@ describe("semantic authoring operations", () => {
 		expect(result.doc.nodes[1]?.id).toBe("root-child");
 	});
 
-	test("an invalid later operation rejects the batch without mutating input", () => {
+	it("an invalid later operation rejects the batch without mutating input", () => {
 		const input = document();
 		const before = JSON.stringify(input);
 		const result = compilePromptEditOps(input, [
@@ -83,7 +83,7 @@ describe("semantic authoring operations", () => {
 		expect(JSON.stringify(input)).toBe(before);
 	});
 
-	test("rejects unknown and malformed target-specific patch fields", () => {
+	it("rejects unknown and malformed target-specific patch fields", () => {
 		const input = document();
 		const unknown = compilePromptEditOps(input, [
 			{ op: "update_node", nodeId: "purpose-text", patch: { bogus: "x" } as never },
@@ -96,12 +96,12 @@ describe("semantic authoring operations", () => {
 		expect(input.nodes[0]).toMatchObject({ id: "purpose", tag: "purpose" });
 	});
 
-	test("parsing reports invalid untrusted operation shapes", () => {
+	it("parsing reports invalid untrusted operation shapes", () => {
 		const parsed = parsePromptEditOps([{ op: "insert_into", parentNodeId: "$root", index: "first", node: { type: "paragraph", content: [] } }]);
 		expect(parsed).toMatchObject({ ok: false, errors: [{ code: "invalid_op_shape", opIndex: 0 }] });
 	});
 
-	test("parsing enforces the strict public schema fields and index domain", () => {
+	it("parsing enforces the strict public schema fields and index domain", () => {
 		for (const raw of [
 			[{ op: "remove_node", nodeId: "x", unexpected: true }],
 			[{ op: "update_node", nodeId: "x", patch: { bogus: true } }],
@@ -112,7 +112,7 @@ describe("semantic authoring operations", () => {
 		}
 	});
 
-	test("updates a block below nested list items", () => {
+	it("updates a block below nested list items", () => {
 		const result = compilePromptEditOps(nestedListDocument(), [
 			{ op: "update_node", nodeId: "nested-paragraph", patch: { content: ["Updated."] } },
 		]);
@@ -121,7 +121,7 @@ describe("semantic authoring operations", () => {
 		expect(result.steps[0]).toMatchObject({ op: "update", id: "nested-paragraph" });
 	});
 
-	test("inserts after and removes blocks below nested list items", () => {
+	it("inserts after and removes blocks below nested list items", () => {
 		const inserted = compilePromptEditOps(nestedListDocument(), [{
 			op: "insert_after", refNodeId: "nested-paragraph",
 			node: { type: "paragraph", id: "nested-sibling", content: ["Sibling."] },
@@ -136,7 +136,7 @@ describe("semantic authoring operations", () => {
 		expect(removed.ok && removed.steps[0]).toMatchObject({ op: "remove" });
 	});
 
-	test("moves a section from a nested list item to the document root", () => {
+	it("moves a section from a nested list item to the document root", () => {
 		const result = compilePromptEditOps(nestedListDocument(), [
 			{ op: "move_after", nodeId: "nested-section", refNodeId: "root-reference" },
 		]);
@@ -147,7 +147,7 @@ describe("semantic authoring operations", () => {
 });
 
 describe("address map", () => {
-	test("exposes block paths and parent ids without making list items addressable", () => {
+	it("exposes block paths and parent ids without making list items addressable", () => {
 		const doc = document([{ type: "section", id: "outer", tag: "purpose", children: [
 			{ type: "bulletList", id: "list", items: [{ type: "listItem", id: "item", content: ["One"] }] },
 		] }]);
@@ -170,13 +170,13 @@ describe("address map", () => {
 		});
 	});
 
-	test("rejects documents whose addressable blocks have not been normalized", () => {
+	it("rejects documents whose addressable blocks have not been normalized", () => {
 		expect(() => readPromptAddressMap(document([{ type: "paragraph", content: ["No id"] }]))).toThrow("ensurePromptNodeIds");
 	});
 });
 
 describe("writing profile lint", () => {
-	test("agent profile checks canonical sections and workflow phase fields", () => {
+	it("agent profile checks canonical sections and workflow phase fields", () => {
 		const workflow = section("workflow", [section("phase", [section("objective")])]);
 		const findings = lintPrompt(document([
 			section("rules"), section("purpose"), section("state_structure"), workflow,
@@ -185,7 +185,7 @@ describe("writing profile lint", () => {
 		expect(findings).toContainEqual(expect.objectContaining({ code: "workflow_phase_missing_steps", nodeId: "phase" }));
 	});
 
-	test("requires the constraints section to remain last", () => {
+	it("requires the constraints section to remain last", () => {
 		expect(lintPrompt(document([
 			section("purpose"), section("instructions"), section("output_format"), section("constraints"),
 		]), "single-output")).toEqual([]);
@@ -196,7 +196,7 @@ describe("writing profile lint", () => {
 		expect(findings).toContainEqual(expect.objectContaining({ code: "profile_final_section", nodeId: "appendix" }));
 	});
 
-	test("generic profile does not impose profile-specific structure", () => {
+	it("generic profile does not impose profile-specific structure", () => {
 		const findings = lintPrompt(document([section("anything"), section("another_thing")]), "generic");
 		expect(findings).toEqual([]);
 	});

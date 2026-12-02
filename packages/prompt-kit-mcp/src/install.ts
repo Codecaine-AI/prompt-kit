@@ -94,7 +94,7 @@ const CODEX_FIELDS = new Set(["command", "args", "startup_timeout_sec", "tool_ti
 const CUSTOM_FIELDS = "The managed Codex server has custom fields. Move its configuration out of installer management before reinstalling.";
 
 /** Preserve all unrelated TOML, including comments. Reject unmanaged name collisions. */
-export const codexConfigEffect = Effect.fn("install.codexConfig")(function* (original: string, command: string, args: string[]) {
+const codexConfigEffect = Effect.fn("install.codexConfig")(function* (original: string, command: string, args: string[]) {
   const legacy = yield* managedBlock(original, LEGACY_START, LEGACY_END);
   let before = original;
   if (legacy.start >= 0) {
@@ -130,7 +130,7 @@ export function codexConfig(original: string, command: string, args: string[]): 
 const ownedByInstaller = (entry: unknown) => typeof entry === "object" && entry !== null && (entry as { env?: Record<string, unknown> }).env?.[CLAUDE_OWNER_KEY] === CLAUDE_OWNER_VALUE;
 
 /** Preserve unrelated Claude settings and refuse to commandeer an entry not created by this installer. */
-export const claudeConfigEffect = Effect.fn("install.claudeConfig")(function* (before: string | null, command: string, args: string[]) {
+const claudeConfigEffect = Effect.fn("install.claudeConfig")(function* (before: string | null, command: string, args: string[]) {
   const config = before ? yield* object(yield* parse(() => JSON.parse(before) as unknown), "Claude config") : {};
   const servers = { ...(config.mcpServers === undefined ? {} : yield* object(config.mcpServers, "mcpServers")) };
   // A legacy entry is removed only when this installer marked it; its local options carry over.

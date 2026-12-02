@@ -1,7 +1,5 @@
 // Slice: where the caret is on screen. DOM-only, kept out of the pure modules.
-"use client";
-
-import type { SlashMenuAnchor } from "./SlashMenu";
+import type { SlashMenuAnchor } from "../domain";
 
 /**
  * Viewport box of the caret in a monospace textarea.

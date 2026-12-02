@@ -99,7 +99,7 @@ export interface ListItemStepResult {
  * routes the updater through it. Either way the emitted step is one
  * invertible update on an addressable node, so undo/redo always works.
  */
-export function resolveListRootId(
+function resolveListRootId(
 	prompt: PromptDocument,
 	listId: string,
 ): string | undefined {

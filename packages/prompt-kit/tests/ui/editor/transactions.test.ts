@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
   createPromptBlockTemplate,
@@ -88,7 +88,7 @@ function editBlockNode(node: PromptBlockNode): PromptBlockNode {
 }
 
 describe("prompt editor transactions", () => {
-  test("insert steps: apply matches the wrapper and inverse restores the hash", () => {
+  it("insert steps: apply matches the wrapper and inverse restores the hash", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     const targets: Array<{ id: string | null; position: "before" | "after" | "child" }> = [
@@ -113,7 +113,7 @@ describe("prompt editor transactions", () => {
     }
   });
 
-  test("remove steps: apply-inverse restores the hash for every block", () => {
+  it("remove steps: apply-inverse restores the hash for every block", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     for (const entry of createPromptEditorTree(base)) {
@@ -125,7 +125,7 @@ describe("prompt editor transactions", () => {
     }
   });
 
-  test("move steps: apply-inverse restores the hash in both directions", () => {
+  it("move steps: apply-inverse restores the hash in both directions", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     let movable = 0;
@@ -145,7 +145,7 @@ describe("prompt editor transactions", () => {
     expect(movable).toBeGreaterThan(0);
   });
 
-  test("update steps: apply-inverse restores the hash for every node type", () => {
+  it("update steps: apply-inverse restores the hash for every node type", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     for (const entry of createPromptEditorTree(base)) {
@@ -158,7 +158,7 @@ describe("prompt editor transactions", () => {
     }
   });
 
-  test("update with an identity updater produces no step", () => {
+  it("update with an identity updater produces no step", () => {
     const base = baseDocument();
     const entry = createPromptEditorTree(base)[0]!;
     const result = updatePromptBlockNodeByIdWithStep(base, entry.id, (node) => ({
@@ -168,7 +168,7 @@ describe("prompt editor transactions", () => {
     expect(result.prompt).toBe(base);
   });
 
-  test("duplicate steps: apply-inverse restores the hash", () => {
+  it("duplicate steps: apply-inverse restores the hash", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     for (const entry of createPromptEditorTree(base)) {
@@ -180,7 +180,7 @@ describe("prompt editor transactions", () => {
     }
   });
 
-  test("random edit sequences revert to the base hash", () => {
+  it("random edit sequences revert to the base hash", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     const random = mulberry32(0xc0dec0de);
@@ -232,7 +232,7 @@ describe("prompt editor transactions", () => {
     expect(hashPrompt(revertSteps(doc, steps))).toBe(baseHash);
   });
 
-  test("transaction log commits, undoes, and redoes immutably", () => {
+  it("transaction log commits, undoes, and redoes immutably", () => {
     const base = baseDocument();
     const baseHash = hashPrompt(base);
     const log = createTransactionLog(base, {

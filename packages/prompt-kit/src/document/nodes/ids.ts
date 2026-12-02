@@ -167,7 +167,7 @@ function visitInsertInline(node: PromptNode, visitId: (id: string) => void): voi
   }
 }
 
-export function collectBlockIds(node: PromptBlockNode): string[] {
+function collectBlockIds(node: PromptBlockNode): string[] {
   const ids: string[] = [];
   visitBlockNode(node, ({ node }) => {
     if (
@@ -182,7 +182,7 @@ export function collectBlockIds(node: PromptBlockNode): string[] {
   return ids;
 }
 
-export function stripBlockIds(node: PromptBlockNode): PromptBlockNode {
+function stripBlockIds(node: PromptBlockNode): PromptBlockNode {
   switch (node.type) {
     case "section":
       return {
@@ -222,7 +222,7 @@ export function stripBlockIds(node: PromptBlockNode): PromptBlockNode {
   }
 }
 
-export function stripListItemIds(node: ListItemNode): ListItemNode {
+function stripListItemIds(node: ListItemNode): ListItemNode {
   return {
     ...node,
     id: undefined,

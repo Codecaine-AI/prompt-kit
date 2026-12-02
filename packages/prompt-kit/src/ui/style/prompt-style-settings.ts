@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 import {
 	EDITOR_FONT_PX,
 	LINE_HEIGHT_PX,
@@ -676,6 +674,12 @@ function hexWithOpacity(color: string, opacity: number): string {
 }
 
 /**
+ * CSS custom properties for a prompt-surface root, as plain data: an Effect UI
+ * `.style(...)` takes it as is, and a React `style` takes it with a cast.
+ */
+export type PromptStyleVars = Readonly<Record<`--${string}`, string>>;
+
+/**
  * Project a complete settings value onto a prompt-surface root. Every color
  * is emitted as its theme value (PROMPT_STYLE_COLOR_TOKENS): a host-contract
  * `--editor-*` name, then the design-system token. While SHOW_COLOR_CONTROLS
@@ -687,7 +691,7 @@ function hexWithOpacity(color: string, opacity: number): string {
 export function promptStyleVars(
 	settings: PromptStyleSettings,
 	options: { followTheme?: boolean } = {},
-): CSSProperties {
+): PromptStyleVars {
 	const value = normalizePromptStyleSettings(settings);
 	const picked = (key: ColorKey): string | null =>
 		SHOW_COLOR_CONTROLS && !options.followTheme && value[key] !== ""
@@ -791,5 +795,5 @@ export function promptStyleVars(
 		"--prompt-editor-drop-line": alpha("dropIndicatorColor", "dropIndicatorOpacity"),
 
 		...PROMPT_THEME_VARS,
-	} as CSSProperties;
+	};
 }

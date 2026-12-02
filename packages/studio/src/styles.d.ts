@@ -1,2 +1,2 @@
-/** Plain stylesheet imports (main.tsx). Vite bundles them; tsc only needs the module to exist. */
+/** Plain stylesheet imports (main.ts). Vite bundles them; tsc only needs the module to exist. */
 declare module "*.css";

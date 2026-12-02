@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { buildRequestQueue, pipelineSummary, queuePositionLabel, requestDisposition, requestNodeId } from "../../../../src/ui/lab/session/request-queue";
 import type {
@@ -50,7 +50,7 @@ function proposal(alias: string): PromptEditProposal {
 }
 
 describe("requestDisposition", () => {
-	test("requests filed before dispositions existed default to the QUEUE", () => {
+	it("requests filed before dispositions existed default to the QUEUE", () => {
 		expect(requestDisposition(request("R9", "open"))).toBe("batch");
 		expect(requestDisposition(request("R9", "open", { target: null }))).toBe(
 			"global",
@@ -62,7 +62,7 @@ describe("requestDisposition", () => {
 });
 
 describe("buildRequestQueue populations", () => {
-	test("every open request is a queue card — legacy run-now included", () => {
+	it("every open request is a queue card — legacy run-now included", () => {
 		const model = buildRequestQueue({
 			requests: [
 				filed("R1", "run-now", "working"),
@@ -83,7 +83,7 @@ describe("buildRequestQueue populations", () => {
 		expect(model.records).toEqual([]);
 	});
 
-	test("discarding files the other kind of record", () => {
+	it("discarding files the other kind of record", () => {
 		const model = buildRequestQueue({
 			requests: [
 				filed("R1", "run-now", "declined"),
@@ -114,7 +114,7 @@ describe("buildRequestQueue populations", () => {
 describe("buildRequestQueue narration", () => {
 	const queued = [filed("R1", "batch"), filed("R2", "batch"), filed("R3", "global")];
 
-	test("before Apply the queue is quiet — positions only, nothing processing", () => {
+	it("before Apply the queue is quiet — positions only, nothing processing", () => {
 		const model = buildRequestQueue({
 			requests: queued,
 			proposals: [],
@@ -130,7 +130,7 @@ describe("buildRequestQueue narration", () => {
 		expect(model.canApply).toBe(true);
 	});
 
-	test("Apply narrates one card at a time and advances as proposals stage", () => {
+	it("Apply narrates one card at a time and advances as proposals stage", () => {
 		const first = buildRequestQueue({
 			requests: queued,
 			proposals: [],
@@ -174,7 +174,7 @@ describe("buildRequestQueue narration", () => {
 		);
 	});
 
-	test("an empty queue idles and Apply has nothing to do", () => {
+	it("an empty queue idles and Apply has nothing to do", () => {
 		const model = buildRequestQueue({
 			requests: [filed("R1", "batch", "resolved")],
 			proposals: [],
@@ -184,7 +184,7 @@ describe("buildRequestQueue narration", () => {
 		expect(model.canApply).toBe(false);
 	});
 
-	test("conflicted aliases mark their card, and only theirs", () => {
+	it("conflicted aliases mark their card, and only theirs", () => {
 		const model = buildRequestQueue({
 			requests: queued,
 			proposals: [],
@@ -200,13 +200,13 @@ describe("buildRequestQueue narration", () => {
 });
 
 describe("small vocabulary", () => {
-	test("queuePositionLabel", () => {
+	it("queuePositionLabel", () => {
 		expect(queuePositionLabel(0)).toBe("queued · next");
 		expect(queuePositionLabel(1)).toBe("queued · #2");
 		expect(queuePositionLabel(-1)).toBe("queued");
 	});
 
-	test("requestNodeId reads document-level targets as no node", () => {
+	it("requestNodeId reads document-level targets as no node", () => {
 		expect(requestNodeId(request("R1", "open"))).toBe("node-R1");
 		expect(requestNodeId({ target: null })).toBeNull();
 		expect(

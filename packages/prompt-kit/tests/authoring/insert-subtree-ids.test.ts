@@ -1,11 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, it } from "@effect/vitest"
 import { definePrompt, validatePrompt } from "../../src";
 import {
   compilePromptEditOps,
   PROMPT_DOCUMENT_ROOT_ID,
 } from "../../src/authoring";
 
-test("root insertion preserves the explicit child ID and allocates a distinct section ID", () => {
+it("root insertion preserves the explicit child ID and allocates a distinct section ID", () => {
   const result = compilePromptEditOps(definePrompt({ id: "demo" }), [{
     op: "insert_into",
     parentNodeId: PROMPT_DOCUMENT_ROOT_ID,

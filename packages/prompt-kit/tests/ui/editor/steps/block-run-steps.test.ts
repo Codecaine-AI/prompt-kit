@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { canonicalizePrompt, type PromptDocument, type SectionNode } from "../../../../src/index";
 import {

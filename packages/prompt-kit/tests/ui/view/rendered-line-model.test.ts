@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
 	classifyRenderedLines,
@@ -12,7 +12,7 @@ function roles(content: string): string[] {
 }
 
 describe("collapseRenderedGapRuns", () => {
-	test("keeps the first source index and strongest tier in a gap run", () => {
+	it("keeps the first source index and strongest tier in a gap run", () => {
 		const infos: RenderedLineInfo[] = [
 			{ role: "content", depth: 0 },
 			{ role: "gap", depth: 0 },
@@ -31,7 +31,7 @@ describe("collapseRenderedGapRuns", () => {
 		]);
 	});
 
-	test("leaves a single gap and fenced blank content as separate rows", () => {
+	it("leaves a single gap and fenced blank content as separate rows", () => {
 		const infos = classifyRenderedLines("before\n\n```\n\n\n```\nafter");
 
 		expect(collapseRenderedGapRuns(infos).map((line) => line.sourceIndex)).toEqual([
@@ -41,7 +41,7 @@ describe("collapseRenderedGapRuns", () => {
 });
 
 describe("classifyRenderedLines", () => {
-	test("classifies multiline self-closing tags as a nested structural block", () => {
+	it("classifies multiline self-closing tags as a nested structural block", () => {
 		const content = [
 			"<available_tools>",
 			"    <tool",
@@ -60,11 +60,11 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("empty string classifies as a single depth-0 gap", () => {
+	it("empty string classifies as a single depth-0 gap", () => {
 		expect(classifyRenderedLines("")).toEqual([{ role: "gap", depth: 0 }]);
 	});
 
-	test("nested sections: open/close depths pair with their openers", () => {
+	it("nested sections: open/close depths pair with their openers", () => {
 		const content = [
 			"<state_grammar-v2>", // open, depth 0 (digits, _ and - in the name)
 			'    <inner name="rules" priority="high">', // attributed open, depth 1
@@ -81,7 +81,7 @@ describe("classifyRenderedLines", () => {
 		] satisfies RenderedLineInfo[]);
 	});
 
-	test("list items: dash, star, and ordered markers at any indent", () => {
+	it("list items: dash, star, and ordered markers at any indent", () => {
 		const content = [
 			"<list>",
 			"    - dash item",
@@ -100,12 +100,12 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("markers without trailing whitespace are not items (except N.)", () => {
+	it("markers without trailing whitespace are not items (except N.)", () => {
 		const content = ["--- rule-ish", "*emphasis*", "-tight"].join("\n");
 		expect(roles(content)).toEqual(["content", "content", "content"]);
 	});
 
-	test("blank and whitespace-only lines are gaps at the current stack depth", () => {
+	it("blank and whitespace-only lines are gaps at the current stack depth", () => {
 		const content = [
 			"", // gap, depth 0
 			"<a>",
@@ -128,7 +128,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("gaps carry the following opener's depth, and only then", () => {
+	it("gaps carry the following opener's depth, and only then", () => {
 		const content = [
 			"<a>", // open, depth 0
 			"    one", // content, depth 1
@@ -159,7 +159,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("fences suppress tag, gap, and item classification inside", () => {
+	it("fences suppress tag, gap, and item classification inside", () => {
 		const content = [
 			"<doc>",
 			"    ```xml",
@@ -184,7 +184,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("unterminated fence runs to end of input without corrupting the stack", () => {
+	it("unterminated fence runs to end of input without corrupting the stack", () => {
 		const content = ["<a>", "    ```", "    </a>", "    <b>"].join("\n");
 		expect(classifyRenderedLines(content)).toEqual([
 			{ role: "open", depth: 0 },
@@ -194,7 +194,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("prose with inline tag references is content, not open/close", () => {
+	it("prose with inline tag references is content, not open/close", () => {
 		const content = [
 			"<rules>",
 			"    Use the <look> tool before editing.",
@@ -215,7 +215,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("self-closing tags are content and never push the stack", () => {
+	it("self-closing tags are content and never push the stack", () => {
 		const content = ["<a>", "    <hr/>", '    <img src="x" />', "</a>"].join(
 			"\n",
 		);
@@ -227,7 +227,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("unbalanced close never yields negative depth", () => {
+	it("unbalanced close never yields negative depth", () => {
 		const content = ["</stray>", "text"].join("\n");
 		expect(classifyRenderedLines(content)).toEqual([
 			{ role: "close", depth: 0 },
@@ -235,7 +235,7 @@ describe("classifyRenderedLines", () => {
 		]);
 	});
 
-	test("depth tracking survives siblings at multiple levels", () => {
+	it("depth tracking survives siblings at multiple levels", () => {
 		const content = [
 			"<a>",
 			"    <b>",
@@ -260,19 +260,19 @@ describe("classifyRenderedLines", () => {
 });
 
 describe("renderedLineBaseSpaces", () => {
-	test("uses the minimum non-blank indentation at each structural depth", () => {
+	it("uses the minimum non-blank indentation at each structural depth", () => {
 		const lines = ["  <data>", "    {", '      "nested": true', "    }", "  </data>"];
 		const infos = classifyRenderedLines(lines.join("\n"));
 		expect(renderedLineBaseSpaces(lines, infos)).toEqual([2, 4, 4, 4, 2]);
 	});
 
-	test("blank lines inherit the baseline for their classifier depth", () => {
+	it("blank lines inherit the baseline for their classifier depth", () => {
 		const lines = ["<data>", "", "    value", "</data>"];
 		const infos = classifyRenderedLines(lines.join("\n"));
 		expect(renderedLineBaseSpaces(lines, infos)).toEqual([0, 4, 4, 0]);
 	});
 
-	test("sibling containers keep independent content baselines", () => {
+	it("sibling containers keep independent content baselines", () => {
 		const lines = ["<a>", "  one", "</a>", "<b>", "    two", "</b>"];
 		const infos = classifyRenderedLines(lines.join("\n"));
 		expect(renderedLineBaseSpaces(lines, infos)).toEqual([0, 2, 0, 0, 4, 0]);

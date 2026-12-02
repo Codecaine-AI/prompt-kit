@@ -14,12 +14,3 @@ export function isToggleShortcut(
 export function shortcutLabel(userAgent: string): string {
   return /Mac|iPhone|iPad/.test(userAgent) ? '⌘\\' : 'Ctrl+\\';
 }
-
-/**
- * `useSyncExternalStore` subscription for values that are fixed once the page
- * loads. It lets a hook render the server value during hydration and the
- * browser value right after, without a hydration mismatch.
- */
-export function subscribeNever(): () => void {
-  return () => {};
-}

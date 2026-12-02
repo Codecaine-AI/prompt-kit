@@ -152,7 +152,7 @@ export const stopDaemonEffect = Effect.gen(function* () {
 });
 
 /** Promise facade of stopDaemonEffect. */
-export function stopDaemon(): Promise<unknown> {
+function stopDaemon(): Promise<unknown> {
   return Effect.runPromise(stopDaemonEffect);
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { canonicalizePrompt, hashPrompt, PROMPT_HASH_PREFIX } from "../../../src/document/canonical/index";
 import { PROMPT_KIT_SCHEMA_VERSION } from "../../../src/document/nodes/types";
@@ -137,14 +137,14 @@ function permutedFixtureDocument(): PromptDocument {
 }
 
 describe("canonicalizePrompt", () => {
-  test("permuted object key order produces identical bytes and hash", () => {
+  it("permuted object key order produces identical bytes and hash", () => {
     const a = fixtureDocument();
     const b = permutedFixtureDocument();
     expect(canonicalizePrompt(a)).toBe(canonicalizePrompt(b));
     expect(hashPrompt(a)).toBe(hashPrompt(b));
   });
 
-  test("any block edit changes the hash", () => {
+  it("any block edit changes the hash", () => {
     const base = fixtureDocument();
     const baseHash = hashPrompt(base);
 
@@ -195,7 +195,7 @@ describe("canonicalizePrompt", () => {
     }
   });
 
-  test("id assignment is stable across repeated canonicalize calls", () => {
+  it("id assignment is stable across repeated canonicalize calls", () => {
     const withoutIds: PromptDocument = {
       kind: "prompt",
       schemaVersion: PROMPT_KIT_SCHEMA_VERSION,
@@ -226,7 +226,7 @@ describe("canonicalizePrompt", () => {
     expect(canonicalizePrompt(parsed)).toBe(first);
   });
 
-  test("drops undefined members and uses the pk1 prefix", () => {
+  it("drops undefined members and uses the pk1 prefix", () => {
     const doc = fixtureDocument();
     doc.title = undefined;
     const canonical = canonicalizePrompt(doc);
@@ -236,7 +236,7 @@ describe("canonicalizePrompt", () => {
     expect(hashPrompt(doc)).toMatch(new RegExp(`^${PROMPT_HASH_PREFIX}[0-9a-f]{64}$`));
   });
 
-  test("throws on unknown node types", () => {
+  it("throws on unknown node types", () => {
     const doc = fixtureDocument();
     doc.nodes = [
       ...doc.nodes,

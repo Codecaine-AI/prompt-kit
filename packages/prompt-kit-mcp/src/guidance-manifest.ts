@@ -22,18 +22,18 @@ export const SCENARIOS = {
   "editor-mapping": "Map an in-app prompt editor request or tool to the MCP tools.",
   "setup-gap": "Report a missing Prompt Kit connection.",
 } as const;
-export type ScenarioId = keyof typeof SCENARIOS;
+type ScenarioId = keyof typeof SCENARIOS;
 
 /** metadata: skill frontmatter. rule, step, link: hand-written prose. */
-export type UnitKind = "metadata" | "rule" | "step" | "link";
+type UnitKind = "metadata" | "rule" | "step" | "link";
 /**
  * Where the unit is served now. A drop to instruments is allowed only for a unit that routes output to another
  * system, and its anchors are phrases of the instruments skill. A drop to skill-folder is allowed only for a unit that
  * maintains the skill folder itself, which goes away with the folder, and it has no anchors.
  */
-export type Destination = { topic: GuidanceTopicId } | { drop: "instruments" | "skill-folder"; reason: string };
+type Destination = { topic: GuidanceTopicId } | { drop: "instruments" | "skill-folder"; reason: string };
 /** Recorded behavior gets a structured assertion: each tool is in tools/list and named in the served topic, and a write is refused with this exact text before the read. */
-export type Behavior = { tools?: readonly string[]; refusal?: string };
+type Behavior = { tools?: readonly string[]; refusal?: string };
 export type ManifestUnit = {
   id: string;
   kind: UnitKind;

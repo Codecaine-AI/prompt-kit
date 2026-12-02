@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { promptHref, promptKeyFromPath } from "../src/shared/catalog";
 
 test("a catalog link opens the full prompt ID when it contains a number sign", () => {

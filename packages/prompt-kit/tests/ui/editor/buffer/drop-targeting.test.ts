@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import type { PromptDocument } from "../../../../src/index";
 import { createPromptEditorModel } from "../../../../src/ui/editor/model";

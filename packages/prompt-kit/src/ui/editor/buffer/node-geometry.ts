@@ -1,12 +1,12 @@
 // Slice: line-grid geometry — per-node row ranges, bracket indent guides,
 // top-level landmark rows, and measured per-row offsets for overlays.
-"use client";
-
-import { useLayoutEffect, useState } from "react";
+import { Mount } from "@effect/ui";
+import { Effect, Queue, Schema, Stream } from "effect";
 
 import { DEFAULT_INDENT } from "../../../index";
 import { promptEditorIndentForSpaces } from "../../surface/editor-surface";
 import type { XmlLine } from "../../../document/render/line-model";
+import { RowMetric } from "../domain";
 
 /**
  * Visual x-offset of a nesting depth's text column. The renderer indents with
@@ -169,77 +169,84 @@ export function computeLandmarks(lines: readonly XmlLine[]): Set<number> {
 	return rows;
 }
 
-export interface RowMetric {
-	/** Offset of the row's top, relative to the rows container. */
-	top: number;
-	/** Rendered height of the row (one line-height, or more when wrapped). */
-	height: number;
-	/** Runtime computed line height for this row. */
-	lineHeight: number;
-}
+/**
+ * One measure of the rows: each row's box by its `data-row-index` (null for an
+ * index no row holds), and the scroller's client and scroll heights.
+ */
+export const RowsMeasure = Schema.Struct({
+	rows: Schema.Array(Schema.NullOr(RowMetric)),
+	clientHeight: Schema.Number,
+	scrollHeight: Schema.Number,
+});
+export type RowsMeasure = typeof RowsMeasure.Type;
 
 /**
- * Measures each row's top/height relative to the rows container. Rows sit on a
- * strict line grid at rest but grow when their content wraps, so overlays that
- * span multiple rows (indent guides, drop insertion line) must read real
- * offsets rather than multiplying an index by a fixed pitch. Re-measures on
- * mount, on line-count change, and whenever the container resizes.
+ * Measures each row's top/height relative to the rows container, on the rows
+ * container. Rows sit on a strict line grid at rest but grow when their
+ * content wraps, so overlays that span multiple rows (indent guides, drop
+ * insertion line) must read real offsets rather than multiplying an index by
+ * a fixed pitch. Also reads the scroller (`[data-prompt-flow-scroll]` around
+ * the container; zeros without one). Measures at mount, on each `lineCount`
+ * change, and whenever the container or the scroller resizes, and reports a
+ * measure only when it differs from the last one it reported.
  */
-export function useRowMetrics(
-	rowsRef: React.RefObject<HTMLDivElement | null>,
-	lineCount: number,
-): RowMetric[] {
-	const [metrics, setMetrics] = useState<RowMetric[]>([]);
-
-	useLayoutEffect(() => {
-		const container = rowsRef.current;
-		if (!container) return;
-
-		const measure = () => {
-			const rows = container.querySelectorAll<HTMLElement>("[data-row-index]");
-			const next: RowMetric[] = new Array(rows.length);
-			rows.forEach((row) => {
-				const index = Number(row.dataset.rowIndex);
-				if (Number.isNaN(index)) return;
-				const computedLineHeight = Number.parseFloat(
-					getComputedStyle(row).lineHeight,
-				);
-				next[index] = {
-					top: row.offsetTop,
-					height: row.offsetHeight,
-					lineHeight: Number.isFinite(computedLineHeight)
-						? computedLineHeight
-						: row.offsetHeight,
+export const MeasureRows = Mount.makeStream(
+	"MeasureRows",
+	{ args: { lineCount: Schema.Number } },
+	(node: HTMLElement, _args, changes) =>
+		Stream.callback<RowsMeasure>(
+			Effect.fnUntraced(function* (queue) {
+				let last: RowsMeasure | undefined;
+				const measure = () => {
+					const rows: Array<RowMetric | null> = [];
+					for (const row of node.querySelectorAll<HTMLElement>("[data-row-index]")) {
+						const index = Number(row.dataset["rowIndex"]);
+						if (!Number.isInteger(index) || index < 0) continue;
+						const computedLineHeight = Number.parseFloat(getComputedStyle(row).lineHeight);
+						while (rows.length < index) rows.push(null);
+						rows[index] = {
+							top: row.offsetTop,
+							height: row.offsetHeight,
+							lineHeight: Number.isFinite(computedLineHeight) ? computedLineHeight : row.offsetHeight,
+						};
+					}
+					const scroller = node.closest<HTMLElement>("[data-prompt-flow-scroll]");
+					const next: RowsMeasure = {
+						rows,
+						clientHeight: scroller?.clientHeight ?? 0,
+						scrollHeight: scroller?.scrollHeight ?? 0,
+					};
+					if (last !== undefined && sameMeasure(last, next)) return;
+					last = next;
+					Queue.offerUnsafe(queue, next);
 				};
-			});
-			setMetrics((prev) => (sameMetrics(prev, next) ? prev : next));
-		};
+				yield* Effect.acquireRelease(
+					Effect.sync(() => {
+						const observer = new ResizeObserver(measure);
+						observer.observe(node);
+						const scroller = node.closest("[data-prompt-flow-scroll]");
+						if (scroller !== null) observer.observe(scroller);
+						return observer;
+					}),
+					(observer) => Effect.sync(() => observer.disconnect()),
+				);
+				// `changes` starts with the current args: the first measure.
+				yield* Stream.runForEach(changes, () => Effect.sync(measure));
+			}),
+		),
+);
 
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(container);
-		return () => observer.disconnect();
-	}, [rowsRef, lineCount]);
-
-	return metrics;
-}
-
-function sameMetrics(a: RowMetric[], b: RowMetric[]): boolean {
-	if (a.length !== b.length) return false;
-	for (let i = 0; i < a.length; i++) {
-		const x = a[i];
-		const y = b[i];
+function sameMeasure(a: RowsMeasure, b: RowsMeasure): boolean {
+	if (a.clientHeight !== b.clientHeight || a.scrollHeight !== b.scrollHeight) return false;
+	if (a.rows.length !== b.rows.length) return false;
+	for (let i = 0; i < a.rows.length; i++) {
+		const x = a.rows[i];
+		const y = b.rows[i];
 		if (!x || !y) {
 			if (x !== y) return false;
 			continue;
 		}
-		if (
-			x.top !== y.top ||
-			x.height !== y.height ||
-			x.lineHeight !== y.lineHeight
-		) {
-			return false;
-		}
+		if (x.top !== y.top || x.height !== y.height || x.lineHeight !== y.lineHeight) return false;
 	}
 	return true;
 }

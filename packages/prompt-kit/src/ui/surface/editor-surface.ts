@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 /**
  * Shared presentation contract for every XML-shaped prompt surface.
  *
@@ -102,13 +100,16 @@ export const EDITOR_COLORS = {
 	threadAccent: "var(--prompt-editor-thread-accent, var(--editor-thread-accent, #D29922))",
 } as const;
 
-/** Base type metrics applied to editable and read-only line containers. */
-export const editorTypeStyle: CSSProperties = {
+/**
+ * Base type metrics applied to editable and read-only line containers: plain
+ * camelCase CSS, so an Effect UI `.style(...)` and a React `style` both take it.
+ */
+export const editorTypeStyle = {
 	fontFamily: EDITOR_METRICS.fontFamily,
 	fontSize: EDITOR_METRICS.fontSize,
 	lineHeight: EDITOR_METRICS.lineHeight,
 	letterSpacing: EDITOR_METRICS.letterSpacing,
-};
+} as const;
 
 /** Resolve a host-controlled gutter width while retaining a content-aware fallback. */
 export function promptEditorGutterWidth(fallback: string): string {
@@ -128,7 +129,7 @@ export function promptEditorIndentForSpaces(spaceCount: number): string {
 		() => EDITOR_METRICS.indentWidth,
 	);
 	if (spaceCount % 2 === 1) terms.push("1ch");
-	return terms.length === 1 ? terms[0] : `calc(${terms.join(" + ")})`;
+	return terms.length === 1 ? (terms[0] ?? "0px") : `calc(${terms.join(" + ")})`;
 }
 
 /** Visual width for a known prompt nesting depth. */
@@ -138,5 +139,5 @@ export function promptEditorIndentForDepth(depth: number): string {
 		{ length: depth },
 		() => EDITOR_METRICS.indentWidth,
 	);
-	return terms.length === 1 ? terms[0] : `calc(${terms.join(" + ")})`;
+	return terms.length === 1 ? (terms[0] ?? "0px") : `calc(${terms.join(" + ")})`;
 }

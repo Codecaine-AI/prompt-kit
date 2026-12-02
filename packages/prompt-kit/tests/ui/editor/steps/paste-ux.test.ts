@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { canonicalizePrompt, type PromptDocument } from "../../../../src/index";
 import { ensurePromptNodeIds, inlineToEditableText } from "../../../../src/ui/editor/model";
 import { applySteps, invertStep, type PromptStep } from "../../../../src/ui/editor/transactions";

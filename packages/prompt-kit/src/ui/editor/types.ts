@@ -1,13 +1,5 @@
-"use client";
-
 import type { PromptDocument } from "../../index";
-import type {
-	PromptEditorModel,
-	PromptEditorTreeEntry,
-} from "./model";
-import type {
-	PromptStep,
-} from "./transactions";
+import type { PromptStep } from "./transactions";
 
 /**
  * Change callback contract: block edits are produced through the prompt-kit
@@ -21,12 +13,3 @@ export type PromptFlowChangeHandler = (
 	selectedNodeId?: string,
 	steps?: PromptStep[],
 ) => void;
-
-export interface PromptFlowViewProps {
-	prompt: PromptDocument;
-	model: PromptEditorModel;
-	selectedEntry?: PromptEditorTreeEntry | undefined;
-	selectedNodeId?: string | undefined;
-	onSelectNode: (id: string | undefined) => void;
-	onPromptChange: PromptFlowChangeHandler;
-}

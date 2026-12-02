@@ -1,6 +1,6 @@
 # Prompt Studio
 
-`@codecaine-ai/prompt-kit-studio` is Prompt Kit's own page. It lists the catalog's prompts and opens one in the Lab (`PromptInlineLab`). Requests you file in the Lab are saved by the Prompt service, so they come back after a reload, and agents read and resolve them through the MCP request tools.
+`@codecaine-ai/prompt-kit-studio` is Prompt Kit's own page. It lists the catalog's prompts and opens one in the Lab. The page is an Effect UI app: `src/main.ts` mounts `src/App.ts`, and the prompt page (`src/_components/PromptLab`) loads in a chunk of its own. Requests you file in the Lab are saved by the Prompt service, so they come back after a reload, and agents read and resolve them through the MCP request tools.
 
 ## Commands
 
@@ -9,10 +9,12 @@ Run these in `packages/studio`. Install dependencies once with `bun install` at 
 ```sh
 bun run dev     # Vite dev server with hot reload on http://127.0.0.1:4860
 bun run start   # production build, then serve it on http://127.0.0.1:4860
-bun run test    # starts the studio and a Prompt service in temp folders, files and reloads a request
+bun run test    # vitest: the API and proxy tests in server/, and the Story, Scene and Play tests beside each component in src/
 ```
 
 ## How it works
+
+- The page reads through Query services (`src/queries`: the catalog, one prompt, its requests) and saves the Lab's requests with the `SaveAnnotation` Command. An agent's reply or resolve arrives on `/api/events` and reloads the prompt and its requests.
 
 - `server/studio-api.ts` is a middleware that `vite.config.ts` mounts in dev and preview.
   - `GET /api/studio/prompts` lists the catalog. `GET /api/studio/prompt?key=` reads one prompt.
