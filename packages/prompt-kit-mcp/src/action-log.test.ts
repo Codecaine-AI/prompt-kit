@@ -4,8 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { handleRpc } from "./daemon";
-import { createInteractionService } from "./service";
+import { ConfigProvider, Effect } from "effect";
+import { handleRpcEffect } from "./daemon";
+import { createInteractionService, type InteractionService } from "./service";
 
 const guidance = async ({ profile = "generic" }: { profile?: string } = {}) => ({
   profile, text: "guide", snapshotId: `snapshot:${profile}`, sources: [], references: {}, catalog: [],
@@ -14,7 +15,10 @@ const guidance = async ({ profile = "generic" }: { profile?: string } = {}) => (
 // The daemon opens its log once per process, so every test shares one file and uses its own run id.
 const logDir = mkdtempSync(join(tmpdir(), "prompt-action-log-file-"));
 const logPath = join(logDir, "action-log.sqlite");
-process.env.CODECAINE_ACTION_LOG = logPath;
+/** One /rpc call, with the action log path as Config. */
+const handleRpc = (service: InteractionService, body: Parameters<typeof handleRpcEffect>[1]) => Effect.runPromise(handleRpcEffect(service, body).pipe(
+  Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CODECAINE_ACTION_LOG: logPath })),
+));
 const cleanup: string[] = [];
 afterEach(async () => { await Promise.all(cleanup.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 afterAll(() => rmSync(logDir, { recursive: true, force: true }));

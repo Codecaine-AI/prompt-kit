@@ -1,7 +1,7 @@
 {
-  // The gate project for `port-gate --root .`: the Effect side of this repo, the
-  // prompt-kit MCP and its install check script. Each package also has its own
-  // tsconfig, which its typecheck script uses.
+  // The gate project for `port-gate --root .`: the Effect side of this repo,
+  // the prompt-kit MCP. Each package also has its own tsconfig, which its
+  // typecheck script uses.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -18,6 +18,6 @@
       "@sinclair/typebox/*": ["./node_modules/@sinclair/typebox/*", "../node_modules/@sinclair/typebox/*"]
     }
   },
-  "include": ["packages/prompt-kit-mcp/src/**/*", "scripts/**/*"],
+  "include": ["packages/prompt-kit-mcp/src/**/*"],
   "exclude": ["node_modules"]
 }

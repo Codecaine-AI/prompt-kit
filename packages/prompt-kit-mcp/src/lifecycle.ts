@@ -2,11 +2,15 @@ import { chmod, mkdir, open, readFile, stat, unlink, writeFile } from "node:fs/p
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
-import { Schema } from "effect"
+import { Config, Data, Effect, Schema } from "effect";
+import { messageOf } from "./errors";
 
 export const PACKAGE_ROOT = resolve(import.meta.dir, "..");
 export const CLI_PATH = join(PACKAGE_ROOT, "src/cli.ts");
-export const stateDirectory = () => process.env.CODECAINE_PROMPTS_STATE_DIR || join(homedir(), ".local", "state", "codecaine-prompts");
+/** Where the service keeps daemon.json, its locks and its log: CODECAINE_PROMPTS_STATE_DIR, else ~/.local/state/codecaine-prompts. */
+export const StateDirectory = Config.String("CODECAINE_PROMPTS_STATE_DIR").pipe(
+  Config.withDefault(join(homedir(), ".local", "state", "codecaine-prompts")),
+);
 export const DaemonState = Schema.Struct({
   url: Schema.mutableKey(Schema.String),
   token: Schema.mutableKey(Schema.String),
@@ -16,82 +20,149 @@ export const DaemonState = Schema.Struct({
 })
 export type DaemonState = typeof DaemonState.Type
 
-// TODO(port:A-FN): readDaemonState: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
-export async function readDaemonState(): Promise<DaemonState | null> {
-  try { return JSON.parse(await readFile(join(stateDirectory(), "daemon.json"), "utf8")); } catch { return null; }
+/** The local service cannot be reached, started or stopped. */
+export class DaemonError extends Data.TaggedError("DaemonError")<{ readonly detail: string }> {
+  override get message(): string { return this.detail; }
 }
-// TODO(port:A-FN): writeDaemonState: convertible: no await or throw in try, no runner in reach, no returned Promise
-export async function writeDaemonState(state: DaemonState) {
-  await mkdir(stateDirectory(), { recursive: true, mode: 0o700 });
-  const path = join(stateDirectory(), "daemon.json");
-  await writeFile(path, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
-  await chmod(path, 0o600);
-}
-// TODO(port:A-FN): daemonFetch: it returns `Bun.fetch(new URL(pathname, state.url), { met...`, which may be a Promise
-export async function daemonFetch(state: DaemonState, pathname: string, body?: unknown) {
+/** Another process holds the startup lock. */
+class StartupLockHeld extends Data.TaggedError("StartupLockHeld")<{}> {}
+
+const fail = (detail: string) => Effect.fail(new DaemonError({ detail }));
+const io = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: (cause) => new DaemonError({ detail: messageOf(cause) }) });
+const decodeState = Schema.decodeUnknownEffect(DaemonState);
+
+/** The state file, or null when it is missing or not a daemon state. */
+export const readDaemonStateEffect = Effect.gen(function* () {
+  const path = join(yield* StateDirectory, "daemon.json");
+  return yield* Effect.tryPromise(async () => JSON.parse(await readFile(path, "utf8")) as unknown).pipe(
+    Effect.flatMap(decodeState),
+    Effect.orElseSucceed((): DaemonState | null => null),
+  );
+});
+
+export const writeDaemonState = Effect.fn("lifecycle.writeDaemonState")(function* (state: DaemonState) {
+  const directory = yield* StateDirectory;
+  yield* io(() => mkdir(directory, { recursive: true, mode: 0o700 }));
+  const path = join(directory, "daemon.json");
+  yield* io(() => writeFile(path, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 }));
+  yield* io(() => chmod(path, 0o600));
+});
+
+/** One authenticated request to the loopback service. A state URL that is not loopback http is refused before any request. */
+export const daemonFetchEffect = Effect.fn("lifecycle.daemonFetch")(function* (state: DaemonState, pathname: string, body?: unknown) {
   const url = new URL(state.url);
-  if (url.hostname !== "127.0.0.1" || url.protocol !== "http:") throw new Error("Invalid local service address");
-  return Bun.fetch(new URL(pathname, state.url), {
+  if (url.hostname !== "127.0.0.1" || url.protocol !== "http:") return yield* fail("Invalid local service address");
+  return yield* io(() => Bun.fetch(new URL(pathname, state.url), {
     method: body === undefined ? "GET" : "POST",
     headers: { Authorization: `Bearer ${state.token}`, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }));
+});
+
+/** Promise facade of daemonFetchEffect. */
+export function daemonFetch(state: DaemonState, pathname: string, body?: unknown): Promise<Response> {
+  return Effect.runPromise(daemonFetchEffect(state, pathname, body));
 }
-// TODO(port:A-FN): daemonHealthy: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
-export async function daemonHealthy(state: DaemonState | null): Promise<boolean> {
-  if (!state) return false;
-  try {
+
+/** True when the state names a loopback service that answers /health as this service with the state's pid. */
+export const daemonHealthyEffect = (state: DaemonState | null): Effect.Effect<boolean> => {
+  if (!state) return Effect.succeed(false);
+  return Effect.tryPromise(async () => {
     const url = new URL(state.url);
     if (url.protocol !== "http:" || url.hostname !== "127.0.0.1") return false;
     const response = await Bun.fetch(`${state.url}/health`, { headers: { Authorization: `Bearer ${state.token}` }, signal: AbortSignal.timeout(1000) });
-    const body = await response.json() as any;
+    const body = await response.json() as { service?: unknown; pid?: unknown };
     return response.ok && body.service === "codecaine-prompts" && body.pid === state.pid;
-  } catch { return false; }
+  }).pipe(Effect.orElseSucceed(() => false));
+};
+
+/** Promise facade of daemonHealthyEffect. */
+export function daemonHealthy(state: DaemonState | null): Promise<boolean> {
+  return Effect.runPromise(daemonHealthyEffect(state));
 }
-function assertOwner(state: DaemonState) {
-  if (state.packageRoot !== PACKAGE_ROOT) throw new Error("Another Prompt Kit checkout owns the service. Run its stop command before switching installations.");
-}
-// TODO(port:A-FN): ensureDaemon: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
-export async function ensureDaemon(): Promise<DaemonState> {
-  let state = await readDaemonState();
-  if (await daemonHealthy(state)) { assertOwner(state!); return state!; }
-  await mkdir(stateDirectory(), { recursive: true, mode: 0o700 });
-  const lock = join(stateDirectory(), "startup.lock");
-  for (let attempt = 0; attempt < 100; attempt++) {
-    let handle: Awaited<ReturnType<typeof open>> | undefined;
-    try { handle = await open(lock, "wx", 0o600); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      state = await readDaemonState();
-      if (await daemonHealthy(state)) { assertOwner(state!); return state!; }
-      const age = Date.now() - (await stat(lock).catch(() => ({ mtimeMs: Date.now() }))).mtimeMs;
-      if (age > 30_000) await unlink(lock).catch(() => {});
-      await Bun.sleep(100); continue;
-    }
-    try {
-      state = await readDaemonState();
-      if (await daemonHealthy(state)) { assertOwner(state!); return state!; }
-      const log = await open(join(stateDirectory(), "service.log"), "a", 0o600);
-      const child = spawn(process.execPath, [CLI_PATH, "daemon"], { cwd: PACKAGE_ROOT, detached: true, stdio: ["ignore", log.fd, log.fd], env: process.env });
-      child.unref(); await log.close();
-      for (let n = 0; n < 100; n++) {
-        await Bun.sleep(100); state = await readDaemonState();
-        if (await daemonHealthy(state)) { assertOwner(state!); return state!; }
-      }
-      throw new Error(`Prompt service did not start. Inspect ${join(stateDirectory(), "service.log")}`);
-    } finally { await handle.close(); await unlink(lock).catch(() => {}); }
+
+const owned = (state: DaemonState) => state.packageRoot === PACKAGE_ROOT
+  ? Effect.succeed(state)
+  : fail("Another Prompt Kit checkout owns the service. Run its stop command before switching installations.");
+
+/** The healthy state, or null. */
+const healthyState = Effect.gen(function* () {
+  const state = yield* readDaemonStateEffect;
+  return state && (yield* daemonHealthyEffect(state)) ? state : null;
+});
+
+/** Start the detached daemon and wait up to 10 seconds for it to answer. The caller holds the startup lock. */
+const startDaemon = Effect.gen(function* () {
+  const directory = yield* StateDirectory;
+  const running = yield* healthyState;
+  if (running) return yield* owned(running);
+  const log = yield* io(() => open(join(directory, "service.log"), "a", 0o600));
+  // The child inherits this process's environment.
+  const child = spawn(process.execPath, [CLI_PATH, "daemon"], { cwd: PACKAGE_ROOT, detached: true, stdio: ["ignore", log.fd, log.fd] });
+  child.unref();
+  yield* io(() => log.close());
+  for (let n = 0; n < 100; n++) {
+    yield* Effect.sleep("100 millis");
+    const state = yield* healthyState;
+    if (state) return yield* owned(state);
   }
-  throw new Error("Timed out waiting for Prompt service startup");
+  return yield* fail(`Prompt service did not start. Inspect ${join(directory, "service.log")}`);
+});
+
+/** The running service's state, after starting it when none answers. One process at a time starts it, behind startup.lock. */
+export const ensureDaemonEffect = Effect.gen(function* () {
+  const running = yield* healthyState;
+  if (running) return yield* owned(running);
+  const directory = yield* StateDirectory;
+  yield* io(() => mkdir(directory, { recursive: true, mode: 0o700 }));
+  const lock = join(directory, "startup.lock");
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const handle = yield* Effect.tryPromise({
+      try: () => open(lock, "wx", 0o600),
+      catch: (cause) => (cause as NodeJS.ErrnoException).code === "EEXIST" ? new StartupLockHeld() : new DaemonError({ detail: messageOf(cause) }),
+    }).pipe(Effect.catchTag("StartupLockHeld", () => Effect.succeed(undefined)));
+    if (handle === undefined) {
+      const state = yield* healthyState;
+      if (state) return yield* owned(state);
+      const modified = yield* Effect.tryPromise(() => stat(lock)).pipe(Effect.map((info) => info.mtimeMs), Effect.orElseSucceed(() => Date.now()));
+      if (Date.now() - modified > 30_000) yield* Effect.tryPromise(() => unlink(lock)).pipe(Effect.ignore);
+      yield* Effect.sleep("100 millis");
+      continue;
+    }
+    return yield* startDaemon.pipe(Effect.ensuring(Effect.tryPromise(async () => {
+      await handle.close();
+      await unlink(lock).catch(() => undefined);
+    }).pipe(Effect.ignore)));
+  }
+  return yield* fail("Timed out waiting for Prompt service startup");
+});
+
+/** Promise facade of ensureDaemonEffect. */
+export function ensureDaemon(): Promise<DaemonState> {
+  return Effect.runPromise(ensureDaemonEffect);
 }
-// TODO(port:A-FN): stopDaemon: it returns `daemonFetch(state!, "/shutdown", {}).then(res...`, which may be a Promise
-export async function stopDaemon() {
-  const state = await readDaemonState();
-  if (!await daemonHealthy(state)) return { stopped: false, reason: "not running" };
-  assertOwner(state!);
-  return daemonFetch(state!, "/shutdown", {}).then(response => response.json());
+
+/** Ask the running service to shut down. A service of another checkout is refused. */
+export const stopDaemonEffect = Effect.gen(function* () {
+  const state = yield* healthyState;
+  if (!state) return { stopped: false, reason: "not running" } as unknown;
+  yield* owned(state);
+  const response = yield* daemonFetchEffect(state, "/shutdown", {});
+  return yield* io(() => response.json() as Promise<unknown>);
+});
+
+/** Promise facade of stopDaemonEffect. */
+export function stopDaemon(): Promise<unknown> {
+  return Effect.runPromise(stopDaemonEffect);
 }
-// TODO(port:A-FN): implementationFingerprint: it returns `runtimeHash()`, which may be a Promise
-export async function implementationFingerprint() {
-  const { runtimeHash } = await import("./snapshot");
-  return runtimeHash();
+
+/** The hash of the runtime packages' sources. snapshot.ts imports this module, so it loads on first use. */
+export const implementationFingerprintEffect = Effect.tryPromise({
+  try: () => import("./snapshot"),
+  catch: (cause) => new DaemonError({ detail: messageOf(cause) }),
+}).pipe(Effect.flatMap((snapshot) => snapshot.runtimeHashEffect));
+
+/** Promise facade of implementationFingerprintEffect. */
+export function implementationFingerprint(): Promise<string> {
+  return Effect.runPromise(implementationFingerprintEffect);
 }

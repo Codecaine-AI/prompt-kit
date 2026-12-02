@@ -1,5 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -43,7 +43,7 @@ describe("stdio MCP bridge", () => {
       await writeFile(join(stateDir, "daemon.json"), JSON.stringify({ url: `http://127.0.0.1:${server.port}`, token, pid: 456, packageRoot: PACKAGE_ROOT, startedAt: new Date().toISOString() }));
       const client = new Client({ name: "prompt-protocol-test", version: "1.0.0" }); clients.push(client);
       const moduleUrl = pathToFileURL(join(PACKAGE_ROOT, "src/mcp.ts")).href;
-      await client.connect(new StdioClientTransport({ command: process.execPath, args: ["-e", `import { startMcp } from ${JSON.stringify(moduleUrl)}; await startMcp(${JSON.stringify(root)});`], env: { ...process.env, CODECAINE_PROMPTS_STATE_DIR: stateDir } as Record<string, string> }));
+      await client.connect(new StdioClientTransport({ command: process.execPath, args: ["-e", `import { startMcp } from ${JSON.stringify(moduleUrl)}; await startMcp(${JSON.stringify(root)});`], env: { ...getDefaultEnvironment(), CODECAINE_PROMPTS_STATE_DIR: stateDir } }));
       expect(client.getInstructions()).toBe(MCP_INSTRUCTIONS);
       expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(["prompts_discover", "prompts_guidance"]);
       const called = await client.callTool({ name: "prompts_discover", arguments: {} });

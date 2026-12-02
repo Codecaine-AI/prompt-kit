@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverPromptProjects } from "./discovery";
-import { createInteractionService } from "./service";
+import { ConfigProvider, Effect } from "effect";
+import { createInteractionService, makeInteractionService } from "./service";
 import { createPromptAnnotationFileStore, createPromptAnnotationRoutes, createPromptStore } from "@codecaine-ai/prompt-kit-server";
 
 const document = () => ({ kind: "prompt" as const, schemaVersion: "prompt-kit/v1" as const, id: "fixture", nodes: [{ type: "paragraph" as const, id: "body", content: ["before"] }] });
@@ -362,15 +363,19 @@ test("prompts_begin with profile null pins the project's own profile, as an omit
 
 test("the task limits come from CODECAINE_PROMPTS_TASK_IDLE_MS and CODECAINE_PROMPTS_TASK_MAX_AGE_MS, and an invalid value keeps the default with a warning", async () => {
   const root = await fixture();
-  const saved = { idle: process.env.CODECAINE_PROMPTS_TASK_IDLE_MS, age: process.env.CODECAINE_PROMPTS_TASK_MAX_AGE_MS };
   const warn = spyOn(console, "error").mockImplementation(() => {});
   let clock = 1_000_000;
   const services: ReturnType<typeof createInteractionService>[] = [];
-  const open = () => { const service = createInteractionService({ runtimeFingerprint: () => "runtime-1", guidance: guidance as never, now: () => clock }); services.push(service); return service; };
+  /** A service that reads the task limits from `env` as Config. */
+  const open = (env: Record<string, string>) => {
+    const service = Effect.runSync(makeInteractionService({ runtimeFingerprint: () => "runtime-1", guidance: guidance as never, now: () => clock }).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(env)),
+    ));
+    services.push(service);
+    return service;
+  };
   try {
-    process.env.CODECAINE_PROMPTS_TASK_IDLE_MS = "120000";
-    process.env.CODECAINE_PROMPTS_TASK_MAX_AGE_MS = "300000";
-    const short = open();
+    const short = open({ CODECAINE_PROMPTS_TASK_IDLE_MS: "120000", CODECAINE_PROMPTS_TASK_MAX_AGE_MS: "300000" });
     const project = ((await short.call(root, "prompts_discover", {})).structuredContent.projects as Array<{ id: string }>)[0]!.id;
     const check = (service: ReturnType<typeof createInteractionService>, task_id: string) => service.call(root, "prompts_check", { project, prompt_id: "fixture", task_id });
     const idle = await begin(short, root, { project });
@@ -381,9 +386,7 @@ test("the task limits come from CODECAINE_PROMPTS_TASK_IDLE_MS and CODECAINE_PRO
     clock += 1;
     expect((await check(short, aged)).structuredContent.detail).toBe(`Task ${aged} reached its 5 minutes limit and was closed. Saved edits are kept. Call prompts_begin again.`);
     expect(warn).not.toHaveBeenCalled();
-    process.env.CODECAINE_PROMPTS_TASK_IDLE_MS = "abc";
-    process.env.CODECAINE_PROMPTS_TASK_MAX_AGE_MS = "-1";
-    const fallback = open();
+    const fallback = open({ CODECAINE_PROMPTS_TASK_IDLE_MS: "abc", CODECAINE_PROMPTS_TASK_MAX_AGE_MS: "-1" });
     expect(warn.mock.calls.map(([message]) => String(message).split("=")[0])).toEqual(["CODECAINE_PROMPTS_TASK_IDLE_MS", "CODECAINE_PROMPTS_TASK_MAX_AGE_MS"]);
     await fallback.call(root, "prompts_discover", {});
     const kept = await begin(fallback, root, { project });
@@ -392,9 +395,6 @@ test("the task limits come from CODECAINE_PROMPTS_TASK_IDLE_MS and CODECAINE_PRO
   } finally {
     warn.mockRestore();
     for (const service of services) service.close();
-    for (const [key, value] of [["CODECAINE_PROMPTS_TASK_IDLE_MS", saved.idle], ["CODECAINE_PROMPTS_TASK_MAX_AGE_MS", saved.age]] as const) {
-      if (value === undefined) delete process.env[key]; else process.env[key] = value;
-    }
     await rm(root, { recursive: true, force: true });
   }
 });

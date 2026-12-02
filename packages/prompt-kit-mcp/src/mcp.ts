@@ -1,59 +1,105 @@
+/**
+ * The stdio MCP bridge. It forwards tools/list and each tool call to the shared local service (the daemon), which it
+ * starts when none answers. Each request handler runs its Effect with the services the bridge was built with, so the
+ * handlers read the same Config source as the program.
+ */
 import { version } from "../package.json";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema, RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
-import { identityFromEnv, newRunId } from "@codecaine-ai/action-log";
+import { newRunId } from "@codecaine-ai/action-log";
+import { Config, Data, Effect, Option } from "effect";
+import { messageOf } from "./errors";
 import { MCP_INSTRUCTIONS } from "./instructions";
-import { daemonFetch, ensureDaemon } from "./lifecycle";
+import { daemonFetchEffect, ensureDaemonEffect } from "./lifecycle";
 
-// TODO(port:A-FN): startMcp: convertible: no await or throw in try, no runner in reach, no returned Promise
-export async function startMcp(initialWorkspace: string) {
-  const state = await ensureDaemon();
-  const identity = { runId: newRunId(), ...identityFromEnv() };
+/** The local service answered a request with an error, or the bridge could not reach it. */
+export class BridgeFailed extends Data.TaggedError("BridgeFailed")<{ readonly detail: string }> {
+  override get message(): string { return this.detail; }
+}
+const fail = (detail: string) => Effect.fail(new BridgeFailed({ detail }));
+
+/**
+ * Who the bridge serves. The harness sets T3CODE_THREAD_ID and AI_AGENT (Claude Code under T3 Code; Codex sets
+ * neither). An unset or empty variable is null.
+ */
+const HarnessIdentity = Config.all({
+  threadId: Config.option(Config.String("T3CODE_THREAD_ID")),
+  agent: Config.option(Config.String("AI_AGENT")),
+});
+
+const GUIDANCE_URI = "codecaine://prompts/guidance";
+
+/** Build the bridge for one workspace and connect it to stdio. Starts the local service when none answers. */
+const connectStdio = Effect.fn("mcp.connectStdio")(function* (initialWorkspace: string) {
+  const state = yield* ensureDaemonEffect;
+  const harness = yield* HarnessIdentity;
+  const identity = { runId: newRunId(), threadId: Option.getOrNull(harness.threadId), agent: Option.getOrNull(harness.agent) };
+  // The one runner of every request handler: the services this bridge was built with.
+  const run = Effect.runPromiseWith(yield* Effect.context<never>());
   let workspace = resolve(initialWorkspace);
   let rootsReady: Promise<void> = Promise.resolve();
   const server = new Server({ name: "prompt-kit", version }, { capabilities: { tools: {}, resources: {} }, instructions: MCP_INSTRUCTIONS });
-  // TODO(port:A-CALLBACK): call: it reads `arguments`
-  const call = async (name: string, args: Record<string, unknown> = {}) => {
-    await rootsReady;
-    const response = await daemonFetch(state, "/rpc", { workspace, name, arguments: args, identity });
-    if (!response.ok) throw new Error(`Prompt service error: ${response.status}`);
-    const result = await response.json() as any;
+  const json = (response: Response) => Effect.tryPromise({ try: () => response.json() as Promise<any>, catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
+  const call = Effect.fn("mcp.call")(function* (name: string, args: Record<string, unknown> = {}) {
+    yield* Effect.tryPromise({ try: () => rootsReady, catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
+    const response = yield* daemonFetchEffect(state, "/rpc", { workspace, name, arguments: args, identity });
+    if (!response.ok) return yield* fail(`Prompt service error: ${response.status}`);
+    const result = yield* json(response);
     if (name === "prompts_discover" && !result.isError && typeof result.structuredContent?.workspace === "string") workspace = result.structuredContent.workspace;
     if (name === "prompts_capabilities" && !result.isError && typeof result.structuredContent?.scope?.workspace === "string") workspace = result.structuredContent.scope.workspace;
     return result;
-  };
-  // TODO(port:A-CALLBACK): setRequestHandler callback: it returns `response.json() as any`, which may be a Promise
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const response = await daemonFetch(state, "/tools");
-    if (!response.ok) throw new Error("Prompt service unavailable");
-    return response.json() as any;
   });
-  // TODO(port:A-CALLBACK): setRequestHandler callback: it reads `arguments`
-  server.setRequestHandler(CallToolRequestSchema, async request => call(request.params.name, request.params.arguments ?? {}));
-  // TODO(port:A-CALLBACK): setRequestHandler callback: it sits inside a ported function, and a runner must not run inside an Effect
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [{ uri: "codecaine://prompts/guidance", name: "prompt-authoring-guidance", description: "The guidance topic index: each topic with its size, its parts and the writes it unlocks. Read a topic with prompts_guidance.", mimeType: "application/json" }] }));
-  // TODO(port:A-CALLBACK): setRequestHandler callback: it sits inside a ported function, and a runner must not run inside an Effect
-  server.setRequestHandler(ReadResourceRequestSchema, async request => {
-    if (request.params.uri !== "codecaine://prompts/guidance") throw new Error("Unknown resource");
-    const result = await call("prompts_guidance");
-    if (result.isError) throw new Error(result.structuredContent?.detail ?? "Guidance unavailable");
-    return { contents: [{ uri: request.params.uri, mimeType: "application/json", text: JSON.stringify(result.structuredContent, null, 2) }] };
+  const listTools = Effect.gen(function* () {
+    const response = yield* daemonFetchEffect(state, "/tools");
+    if (!response.ok) return yield* fail("Prompt service unavailable");
+    return yield* json(response);
   });
-  // TODO(port:A-CALLBACK): syncRoots: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
-  const syncRoots = async () => {
+  const readGuidance = Effect.fn("mcp.readGuidance")(function* (uri: string) {
+    if (uri !== GUIDANCE_URI) return yield* fail("Unknown resource");
+    const result = yield* call("prompts_guidance");
+    if (result.isError) return yield* fail(result.structuredContent?.detail ?? "Guidance unavailable");
+    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(result.structuredContent, null, 2) }] };
+  });
+  /** One file root from the client sets the workspace. A failed roots request keeps --workspace and prompts_discover. */
+  const syncRoots = Effect.gen(function* () {
     if (!server.getClientCapabilities()?.roots) return;
-    try {
-      const roots = await server.listRoots();
-      const fileRoots = roots.roots.filter(root => root.uri.startsWith("file:"));
-      if (fileRoots.length === 1) workspace = resolve(fileURLToPath(fileRoots[0]!.uri));
-    } catch { /* explicit --workspace and prompts_discover remain available */ }
-  };
-  server.oninitialized = () => { rootsReady = syncRoots(); };
-  // TODO(port:A-CALLBACK): setNotificationHandler callback: it sits inside a ported function, and a runner must not run inside an Effect
-  server.setNotificationHandler(RootsListChangedNotificationSchema, async () => { rootsReady = syncRoots(); await rootsReady; });
-  await server.connect(new StdioServerTransport());
+    const roots = yield* Effect.tryPromise(() => server.listRoots());
+    const fileRoots = roots.roots.filter(root => root.uri.startsWith("file:"));
+    if (fileRoots.length === 1) workspace = resolve(fileURLToPath(fileRoots[0]!.uri));
+  }).pipe(Effect.ignore);
+  server.setRequestHandler(ListToolsRequestSchema, () => run(listTools));
+  server.setRequestHandler(CallToolRequestSchema, request => run(call(request.params.name, request.params.arguments ?? {})));
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({ resources: [{ uri: GUIDANCE_URI, name: "prompt-authoring-guidance", description: "The guidance topic index: each topic with its size, its parts and the writes it unlocks. Read a topic with prompts_guidance.", mimeType: "application/json" }] }));
+  server.setRequestHandler(ReadResourceRequestSchema, request => run(readGuidance(request.params.uri)));
+  server.oninitialized = () => { rootsReady = run(syncRoots); };
+  server.setNotificationHandler(RootsListChangedNotificationSchema, () => { rootsReady = run(syncRoots); return rootsReady; });
+  yield* Effect.tryPromise({ try: () => server.connect(new StdioServerTransport()), catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
   return server;
+});
+
+/** Promise facade of the stdio connect: resolves with the connected server. */
+export function startMcp(initialWorkspace: string): Promise<Server> {
+  return Effect.runPromise(connectStdio(initialWorkspace));
 }
+
+/** Serve the bridge over stdio until the client disconnects: stdin ends or the transport closes. */
+export const serveStdio = Effect.fn("mcp.serveStdio")(function* (initialWorkspace: string) {
+  const server = yield* Effect.acquireRelease(
+    connectStdio(initialWorkspace),
+    (server) => Effect.tryPromise(() => server.close()).pipe(Effect.ignore),
+  );
+  yield* Effect.callback<void>((resume) => {
+    const done = () => resume(Effect.void);
+    if (process.stdin.readableEnded) return done();
+    process.stdin.once("end", done);
+    process.stdin.once("close", done);
+    server.onclose = done;
+    return Effect.sync(() => {
+      process.stdin.off("end", done);
+      process.stdin.off("close", done);
+    });
+  });
+}, Effect.scoped);
