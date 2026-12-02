@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
-import { createStudioApi } from "./server/studio-api";
+import { createStudioApi, type StudioApiOptions } from "./server/studio-api";
 import { readStudioConfig, type StudioSettings } from "./server/studio-config";
 
 const STUDIO_DIR = dirname(fileURLToPath(import.meta.url));
@@ -17,8 +17,8 @@ const PROMPT_KIT_DIR = resolve(STUDIO_DIR, "../..");
 const CORE_DIR = resolve(PROMPT_KIT_DIR, "..");
 
 /** The catalog routes and the Prompt service proxy, in dev and preview alike. */
-function studioApiPlugin(workspace: string): Plugin {
-  const api = createStudioApi({ workspace });
+function studioApiPlugin(options: StudioApiOptions): Plugin {
+  const api = createStudioApi(options);
   return {
     name: "prompt-kit-studio-api",
     configureServer(server) {
@@ -30,13 +30,17 @@ function studioApiPlugin(workspace: string): Plugin {
   };
 }
 
-/** The studio's Vite config for one set of settings. The tests call it with their own port and catalog. */
-export function studioViteConfig(settings: StudioSettings): UserConfig {
+/**
+ * The studio's Vite config for one set of settings. The tests call it with
+ * their own port and catalog, and with the Prompt service they started.
+ * Without `service`, the studio starts the Prompt service itself.
+ */
+export function studioViteConfig(settings: StudioSettings, service?: StudioApiOptions["service"]): UserConfig {
   const port = settings.port;
   return {
   root: STUDIO_DIR,
   appType: "spa",
-  plugins: [studioApiPlugin(resolve(settings.workspace ?? PROMPT_KIT_DIR)), react()],
+  plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) }), react()],
   css: { postcss: { plugins: [tailwindcss()] } },
   resolve: { dedupe: ["react", "react-dom"] },
   // prompt-kit and annotations export TS source: compile them, never prebundle a second React into them.
