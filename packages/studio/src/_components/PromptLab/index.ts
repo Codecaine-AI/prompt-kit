@@ -69,4 +69,5 @@ export const PromptLabNoDeps = PromptLabDef.make({
   },
 });
 
-export const PromptLab = PromptLabNoDeps.pipe(Component.provide(Layer.mergeAll(GetPrompt.layer, ReloadPrompt.layer, PromptEvents.layer)));
+/** GetPrompt comes from the App, which starts the read before this chunk loads. */
+export const PromptLab = PromptLabNoDeps.pipe(Component.provide(Layer.mergeAll(ReloadPrompt.layer, PromptEvents.layer)));

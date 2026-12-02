@@ -4,20 +4,21 @@
  */
 import { Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Option, Schema } from "effect";
+import { Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { AppShell } from "./_components/AppShell";
 import { resolveNav } from "./_components/AppShell/_components/Sidebar/utils";
 import type { NavSection } from "./_components/AppShell/_components/Sidebar/types";
 import { Theme, ThemeToggle } from "./_components/ThemeToggle";
 import { GetCatalog } from "./queries/GetCatalog";
+import { GetPrompt } from "./queries/GetPrompt";
 import { promptHref, promptKeyFromPath, type StudioPrompt } from "./shared/catalog";
 
 /** The localStorage key of the sidebar state. main.ts reads it, and the shell writes it. */
 export const SIDEBAR_STORAGE_KEY = "prompt-studio.sidebar";
 
 /** The prompt page, in a chunk of its own: the index page never loads the Lab. */
-const PromptLab = Component.lazy("PromptLab", () => import("./_components/PromptLab/index").then((module) => module.PromptLab));
+export const PromptLab = Component.lazy("PromptLab", () => import("./_components/PromptLab/index").then((module) => module.PromptLab));
 
 const AppProps = Schema.Struct({
   /** The page's path: `/`, or `/p/<prompt key>`. */
@@ -50,7 +51,18 @@ export const AppNoDeps = Html.component({
   props: AppProps,
   model: Schema.Null,
   message: UiSchema.TaggedEnum({}),
-  queries: { catalog: { query: GetCatalog, args: () => ({}) } },
+  queries: {
+    catalog: { query: GetCatalog, args: () => ({}) },
+    // The prompt the URL names, read beside the catalog: the prompt page shows it from the same
+    // cache entry, so its read never waits for the page's chunk.
+    prompt: {
+      query: GetPrompt,
+      args: ({ props }) => {
+        const key = promptKeyFromPath(props.pathname);
+        return key === null ? undefined : { key };
+      },
+    },
+  },
 }).make({
   init: () => null,
   update: {},
@@ -86,4 +98,4 @@ export const AppNoDeps = Html.component({
   },
 });
 
-export const App = AppNoDeps.pipe(Component.provide(GetCatalog.layer));
+export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetCatalog.layer, GetPrompt.layer)));

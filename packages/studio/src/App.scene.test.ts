@@ -23,7 +23,9 @@ describe("App", () => {
   it.effect("shows the catalog's failure in place of the opened prompt", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(AppNoDeps, { pathname: "/p/letters/draft", ...shell });
-      s.expect(Locator.text("Loading the catalog…")).toHaveAttributes({ class: "studio-message" })
+      // The prompt the URL names is read beside the catalog; the prompt page shows it.
+      s.keepPending("prompt")
+        .expect(Locator.text("Loading the catalog…")).toHaveAttributes({ class: "studio-message" })
         .loadFailed("catalog", new StudioRequestError({ message: "Current catalog failure", status: 503 }))
         .expect(Locator.text("Current catalog failure")).toHaveAttributes({ class: "studio-message", "data-tone": "danger" })
         .expect(Locator.text("Loading the prompt…")).toBeAbsent();
@@ -34,7 +36,9 @@ describe("App", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(AppNoDeps, { pathname: "/p/letters/draft", ...shell });
       // The prompt page is a lazy child, a leaf here: App.play.test.ts opens it for real.
-      s.loaded("catalog", catalog)
+      // The App reads the prompt beside the catalog: `loaded` throws for a query with no args.
+      s.loaded("prompt", { ...prompt, hash: "draft-revision", document: { kind: "prompt", schemaVersion: "prompt-kit/v1", id: "draft", nodes: [] } })
+        .loaded("catalog", catalog)
         .expect(Locator.text("Loading the catalog…")).toBeAbsent()
         .expect(Locator.text("Choose a prompt in the sidebar to open it in the Lab.")).toBeAbsent()
         .expect(Locator.text("Current catalog failure")).toBeAbsent();

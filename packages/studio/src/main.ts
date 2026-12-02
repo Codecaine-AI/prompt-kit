@@ -12,7 +12,8 @@ import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
 import { NARROW_VIEWPORT_QUERY } from "./_components/AppShell/constants";
 import { shortcutLabel } from "./_components/AppShell/utils";
-import { App, SIDEBAR_STORAGE_KEY } from "./App";
+import { App, PromptLab, SIDEBAR_STORAGE_KEY } from "./App";
+import { promptKeyFromPath } from "./shared/catalog";
 
 const readStored = (key: string): string | null => {
   try {
@@ -49,5 +50,8 @@ window.addEventListener("vite:preloadError", () => {
   }
   window.location.reload();
 });
+
+// A prompt page starts loading the Lab's chunk now, beside the catalog and prompt reads.
+if (promptKeyFromPath(props.pathname) !== null) void PromptLab.preload();
 
 Layer.launch(BrowserHost.mount(App, props, document.getElementById("root")!)).pipe(Effect.runFork);
