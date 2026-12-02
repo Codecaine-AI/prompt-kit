@@ -97,6 +97,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     if (!store) { store = createPromptAnnotationFileStore({ root }); annotationStores.set(root, store); }
     return store;
   }
+  // TODO(port:A-CALLBACK): selected: convertible: no await or throw in try, no runner in reach, no returned Promise
   async function selected(args: Record<string, unknown>) {
     const projectId = args.project as string;
     const promptId = args.prompt_id as string;
@@ -106,6 +107,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     return { ...selection, store, projectId, promptId };
   }
   function tool(name: string, description: string, inputSchema: Record<string, unknown>, execute: (args: Record<string, unknown>) => Promise<Record<string, unknown> | PromptToolResult>): PromptTool {
+    // TODO(port:A-CALLBACK): execute: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
     return { name, description, inputSchema, execute: async (raw) => {
       try {
         const output = await execute(raw as Record<string, unknown>);
@@ -113,6 +115,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
       } catch (error) { return result({ ok: false, detail: error instanceof Error ? error.message : String(error) }); }
     } };
   }
+  // TODO(port:A-CALLBACK): snapshot: it uses `selected` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   async function snapshot(args: Record<string, unknown>) {
     const choice = await selected(args);
     const read = await choice.store.read(choice.prompt.target);
@@ -122,6 +125,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     const findings = lintPrompt(read.document, selectedProfile);
     return { choice, read, validation, findings, selectedProfile };
   }
+  // TODO(port:A-CALLBACK): currentDeclarations: it returns `normalizeDeclarations( declaration, choice.pr...`, which may be a Promise
   async function currentDeclarations(choice: Awaited<ReturnType<typeof selected>>): Promise<string[] | undefined> {
     const source = choice.prompt.declarationSource;
     if (!source) return choice.prompt.target.declaredVariables;
@@ -148,6 +152,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
   }
 
   function mutationValidator(choice: Awaited<ReturnType<typeof selected>>): PromptStoreValidator {
+    // TODO(port:A-CALLBACK): callback: convertible: no await or throw in try, no runner in reach, no returned Promise
     return async ({ document }) => {
       const declarations = await currentDeclarations(choice);
       if (declarations === undefined) return { ok: false, errors: ["Variable declarations are unknown. Add variables: [] (or the declared names) to the standalone prompt entry."] };
@@ -157,6 +162,9 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     };
   }
 
+  // TODO(port:A-CALLBACK): tool callback: it uses `snapshot` where the rule cannot yield an Effect, and a runner must not run inside an Effect
+  // TODO(port:A-CALLBACK): tool callback: it uses `mutationValidator` where the rule cannot yield an Effect, and a runner must not run inside an Effect
+  // TODO(port:A-CALLBACK): tool callback: it uses `selected` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   return [
     tool("prompts_read", "Read the normalized prompt, production render, current hash, stable address map, declarations, profile, and findings. Use hash as expected_hash for edits.", schema(targetProperties), async (raw) => {
       const args = exact(raw, ["project", "prompt_id"]);

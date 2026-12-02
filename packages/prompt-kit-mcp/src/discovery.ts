@@ -60,10 +60,12 @@ const inside = (root: string, target: string): boolean => {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
+// TODO(port:A-FN): isDirectory: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 async function isDirectory(path: string): Promise<boolean> {
   try { return (await stat(path)).isDirectory(); } catch { return false; }
 }
 
+// TODO(port:A-FN): readJson: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 async function readJson(path: string): Promise<unknown | undefined> {
   try { return JSON.parse(await readFile(path, "utf8")); }
   catch (error) {
@@ -82,6 +84,7 @@ function profile(value: unknown, fallback: PromptProfile = "generic"): PromptPro
   throw new Error(`Invalid prompt profile ${JSON.stringify(value)}`);
 }
 
+// TODO(port:A-FN): confinedExisting: convertible: no await or throw in try, no runner in reach, no returned Promise
 async function confinedExisting(root: string, input: string, kind: "file" | "directory"): Promise<string> {
   if (typeof input !== "string" || !input || isAbsolute(input)) throw new Error(`${kind} path must be a non-empty relative path`);
   const lexical = resolve(root, input);
@@ -97,6 +100,7 @@ function relativeTarget(root: string, file: string): string {
   return relative(root, file).split(sep).join("/");
 }
 
+// TODO(port:A-FN): loadPrompt: convertible: no await or throw in try, no runner in reach, no returned Promise
 async function loadPrompt(
   projectRoot: string,
   file: string,
@@ -145,6 +149,7 @@ async function loadPrompt(
   };
 }
 
+// TODO(port:A-FN): scanCatalog: it uses `for await`
 async function scanCatalog(projectRoot: string, catalogRoot: string, defaultProfile: PromptProfile): Promise<{ prompts: DiscoveredPrompt[]; errors: PromptDiscoveryIssue[] }> {
   const prompts: DiscoveredPrompt[] = [];
   const errors: PromptDiscoveryIssue[] = [];
@@ -184,6 +189,7 @@ function entries(value: unknown, label: string): unknown[] {
   return value;
 }
 
+// TODO(port:A-FN): buildProject: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 async function buildProject(root: string, manifest: Manifest | undefined, conventionalCatalogs: string[]): Promise<PromptProject | undefined> {
   const prompts: DiscoveredPrompt[] = [];
   const errors: PromptDiscoveryIssue[] = [];
@@ -223,6 +229,7 @@ async function buildProject(root: string, manifest: Manifest | undefined, conven
   return { id, name, root, defaultProfile, prompts: unique, errors };
 }
 
+// TODO(port:A-FN): discoverPromptProjects: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 /** Discover only explicit manifests, declared workspace members, and package catalog directories. */
 export async function discoverPromptProjects(input: string): Promise<PromptDiscovery> {
   const workspace = await realpath(resolve(input));

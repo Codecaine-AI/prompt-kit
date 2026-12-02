@@ -23,6 +23,7 @@ export interface PiExtensionAPI {
   registerTool(tool: PiTool): void;
 }
 
+// TODO(port:A-FN): connect: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 async function connect(config: PiLaunchConfig, cwd: string): Promise<BridgeConnection> {
   const [{ Client }, { StdioClientTransport }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
@@ -32,6 +33,7 @@ async function connect(config: PiLaunchConfig, cwd: string): Promise<BridgeConne
   const client = new Client({ name: "codecaine-pi", version });
   try {
     await client.connect(transport, { timeout: 30_000 });
+    // TODO(port:A-CALLBACK): callTool: it uses `callTool` where the rule cannot yield an Effect, and a runner must not run inside an Effect
     return {
       listTools: (params) => client.listTools(params),
       callTool: async (params, options) => await client.callTool(params, undefined, { signal: options?.signal, timeout: 120_000 }) as ToolResult,
@@ -46,12 +48,14 @@ async function connect(config: PiLaunchConfig, cwd: string): Promise<BridgeConne
 export function createPiExtension(config: PiLaunchConfig, connectClient = connect) {
   return (pi: PiExtensionAPI) => {
     let connection: BridgeConnection | undefined;
+    // TODO(port:A-CALLBACK): close: convertible: no await or throw in try, no runner in reach, no returned Promise
     const close = async () => {
       const previous = connection;
       connection = undefined;
       await previous?.close();
     };
     // Factories also run without a session. Start processes only after session_start.
+    // TODO(port:A-CALLBACK): on callback: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
     pi.on("session_start", async (_event, ctx) => {
       await close();
       try {
@@ -61,6 +65,7 @@ export function createPiExtension(config: PiLaunchConfig, connectClient = connec
         do {
           const page = await connection.listTools(cursor ? { cursor } : undefined);
           for (const tool of page.tools) {
+            // TODO(port:A-CALLBACK): execute: it reads `arguments`
             pi.registerTool({
               name: tool.name,
               label: `Prompt Kit ${tool.name}`,
@@ -86,7 +91,9 @@ export function createPiExtension(config: PiLaunchConfig, connectClient = connec
       }
     });
     // The prompt block is the same constant the MCP server sends as its instructions, appended while connected.
+    // TODO(port:A-CALLBACK): on callback: convertible: no await or throw in try, no runner in reach, no returned Promise
     pi.on("before_agent_start", async (event) => connection ? { systemPrompt: `${event.systemPrompt ?? ""}\n\n${MCP_INSTRUCTIONS}` } : undefined);
+    // TODO(port:A-CALLBACK): on callback: it uses `close` where the rule cannot yield an Effect, and a runner must not run inside an Effect
     pi.on("session_shutdown", async () => { await close(); });
   };
 }

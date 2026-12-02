@@ -18,12 +18,14 @@ assert.equal(typeof connection?.command, "string", "Installed prompt-kit connect
 const fixture = await mkdtemp(join(tmpdir(), "prompt-kit-installed-smoke-"));
 const clients: Client[] = [];
 const environment = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+// TODO(port:A-FN): create: convertible: no await or throw in try, no runner in reach, no returned Promise
 const create = async () => {
   const client = new Client({ name: "prompt-kit-installation-verifier", version: "1.0.0" });
   await client.connect(new StdioClientTransport({ command: connection.command, args: [...connection.args, "--workspace", workspace], env: { ...environment, ...connection.env }, stderr: "pipe" }));
   clients.push(client);
   return client;
 };
+// TODO(port:A-FN): call: it reads `arguments`
 const call = async (client: Client, name: string, args: Record<string, unknown> = {}) => {
   const result = await client.callTool({ name, arguments: args });
   return (result.structuredContent ?? JSON.parse((result.content as any[]).find(item => item.type === "text").text)) as any;

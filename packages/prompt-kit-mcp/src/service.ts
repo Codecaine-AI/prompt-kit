@@ -133,6 +133,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
   const sweeper = setInterval(sweep, SWEEP_EVERY_MS);
   sweeper.unref?.();
 
+  // TODO(port:A-CALLBACK): discover: it uses `discoverer` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   async function discover(workspace: string): Promise<PromptDiscovery> {
     const found = await discoverer(workspace);
     const previous = workspaces.get(found.workspace);
@@ -163,6 +164,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
     return task;
   }
 
+  // TODO(port:A-CALLBACK): resolvePrompt: convertible: no await or throw in try, no runner in reach, no returned Promise
   const tools = createPromptTools({
     resolvePrompt: async (projectId, promptId) => {
       const project = projects.get(projectId);
@@ -203,6 +205,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
     return createHash("sha256").update(JSON.stringify(listTools())).digest("hex");
   }
 
+  // TODO(port:A-CALLBACK): assertTaskCanMutate: it uses `toolContractHash` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   async function assertTaskCanMutate(task: TaskState, found: PromptDiscovery): Promise<void> {
     if (await startupFingerprint !== await fingerprint()) throw new Error("Prompt implementation changed during this task. Restart the Prompt service and begin a new task before further edits.");
     if (task.toolContractHash !== toolContractHash()) throw new Error("Prompt tool contracts changed during this task. Restart the Prompt service and begin a new task.");
@@ -226,6 +229,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
   /** Each workspace's last listing and its generation. A capabilities cursor names the generation, so one page set never mixes two listings. */
   const listings = new Map<string, { listing: string; generation: number }>();
   let generation = 0;
+  // TODO(port:A-CALLBACK): capabilities: it returns `page(end, end < items.length ? `${current}:${...`, which may be a Promise
   /**
    * One page of the capabilities index. Every call rescans the workspace. Scalar fields repeat on every page, and the
    * lists topics, projects and warnings continue across pages in that order. next_cursor is "<generation>:<offset>",
@@ -270,9 +274,11 @@ export function createInteractionService(options: InteractionServiceOptions = {}
     return page(end, end < items.length ? `${current}:${end}` : null);
   }
 
+  // TODO(port:A-CALLBACK): taskReport: it uses `tools` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   /** Each prompt the task changed, its disk-current hash, and whether prompts_check passed at that hash. */
   async function taskReport(task: TaskState) {
     const readTool = tools.find((candidate) => candidate.name === "prompts_read")!;
+    // TODO(port:A-CALLBACK): map callback: convertible: no await or throw in try, no runner in reach, no returned Promise
     const changed = await Promise.all([...task.changed.entries()].map(async ([key, entry]) => {
       const check = task.checked.get(key);
       const current = await readTool.execute({ project: entry.project, prompt_id: entry.prompt_id });
@@ -285,6 +291,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
       all_current_revisions_checked: changed.every((entry) => entry.checked && entry.check_ok) && [...task.checked.values()].every((check) => check.ok) };
   }
 
+  // TODO(port:A-CALLBACK): call: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
   /**
    * Admission runs before the call's first await. The sweep retires each expired task outside a call, and the task the
    * call names is pinned, so neither the sweeper nor a slow discovery retires it mid-call. Only an admitted call
@@ -302,6 +309,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
     }
   }
 
+  // TODO(port:A-CALLBACK): dispatch: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
   async function dispatch(workspace: string, name: string, rawArgs: Record<string, unknown>, admission: Admission): Promise<PromptToolResult> {
     try {
       if (name === "prompts_capabilities") {

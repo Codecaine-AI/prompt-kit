@@ -13,6 +13,7 @@ export function daemonLeasePort(canonicalStateDirectory: string): number {
   return 20_000 + word % 20_000;
 }
 
+// TODO(port:A-FN): acquireDaemonLease: convertible: no await or throw in try, no runner in reach, no returned Promise
 async function acquireDaemonLease(): Promise<NetServer> {
   const canonical = await realpath(stateDirectory());
   const port = daemonLeasePort(canonical);
@@ -32,6 +33,7 @@ async function acquireDaemonLease(): Promise<NetServer> {
   return lease;
 }
 
+// TODO(port:A-FN): releaseDaemonLease: convertible: no await or throw in try, no runner in reach, no returned Promise
 async function releaseDaemonLease(lease: NetServer) {
   if (!lease.listening) return;
   await new Promise<void>((resolve, reject) => lease.close(error => error ? reject(error) : resolve()));
@@ -73,6 +75,7 @@ function recordCall(body: { name: string; arguments?: any; identity?: Identity }
   } catch (error) { console.error(`Action log write failed: ${error instanceof Error ? error.message : String(error)}`); }
 }
 
+// TODO(port:A-FN): handleRpc: it reads `arguments`
 /** Runs one /rpc call against the service and logs it. */
 export async function handleRpc(service: ReturnType<typeof createInteractionService>, body: { workspace: string; name: string; arguments?: any; identity?: Identity }) {
   const result = await service.call(body.workspace, body.name, body.arguments ?? {});
@@ -80,6 +83,7 @@ export async function handleRpc(service: ReturnType<typeof createInteractionServ
   return result;
 }
 
+// TODO(port:A-FN): runDaemon: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 export async function runDaemon() {
   await mkdir(stateDirectory(), { recursive: true, mode: 0o700 });
   const lockPath = join(stateDirectory(), "daemon.lock");
@@ -102,6 +106,7 @@ export async function runDaemon() {
       if (!store) { store = createPromptAnnotationFileStore({ root }); annotationStores.set(root, store); }
       return store;
     });
+    // TODO(port:A-CALLBACK): fetch: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, idleTimeout: 120, async fetch(request) {
     const url = new URL(request.url);
     if (url.hostname !== "127.0.0.1" || (request.headers.get("origin") && request.headers.get("origin") !== url.origin)) return new Response("Forbidden origin", { status: 403 });
@@ -122,6 +127,7 @@ export async function runDaemon() {
     }});
     await writeDaemonState({ url: `http://127.0.0.1:${server.port}`, token, pid: process.pid, packageRoot: PACKAGE_ROOT, startedAt });
     console.error(`Codecaine Prompt service listening at http://127.0.0.1:${server.port}`);
+    // TODO(port:A-CALLBACK): shutdown: it uses `server` where the rule cannot yield an Effect, and a runner must not run inside an Effect
     async function shutdown() {
       if (closing) return; closing = true; server?.stop(true);
       await unlink(join(stateDirectory(), "daemon.json")).catch(() => {});

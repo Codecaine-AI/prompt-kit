@@ -51,6 +51,7 @@ const CLAUDE_OWNER_VALUE = "prompt-kit-mcp/v1";
 const DEFAULT_PACKAGE_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
+// TODO(port:A-FN): existing: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 async function existing(path: string): Promise<string | null> {
   try {
     const stat = await lstat(path);
@@ -148,14 +149,17 @@ function stamped(text: string, snapshotId: string): boolean {
   return first.startsWith(MCP_STAMP);
 }
 
+// TODO(port:A-FN): regularFile: it returns `stat?.isFile() ? readFile(path, "utf8") : null`, which may be a Promise
 async function regularFile(path: string): Promise<string | null> {
   const stat = await lstat(path).catch(() => null);
   return stat?.isFile() ? readFile(path, "utf8") : null;
 }
+// TODO(port:A-FN): realDirectory: convertible: no await or throw in try, no runner in reach, no returned Promise
 const realDirectory = async (path: string) => (await lstat(path).catch(() => null))?.isDirectory() === true;
 
 /** The backup this installer wrote of a file it removed: `<name>.codecaine-backup-<ms>-<uuid>`. */
 const BACKUP = /^SKILL\.md\.codecaine-backup-\d+-[0-9a-f-]{36}$/;
+// TODO(port:A-FN): skillBackup: convertible: no await or throw in try, no runner in reach, no returned Promise
 /** The newest SKILL.md backup in `dir`, which an interrupted retirement leaves after it removed SKILL.md. */
 async function skillBackup(dir: string): Promise<string | null> {
   const names = (await readdir(dir)).filter((entry) => BACKUP.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
@@ -163,6 +167,7 @@ async function skillBackup(dir: string): Promise<string | null> {
   return null;
 }
 
+// TODO(port:A-FN): installedSkill: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 /**
  * The snapshot id of the skill copy at `dir` when an earlier install wrote it: a real directory whose snapshot.json has
  * the shape the skill generator wrote, and whose SKILL.md frontmatter names `name`. A copy with no SKILL.md counts
@@ -183,6 +188,7 @@ async function installedSkill(dir: string, name: string): Promise<string | null>
   }
 }
 
+// TODO(port:A-FN): generatedSkillFiles: convertible: no await or throw in try, no runner in reach, no returned Promise
 /**
  * The generator's regular files in the copy at `dir`: each listed reference that carries a generator's stamp, then the
  * owner markers SKILL.md and snapshot.json last. SKILL.md goes first, so a run stopped between the two leaves an
@@ -203,6 +209,7 @@ async function generatedSkillFiles(dir: string, snapshotId: string): Promise<str
   return files;
 }
 
+// TODO(port:A-FN): managedElsewhere: convertible: no await or throw in try, no runner in reach, no returned Promise
 /**
  * True when another tool manages `root`: the root or a folder between `home` and the root is a symlink, as when a
  * config sync links ~/.claude/skills into its own folder. Backups written there would not survive the next sync.
@@ -217,6 +224,7 @@ async function managedElsewhere(root: string, home: string): Promise<boolean> {
   return real !== expected;
 }
 
+// TODO(port:A-FN): plan: it uses `installedSkill` where the rule cannot yield an Effect, and a runner must not run inside an Effect
 async function plan(options: InstallOptions) {
   const clients = [...new Set(options.clients ?? ["codex", "claude", "pi"])] as ClientName[];
   if (!clients.length || clients.some((name) => !["codex", "claude", "pi"].includes(name))) throw new Error("Choose codex, claude, pi, or all clients");
@@ -228,6 +236,7 @@ async function plan(options: InstallOptions) {
   if (!bunPath) throw new Error("Bun is required. Install Bun, then run the installer again.");
   const command = { command: resolve(bunPath), args: [join(root, "src/cli.ts"), "mcp"] };
   const files: PlannedFile[] = [];
+  // TODO(port:A-CALLBACK): add: convertible: no await or throw in try, no runner in reach, no returned Promise
   const add = async (path: string, kind: PlannedFile["kind"], make: (before: string | null) => string | null) => {
     const before = await existing(path);
     files.push({ path, kind, before, after: make(before) });
@@ -260,6 +269,7 @@ async function plan(options: InstallOptions) {
   return { clients, command, files };
 }
 
+// TODO(port:A-FN): installClients: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 /** Preview by default. Back up every changed existing file before an explicit write. */
 export async function installClients(options: InstallOptions = {}): Promise<InstallResult> {
   const planned = await plan(options);
@@ -326,12 +336,14 @@ export async function installClients(options: InstallOptions = {}): Promise<Inst
   }
 }
 
+// TODO(port:A-FN): doctorClients: it uses `installClients` where the rule cannot yield an Effect, and a runner must not run inside an Effect
 export async function doctorClients(options: InstallOptions = {}) {
   const preview = await installClients({ ...options, write: false });
   const checks = preview.changes.map((change) => ({ path: change.path, kind: change.kind, status: change.action === "unchanged" ? "ok" : change.action === "create" ? "missing" : change.action === "remove" ? "leftover" : "outdated" }));
   return { ok: checks.every((check) => check.status === "ok"), checks, notes: [...preview.notes, "Doctor checks installed files against current sources. Client connection and model-driven editing require the acceptance exercises."] };
 }
 
+// TODO(port:A-FN): restoreInstallation: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
 /** Restore one saved write result. Refuse to overwrite edits made since installation. */
 export async function restoreInstallation(report: InstallResult, options: { write?: boolean } = {}) {
   if (report.mode !== "write") throw new Error("Restore requires the saved result of an install --write run");
