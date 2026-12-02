@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@codecaine-ai/annotations": "workspace:*",
+    "@effect/ui": "file:../../.mirror/effect-ui-0.0.0-9a74c82.tgz",
     "classnames": "^2.5.1",
     "effect": "4.1.6",
     "lucide-react": "^0.563.0",

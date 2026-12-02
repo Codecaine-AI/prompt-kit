@@ -8,3 +8,6 @@ dist/
 # Local Docs indexes and reversible edit journals
 docs/.index/
 docs/.changesets/
+
+# The pinned @effect/ui tarballs: `bun run mirror` downloads them.
+.mirror/

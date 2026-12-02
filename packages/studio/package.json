@@ -16,6 +16,7 @@
     "@codecaine-ai/prompt-kit": "workspace:*",
     "@codecaine-ai/prompt-kit-mcp": "workspace:*",
     "@codecaine-ai/prompt-kit-server": "workspace:*",
+    "@effect/ui": "file:../../.mirror/effect-ui-0.0.0-9a74c82.tgz",
     "effect": "4.1.6",
     "lucide-react": "^0.563.0",
     "react": "19.2.3",
