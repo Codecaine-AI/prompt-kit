@@ -41,7 +41,7 @@ export function sanitizeAttributeKey(value: string): string {
 
 export interface BuiltAttrs {
 	/** The record to store, or undefined when no row carries a key. */
-	attrs?: PromptAttrs;
+	attrs?: PromptAttrs | undefined;
 	/** Rows whose key repeats an earlier row's; flagged, never committed. */
 	duplicateRows: number[];
 }

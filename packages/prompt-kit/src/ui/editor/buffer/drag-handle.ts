@@ -23,8 +23,8 @@ export interface DragHandleUnit {
 	/** Leading indent, in space characters, of that anchor row. */
 	indentCh: number;
 	/** Item units: the containing list and the item's index, for the drag seam. */
-	listId?: string;
-	itemIndex?: number;
+	listId?: string | undefined;
+	itemIndex?: number | undefined;
 }
 
 /**

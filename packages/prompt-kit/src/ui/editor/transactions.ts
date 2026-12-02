@@ -69,7 +69,7 @@ export interface PromptTransaction {
  */
 export interface PromptStepResult {
   prompt: PromptDocument;
-  step?: PromptStep;
+  step?: PromptStep | undefined;
 }
 
 export function insertPromptBlockNodeWithStep(
@@ -204,13 +204,13 @@ export function revertSteps(
 
 export interface CreateTransactionLogOptions {
   /** Hash of the base revision; computed with `hashPrompt` when omitted. */
-  baseHash?: string;
+  baseHash?: string | undefined;
   /** Override the content hasher (defaults to `hashPrompt`). */
-  hash?: (doc: PromptDocument) => string;
+  hash?: ((doc: PromptDocument) => string) | undefined;
   /** Override the timestamp source (defaults to `new Date().toISOString()`). */
-  now?: () => string;
+  now?: (() => string) | undefined;
   /** Override transaction id generation. */
-  generateId?: () => string;
+  generateId?: (() => string) | undefined;
 }
 
 export interface PromptTransactionLog {

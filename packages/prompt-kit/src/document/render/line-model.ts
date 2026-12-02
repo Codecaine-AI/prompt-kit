@@ -57,29 +57,29 @@ export interface XmlLine {
 	 */
 	editable: boolean;
 	/** For list nodes: which item this line renders (0-based). */
-	itemIndex?: number;
+	itemIndex?: number | undefined;
 	/** List nesting only, excluding surrounding XML containers. */
-	listDepth?: number;
+	listDepth?: number | undefined;
 	/**
 	 * For item lines: the rendered item's OWN id (`node.items[itemIndex].id`).
 	 * Items are annotation targets in their own right; overlay layers stamp
 	 * this id on the row instead of the list's.
 	 */
-	itemId?: string;
+	itemId?: string | undefined;
 	/**
 	 * Id of the enclosing parent block for this line's target node — the list
 	 * for an item line, the section for a paragraph inside it. Undefined at
 	 * the top level. Lets targeting expand a leaf to its parent (Alt-hover).
 	 */
-	parentNodeId?: string;
+	parentNodeId?: string | undefined;
 	/** For multi-line leaf content (raw / code): line offset within the node. */
-	contentLineIndex?: number;
+	contentLineIndex?: number | undefined;
 }
 
 // TODO(port:S-STRUCT) Cursor stays a TypeScript type: it uses the imported type XmlMarkdownRenderContext.
 interface Cursor {
 	depth: number;
-	listDepth?: number;
+	listDepth?: number | undefined;
 	ctx: XmlMarkdownRenderContext;
 	lines: XmlLine[];
 }
@@ -221,7 +221,7 @@ export interface XmlLineModel {
 
 export function buildXmlLineModel(
 	prompt: PromptDocument,
-	options: { variables?: Record<string, unknown> } = {},
+	options: { variables?: Record<string, unknown> | undefined } = {},
 ): XmlLineModel {
 	const ctx = createRenderContext({ variables: options.variables });
 	const cursor: Cursor = { depth: 0, ctx, lines: [] };

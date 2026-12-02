@@ -48,7 +48,7 @@ export const PromptNodeTarget = Schema.Struct({
   kind: Schema.mutableKey(Schema.Literal("prompt-node")),
   docId: Schema.mutableKey(Schema.String),
   nodeId: Schema.mutableKey(Schema.String),
-  fingerprint: Schema.mutableKey(Schema.optionalKey(PromptTargetFingerprint))
+  fingerprint: Schema.mutableKey(Schema.optional(PromptTargetFingerprint))
 })
 export type PromptNodeTarget = typeof PromptNodeTarget.Type
 
@@ -69,7 +69,7 @@ export const PromptRangeTarget = Schema.Struct({
   start: Schema.mutableKey(Schema.Number),
   end: Schema.mutableKey(Schema.Number),
   quote: Schema.mutableKey(Schema.String),
-  fingerprint: Schema.mutableKey(Schema.optionalKey(PromptTargetFingerprint))
+  fingerprint: Schema.mutableKey(Schema.optional(PromptTargetFingerprint))
 })
 export type PromptRangeTarget = typeof PromptRangeTarget.Type
 
@@ -88,13 +88,13 @@ export type PromptAnnotationStatus = typeof PromptAnnotationStatus.Type
  */
 export const PromptAnnotationThread = Schema.Struct({
   id: Schema.mutableKey(Schema.String),
-  title: Schema.mutableKey(Schema.optionalKey(Schema.String))
+  title: Schema.mutableKey(Schema.optional(Schema.String))
 })
 export type PromptAnnotationThread = typeof PromptAnnotationThread.Type
 
 // TODO(port:S-STRUCT) PromptAnnotation stays a TypeScript type: it intersects `Annotation<PromptAnnotationTarget>`, which is not a struct of this file.
 export type PromptAnnotation = Annotation<PromptAnnotationTarget> & {
-  thread?: PromptAnnotationThread;
+  thread?: PromptAnnotationThread | undefined;
 };
 // TODO(port:S-STRUCT) PromptAnnotationsDocument stays a TypeScript type: it uses PromptAnnotation, which stays a TypeScript type.
 export type PromptAnnotationsDocument = {

@@ -22,12 +22,12 @@ describe("collapseRenderedGapRuns", () => {
 		];
 
 		expect(collapseRenderedGapRuns(infos)).toEqual([
-			{ sourceIndex: 0, info: infos[0] },
+			{ sourceIndex: 0, info: infos[0]! },
 			{
 				sourceIndex: 1,
 				info: { role: "gap", depth: 0, gapBeforeOpenDepth: 0 },
 			},
-			{ sourceIndex: 4, info: infos[4] },
+			{ sourceIndex: 4, info: infos[4]! },
 		]);
 	});
 

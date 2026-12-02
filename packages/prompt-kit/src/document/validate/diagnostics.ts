@@ -7,8 +7,8 @@ export const PromptDiagnostic = Schema.Struct({
   severity: Schema.mutableKey(PromptDiagnosticSeverity),
   code: Schema.mutableKey(Schema.String),
   message: Schema.mutableKey(Schema.String),
-  path: Schema.mutableKey(Schema.optionalKey(Schema.mutable(Schema.Array(Schema.Union([Schema.String, Schema.Number]))))),
-  nodeId: Schema.mutableKey(Schema.optionalKey(Schema.String))
+  path: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Schema.Union([Schema.String, Schema.Number]))))),
+  nodeId: Schema.mutableKey(Schema.optional(Schema.String))
 })
 export type PromptDiagnostic = typeof PromptDiagnostic.Type
 

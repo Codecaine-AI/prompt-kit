@@ -31,7 +31,7 @@ export type PromptEditOp =
 			op: "insert_into";
 			/** A block node id, or `$root` for `PromptDocument.nodes`. */
 			parentNodeId: string;
-			index?: number;
+			index?: number | undefined;
 			node: PromptBlockNode;
 	  }
 	| { op: "remove_node"; nodeId: string }
@@ -43,7 +43,7 @@ export type PromptEditOpErrorCode = typeof PromptEditOpErrorCode.Type
 export const PromptEditOpError = Schema.Struct({
   code: Schema.mutableKey(PromptEditOpErrorCode),
   opIndex: Schema.mutableKey(Schema.Number),
-  nodeId: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  nodeId: Schema.mutableKey(Schema.optional(Schema.String)),
   message: Schema.mutableKey(Schema.String)
 })
 export type PromptEditOpError = typeof PromptEditOpError.Type
@@ -98,6 +98,6 @@ export const PromptLintFinding = Schema.Struct({
   code: Schema.mutableKey(Schema.String),
   severity: Schema.mutableKey(PromptLintSeverity),
   message: Schema.mutableKey(Schema.String),
-  nodeId: Schema.mutableKey(Schema.optionalKey(Schema.String))
+  nodeId: Schema.mutableKey(Schema.optional(Schema.String))
 })
 export type PromptLintFinding = typeof PromptLintFinding.Type

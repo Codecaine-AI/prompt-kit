@@ -25,8 +25,8 @@ export type PromptFlowChangeHandler = (
 export interface PromptFlowViewProps {
 	prompt: PromptDocument;
 	model: PromptEditorModel;
-	selectedEntry?: PromptEditorTreeEntry;
-	selectedNodeId?: string;
+	selectedEntry?: PromptEditorTreeEntry | undefined;
+	selectedNodeId?: string | undefined;
 	onSelectNode: (id: string | undefined) => void;
 	onPromptChange: PromptFlowChangeHandler;
 }
