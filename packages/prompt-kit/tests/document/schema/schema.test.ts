@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { promptDocumentJsonSchema, validatePromptDocumentShape } from "../../../src/document/schema/index";
 import { canonicalizePrompt } from "../../../src/document/canonical";
@@ -72,7 +72,7 @@ function everyNodeTypeDocument(): PromptDocument {
 }
 
 describe("promptDocumentJsonSchema", () => {
-  test("is a draft 2020-12 schema covering every block node type", () => {
+  it("is a draft 2020-12 schema covering every block node type", () => {
     expect(promptDocumentJsonSchema.$schema).toBe(
       "https://json-schema.org/draft/2020-12/schema",
     );
@@ -103,20 +103,20 @@ describe("promptDocumentJsonSchema", () => {
 });
 
 describe("validatePromptDocumentShape", () => {
-  test("accepts a document containing every node type", () => {
+  it("accepts a document containing every node type", () => {
     const result = validatePromptDocumentShape(everyNodeTypeDocument());
     expect(result.errors).toEqual([]);
     expect(result.valid).toBe(true);
   });
 
-  test("round-trips through canonical serialization", () => {
+  it("round-trips through canonical serialization", () => {
     const canonical = canonicalizePrompt(everyNodeTypeDocument());
     const result = validatePromptDocumentShape(JSON.parse(canonical));
     expect(result.errors).toEqual([]);
     expect(result.valid).toBe(true);
   });
 
-  test("rejects unknown node types with a useful path", () => {
+  it("rejects unknown node types with a useful path", () => {
     const doc = everyNodeTypeDocument() as unknown as {
       nodes: Array<Record<string, unknown>>;
     };
@@ -126,7 +126,7 @@ describe("validatePromptDocumentShape", () => {
     expect(result.errors).toContain('nodes[8]: unknown node type "mystery"');
   });
 
-  test("rejects a section missing its tag", () => {
+  it("rejects a section missing its tag", () => {
     const doc = everyNodeTypeDocument();
     const section = doc.nodes[0] as unknown as Record<string, unknown>;
     delete section.tag;
@@ -139,7 +139,7 @@ describe("validatePromptDocumentShape", () => {
     ).toBe(true);
   });
 
-  test("rejects wrong schemaVersion", () => {
+  it("rejects wrong schemaVersion", () => {
     const doc = { ...everyNodeTypeDocument(), schemaVersion: "prompt-kit/v0" };
     const result = validatePromptDocumentShape(doc);
     expect(result.valid).toBe(false);
@@ -148,7 +148,7 @@ describe("validatePromptDocumentShape", () => {
     ).toBe(true);
   });
 
-  test("rejects non-array nodes", () => {
+  it("rejects non-array nodes", () => {
     const doc = { ...everyNodeTypeDocument(), nodes: {} };
     const result = validatePromptDocumentShape(doc);
     expect(result.valid).toBe(false);
@@ -157,7 +157,7 @@ describe("validatePromptDocumentShape", () => {
     );
   });
 
-  test("rejects non-object documents and nested corruption", () => {
+  it("rejects non-object documents and nested corruption", () => {
     expect(validatePromptDocumentShape(null).valid).toBe(false);
     expect(validatePromptDocumentShape("prompt").valid).toBe(false);
 

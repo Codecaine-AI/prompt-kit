@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import {
 	canonicalizePrompt,
 	renderXmlMarkdown,
@@ -140,7 +140,7 @@ function itemTexts(list: BulletListNode | OrderedListNode): string[] {
  * --------------------------------------------------------------- */
 
 describe("escapeListStep — Enter on an empty list item", () => {
-	test("drops the empty trailing item and opens a paragraph after the list", () => {
+	it("drops the empty trailing item and opens a paragraph after the list", () => {
 		const before = rawDoc(bulletList("list1", item("a"), item("")));
 		const result = escapeListStep(before, "list1", 1)!;
 		expect(result).not.toBeNull();
@@ -152,7 +152,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("the only item takes the whole list with it, paragraph in its place", () => {
+	it("the only item takes the whole list with it, paragraph in its place", () => {
 		const before = rawDoc(
 			paragraph("intro", "p1"),
 			bulletList("list1", item("")),
@@ -170,7 +170,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("a list inside a section escapes to the section's level, not the root", () => {
+	it("a list inside a section escapes to the section's level, not the root", () => {
 		const before = rawDoc(
 			section("rules", [paragraph("keep", "p1"), bulletList("list1", item(""))], "sec1"),
 		);
@@ -189,7 +189,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("escaping from the middle of a list leaves the tail items in place", () => {
+	it("escaping from the middle of a list leaves the tail items in place", () => {
 		const before = rawDoc(bulletList("list1", item("a"), item(""), item("c")));
 		const result = escapeListStep(before, "list1", 1)!;
 		expect(itemTexts(firstList(result.prompt))).toEqual(["a", "c"]);
@@ -197,7 +197,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("a nested empty item outdents one level instead of leaving the list", () => {
+	it("a nested empty item outdents one level instead of leaving the list", () => {
 		const before = rawDoc(
 			bulletList(
 				"outer",
@@ -215,7 +215,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("outdenting the only nested item drops the empty child list", () => {
+	it("outdenting the only nested item drops the empty child list", () => {
 		const before = rawDoc(
 			bulletList("outer", item("parent", [bulletList("inner", item(""))])),
 		);
@@ -226,7 +226,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("a doubly nested item outdents into the list one level up", () => {
+	it("a doubly nested item outdents into the list one level up", () => {
 		const before = rawDoc(
 			bulletList(
 				"outer",
@@ -247,7 +247,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 	// mirrors unnestListItemStep — trailing former siblings become the
 	// outdented item's children, preceding ones stay with the parent, and an
 	// item's own subtree rides along instead of blocking the gesture.
-	test("outdent carries trailing former siblings as the item's children", () => {
+	it("outdent carries trailing former siblings as the item's children", () => {
 		const before = rawDoc(
 			bulletList(
 				"outer",
@@ -270,7 +270,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("a nested empty item WITH children outdents, subtree carried — no more decline", () => {
+	it("a nested empty item WITH children outdents, subtree carried — no more decline", () => {
 		const before = rawDoc(
 			bulletList(
 				"outer",
@@ -289,7 +289,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("outdents from a child list that is NOT the parent's last list child", () => {
+	it("outdents from a child list that is NOT the parent's last list child", () => {
 		const before = rawDoc(
 			bulletList(
 				"outer",
@@ -310,7 +310,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("the caller's emptiness verdict overrides the document's stale text", () => {
+	it("the caller's emptiness verdict overrides the document's stale text", () => {
 		const before = rawDoc(
 			bulletList("outer", item("parent", [bulletList("inner", item("stale"))])),
 		);
@@ -324,12 +324,12 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("declines on an item that still holds text", () => {
+	it("declines on an item that still holds text", () => {
 		const before = rawDoc(bulletList("list1", item("a"), item("b")));
 		expect(escapeListStep(before, "list1", 1)).toBeNull();
 	});
 
-	test("declines on a TOP-LEVEL empty item that still holds nested children", () => {
+	it("declines on a TOP-LEVEL empty item that still holds nested children", () => {
 		// Leaving the list would DROP the item — its children with it — so this
 		// path still declines (the nested path outdents instead, see above).
 		const before = rawDoc(
@@ -338,7 +338,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
 		expect(escapeListStep(before, "list1", 0)).toBeNull();
 	});
 
-	test("declines on an unknown list or item index", () => {
+	it("declines on an unknown list or item index", () => {
 		const before = rawDoc(bulletList("list1", item("")));
 		expect(escapeListStep(before, "missing", 0)).toBeNull();
 		expect(escapeListStep(before, "list1", 7)).toBeNull();
@@ -350,7 +350,7 @@ describe("escapeListStep — Enter on an empty list item", () => {
  * --------------------------------------------------------------- */
 
 describe("outdentParagraphStep", () => {
-	test("moves a paragraph out to sit after its section, keeping its id", () => {
+	it("moves a paragraph out to sit after its section, keeping its id", () => {
 		const before = rawDoc(
 			section("rules", [paragraph("kept", "p1"), paragraph("", "p2")], "sec1"),
 			paragraph("tail", "p3"),
@@ -367,21 +367,21 @@ describe("outdentParagraphStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("the caret defaults to the end of the paragraph's text", () => {
+	it("the caret defaults to the end of the paragraph's text", () => {
 		const before = rawDoc(section("rules", [paragraph("hello", "p1")], "sec1"));
 		const result = outdentParagraphStep(before, "p1")!;
 		expect(result.caretOffset).toBe("hello".length);
 		expect(outdentParagraphStep(before, "p1", 2)!.caretOffset).toBe(2);
 	});
 
-	test("emptying a section leaves a self-contained open/close pair", () => {
+	it("emptying a section leaves a self-contained open/close pair", () => {
 		const before = rawDoc(section("rules", [paragraph("only", "p1")], "sec1"));
 		const result = outdentParagraphStep(before, "p1")!;
 		expect(renderXmlMarkdown(result.prompt)).toBe("<rules>\n</rules>\n\nonly");
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("climbs exactly one level out of a nested section", () => {
+	it("climbs exactly one level out of a nested section", () => {
 		const before = rawDoc(
 			section(
 				"outer",
@@ -398,7 +398,7 @@ describe("outdentParagraphStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("is a no-op at the document root or on a non-paragraph", () => {
+	it("is a no-op at the document root or on a non-paragraph", () => {
 		const before = rawDoc(paragraph("root", "p1"), section("rules", [], "sec1"));
 		expect(outdentParagraphStep(before, "p1")).toBeNull();
 		expect(outdentParagraphStep(before, "sec1")).toBeNull();
@@ -411,7 +411,7 @@ describe("outdentParagraphStep", () => {
  * --------------------------------------------------------------- */
 
 describe("indentParagraphIntoSectionStep", () => {
-	test("appends the paragraph as the preceding section's last child", () => {
+	it("appends the paragraph as the preceding section's last child", () => {
 		const before = rawDoc(
 			section("rules", [paragraph("first", "p1")], "sec1"),
 			paragraph("moved", "p2"),
@@ -429,7 +429,7 @@ describe("indentParagraphIntoSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("indents into an empty section", () => {
+	it("indents into an empty section", () => {
 		const before = rawDoc(section("rules", [], "sec1"), paragraph("solo", "p1"));
 		const result = indentParagraphIntoSectionStep(before, "p1")!;
 		expect((nodeById(result.prompt, "sec1") as SectionNode).children).toHaveLength(1);
@@ -438,7 +438,7 @@ describe("indentParagraphIntoSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("works one level down, inside another section", () => {
+	it("works one level down, inside another section", () => {
 		const before = rawDoc(
 			section(
 				"outer",
@@ -453,7 +453,7 @@ describe("indentParagraphIntoSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("is a no-op without a preceding section", () => {
+	it("is a no-op without a preceding section", () => {
 		const before = rawDoc(
 			paragraph("first", "p1"),
 			paragraph("second", "p2"),
@@ -467,7 +467,7 @@ describe("indentParagraphIntoSectionStep", () => {
 		expect(indentParagraphIntoSectionStep(before, "sec1")).toBeNull();
 	});
 
-	test("indent then outdent restores the document exactly", () => {
+	it("indent then outdent restores the document exactly", () => {
 		const before = rawDoc(
 			section("rules", [paragraph("first", "p1")], "sec1"),
 			paragraph("moved", "p2"),
@@ -483,7 +483,7 @@ describe("indentParagraphIntoSectionStep", () => {
  * --------------------------------------------------------------- */
 
 describe("demoteSectionStep", () => {
-	test("nests a section under the previous sibling section, children and all", () => {
+	it("nests a section under the previous sibling section, children and all", () => {
 		const before = rawDoc(
 			section("outer", [paragraph("kept", "p1")], "sec1"),
 			section("moved", [paragraph("child", "p2")], "sec2"),
@@ -500,7 +500,7 @@ describe("demoteSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("demotes inside a section too", () => {
+	it("demotes inside a section too", () => {
 		const before = rawDoc(
 			section(
 				"root",
@@ -515,7 +515,7 @@ describe("demoteSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("is a no-op for the first sibling, a non-section neighbour, or a non-section", () => {
+	it("is a no-op for the first sibling, a non-section neighbour, or a non-section", () => {
 		const before = rawDoc(
 			section("first", [], "sec1"),
 			paragraph("between", "p1"),
@@ -528,7 +528,7 @@ describe("demoteSectionStep", () => {
 });
 
 describe("promoteSectionStep", () => {
-	test("lifts a nested section out to follow its parent", () => {
+	it("lifts a nested section out to follow its parent", () => {
 		const before = rawDoc(
 			section(
 				"outer",
@@ -551,7 +551,7 @@ describe("promoteSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("a middle child lands directly after its former parent", () => {
+	it("a middle child lands directly after its former parent", () => {
 		const before = rawDoc(
 			section(
 				"outer",
@@ -567,14 +567,14 @@ describe("promoteSectionStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("is a no-op at the top level or on a non-section", () => {
+	it("is a no-op at the top level or on a non-section", () => {
 		const before = rawDoc(section("only", [paragraph("p", "p1")], "sec1"));
 		expect(promoteSectionStep(before, "sec1")).toBeNull();
 		expect(promoteSectionStep(before, "p1")).toBeNull();
 		expect(promoteSectionStep(before, "missing")).toBeNull();
 	});
 
-	test("demote then promote restores the document exactly", () => {
+	it("demote then promote restores the document exactly", () => {
 		const before = rawDoc(
 			section("a", [paragraph("one", "p1")], "secA"),
 			section("b", [paragraph("two", "p2")], "secB"),
@@ -590,7 +590,7 @@ describe("promoteSectionStep", () => {
  * --------------------------------------------------------------- */
 
 describe("convertParagraphToStep", () => {
-	test("an empty paragraph becomes a one-item bullet list in place", () => {
+	it("an empty paragraph becomes a one-item bullet list in place", () => {
 		const before = doc(paragraph("before"), paragraph(""), paragraph("after"));
 		const id = before.nodes[1]!.id!;
 		const result = convertParagraphToStep(before, id, "bulletList")!;
@@ -617,7 +617,7 @@ describe("convertParagraphToStep", () => {
 		expect(renderXmlMarkdown(middle.prompt)).toBe("one\n\n- two\n\nthree");
 	});
 
-	test("orderedList renders with a numeric marker", () => {
+	it("orderedList renders with a numeric marker", () => {
 		const before = doc(paragraph("step one"));
 		const id = before.nodes[0]!.id!;
 		const result = convertParagraphToStep(before, id, "orderedList")!;
@@ -626,7 +626,7 @@ describe("convertParagraphToStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("codeBlock takes the text as its body, with an optional language", () => {
+	it("codeBlock takes the text as its body, with an optional language", () => {
 		const before = doc(paragraph("const x = 1;"));
 		const id = before.nodes[0]!.id!;
 		const bare = convertParagraphToStep(before, id, "codeBlock")!;
@@ -643,7 +643,7 @@ describe("convertParagraphToStep", () => {
 		expectRoundTrip(before, typed.steps, typed.prompt);
 	});
 
-	test("section wraps the text in a child paragraph and focuses it", () => {
+	it("section wraps the text in a child paragraph and focuses it", () => {
 		const before = doc(paragraph("guidance"));
 		const id = before.nodes[0]!.id!;
 		const result = convertParagraphToStep(before, id, "section")!;
@@ -664,7 +664,7 @@ describe("convertParagraphToStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("section honours a custom tag", () => {
+	it("section honours a custom tag", () => {
 		const before = doc(paragraph(""));
 		const id = before.nodes[0]!.id!;
 		const result = convertParagraphToStep(before, id, "section", {
@@ -674,7 +674,7 @@ describe("convertParagraphToStep", () => {
 		expect(renderXmlMarkdown(result.prompt)).toBe("<rules>\n    \n</rules>");
 	});
 
-	test("autoformat can override the carried content (marker already stripped)", () => {
+	it("autoformat can override the carried content (marker already stripped)", () => {
 		const before = doc(paragraph("- todo"));
 		const id = before.nodes[0]!.id!;
 		const result = convertParagraphToStep(before, id, "bulletList", {
@@ -684,7 +684,7 @@ describe("convertParagraphToStep", () => {
 		expect(renderXmlMarkdown(result.prompt)).toBe("- todo");
 	});
 
-	test("structured inline survives, and adjacent text runs coalesce", () => {
+	it("structured inline survives, and adjacent text runs coalesce", () => {
 		const before = doc({
 			type: "paragraph",
 			content: ["hello ", "there ", { type: "variable", name: "name" }],
@@ -710,7 +710,7 @@ describe("convertParagraphToStep", () => {
 		expect(renderXmlMarkdown(result.prompt)).toBe(renderXmlMarkdown(typed));
 	});
 
-	test("converts a paragraph nested inside a section", () => {
+	it("converts a paragraph nested inside a section", () => {
 		const before = rawDoc(section("rules", [paragraph("nested", "p1")], "sec1"));
 		const result = convertParagraphToStep(before, "p1", "bulletList")!;
 		const parent = nodeById(result.prompt, "sec1") as SectionNode;
@@ -719,14 +719,14 @@ describe("convertParagraphToStep", () => {
 		expectRoundTrip(before, result.steps, result.prompt);
 	});
 
-	test("is a no-op on a missing node or a non-paragraph", () => {
+	it("is a no-op on a missing node or a non-paragraph", () => {
 		const before = rawDoc(bulletList("list1", item("a")), paragraph("p", "p1"));
 		expect(convertParagraphToStep(before, "list1", "section")).toBeNull();
 		expect(convertParagraphToStep(before, "missing", "section")).toBeNull();
 		expect(convertParagraphToStep(before, "p1", "section")).not.toBeNull();
 	});
 
-	test("convert then escape returns to the original rendered prompt", () => {
+	it("convert then escape returns to the original rendered prompt", () => {
 		const before = doc(paragraph("keep"), paragraph(""));
 		const id = before.nodes[1]!.id!;
 		const converted = convertParagraphToStep(before, id, "bulletList")!;
@@ -746,7 +746,7 @@ describe("convertParagraphToStep", () => {
  * --------------------------------------------------------------- */
 
 describe("convertBlockToParagraphStep", () => {
-	test("returns the literal marker a conversion swallowed", () => {
+	it("returns the literal marker a conversion swallowed", () => {
 		const before = doc(paragraph(""));
 		const id = before.nodes[0]!.id!;
 		const converted = convertParagraphToStep(before, id, "bulletList")!;
@@ -767,7 +767,7 @@ describe("convertBlockToParagraphStep", () => {
 		);
 	});
 
-	test("declines on a paragraph or a missing node", () => {
+	it("declines on a paragraph or a missing node", () => {
 		const before = doc(paragraph("text"));
 		const id = before.nodes[0]!.id!;
 		expect(convertBlockToParagraphStep(before, id, "- ")).toBeNull();

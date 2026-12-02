@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { createAnnotationStore } from "../../src/annotations/store";
 import { promptAnnotationSchema, type PromptNodeTarget } from "../../src/annotations/schema";
@@ -10,7 +10,7 @@ const target: PromptNodeTarget = {
 };
 
 describe("createAnnotationStore", () => {
-  test("starts empty and adds open annotations with generated fields", () => {
+  it("starts empty and adds open annotations with generated fields", () => {
     const store = createAnnotationStore();
     expect(store.list()).toEqual([]);
     expect(store.document()).toEqual({ schemaVersion: 1, annotations: [] });
@@ -32,7 +32,7 @@ describe("createAnnotationStore", () => {
     expect(result.ok).toBe(true);
   });
 
-  test("seeds from an initial document without mutating it", () => {
+  it("seeds from an initial document without mutating it", () => {
     const initial = {
       schemaVersion: 1 as const,
       annotations: [
@@ -55,7 +55,7 @@ describe("createAnnotationStore", () => {
     expect(store.list()).toHaveLength(2);
   });
 
-  test("resolve marks the annotation resolved and persists the resolution", () => {
+  it("resolve marks the annotation resolved and persists the resolution", () => {
     const store = createAnnotationStore();
     const added = store.add({
       target,
@@ -73,7 +73,7 @@ describe("createAnnotationStore", () => {
     expect(store.list()[0]).toEqual(resolved!);
   });
 
-  test("resolve without a resolution note omits the field", () => {
+  it("resolve without a resolution note omits the field", () => {
     const store = createAnnotationStore();
     const added = store.add({
       target,
@@ -86,7 +86,7 @@ describe("createAnnotationStore", () => {
     expect(resolved && "resolution" in resolved).toBe(false);
   });
 
-  test("resolve returns undefined for unknown ids and does not notify", () => {
+  it("resolve returns undefined for unknown ids and does not notify", () => {
     const store = createAnnotationStore();
     let calls = 0;
     store.subscribe(() => {
@@ -96,7 +96,7 @@ describe("createAnnotationStore", () => {
     expect(calls).toBe(0);
   });
 
-  test("subscribe notifies on add and resolve; unsubscribe stops notifications", () => {
+  it("subscribe notifies on add and resolve; unsubscribe stops notifications", () => {
     const store = createAnnotationStore();
     let calls = 0;
     const unsubscribe = store.subscribe(() => {
@@ -119,7 +119,7 @@ describe("createAnnotationStore", () => {
     expect(calls).toBe(2);
   });
 
-  test("addReply appends a generated reply immutably and notifies", () => {
+  it("addReply appends a generated reply immutably and notifies", () => {
     const store = createAnnotationStore();
     const added = store.add({
       target,
@@ -162,7 +162,7 @@ describe("createAnnotationStore", () => {
     expect(store.list()[0]!.replies).toEqual([reply!, second!]);
   });
 
-  test("addReply returns undefined for unknown ids and does not notify", () => {
+  it("addReply returns undefined for unknown ids and does not notify", () => {
     const store = createAnnotationStore();
     let calls = 0;
     store.subscribe(() => {
@@ -174,7 +174,7 @@ describe("createAnnotationStore", () => {
     expect(calls).toBe(0);
   });
 
-  test("document snapshot identity changes only on mutation", () => {
+  it("document snapshot identity changes only on mutation", () => {
     const store = createAnnotationStore();
     const before = store.document();
     expect(store.document()).toBe(before);

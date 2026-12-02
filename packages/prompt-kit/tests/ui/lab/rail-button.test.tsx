@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RailButton } from "../../../src/ui/lab/glass/RailButton";
 
@@ -7,7 +7,7 @@ afterEach(cleanup);
 const waitForTooltip = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
 
 describe("rail tooltips", () => {
-  test("hover exposes an accessible tooltip outside the clipping container", async () => {
+  it("hover exposes an accessible tooltip outside the clipping container", async () => {
     const { container } = render(<div style={{ overflow: "hidden" }}><RailButton tip="Context" aria-label="Context">Icon</RailButton></div>);
     const button = screen.getByRole("button", { name: "Context" });
     fireEvent.mouseEnter(button);
@@ -20,7 +20,7 @@ describe("rail tooltips", () => {
     expect(button.hasAttribute("title")).toBe(false);
   });
 
-  test("keyboard focus shows the label and Escape dismisses it before the panel", async () => {
+  it("keyboard focus shows the label and Escape dismisses it before the panel", async () => {
     let escaped = false;
     render(<div onKeyDown={() => { escaped = true; }}><RailButton tip="State" aria-label="State">Icon</RailButton></div>);
     const button = screen.getByRole("button", { name: "State" });
@@ -37,7 +37,7 @@ describe("rail tooltips", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  test("clicking still selects the view and removes the tooltip", async () => {
+  it("clicking still selects the view and removes the tooltip", async () => {
     let selected = false;
     render(<RailButton tip="Tools" onClick={() => { selected = true; }}>Tools</RailButton>);
     const button = screen.getByRole("button", { name: "Tools" });

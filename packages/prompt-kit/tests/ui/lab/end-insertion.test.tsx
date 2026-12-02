@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { PromptDocument } from "../../../src/index";
 import { PromptInlineLab } from "../../../src/ui/lab";
@@ -20,7 +20,7 @@ const prompt: PromptDocument = {
   ],
 };
 
-test.each([["no selection", false], ["selected section", true]])("appends typed text at the end with %s", (_selection, selectSection) => {
+it.each([["no selection", false], ["selected section", true]])("appends typed text at the end with %s", (_selection, selectSection) => {
   const drafts: PromptDocument[] = [];
   const view = render(
     <PromptInlineLab prompt={prompt} declaredVariables="unknown" onDraftChange={(draft) => drafts.push(draft)} />,

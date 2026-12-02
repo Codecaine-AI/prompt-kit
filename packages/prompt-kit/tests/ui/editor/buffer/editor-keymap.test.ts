@@ -2,7 +2,7 @@
 // real line model, real tree entries, and the real step producers behind every
 // key. Only the DOM event and the two surface callbacks are stood in for.
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptBlockNode, PromptDocument } from "../../../../src/index";
 import {
 	createPromptEditorModel,
@@ -163,7 +163,7 @@ describe("Enter on an empty list item", () => {
 	// Preceding nested siblings stay with the parent; the outdented row lands
 	// right after them (sibling-carry semantics — trailing siblings are the
 	// next test's job).
-	test("outdents a nested item to sit after its parent", () => {
+	it("outdents a nested item to sit after its parent", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -185,7 +185,7 @@ describe("Enter on an empty list item", () => {
 		});
 	});
 
-	test("outdent carries trailing nested siblings as children of the outdented item", () => {
+	it("outdent carries trailing nested siblings as children of the outdented item", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -209,7 +209,7 @@ describe("Enter on an empty list item", () => {
 		});
 	});
 
-	test("outdents a just-emptied row even when the document text is stale", () => {
+	it("outdents a just-emptied row even when the document text is stale", () => {
 		// The textarea runs a keystroke ahead of the committed document: the
 		// row was just emptied (value "") while the document still says
 		// "stale". The keymap's emptiness verdict wins — the row outdents
@@ -240,7 +240,7 @@ describe("Enter on an empty list item", () => {
 		});
 	});
 
-	test("leaves a top-level list for a paragraph after it", () => {
+	it("leaves a top-level list for a paragraph after it", () => {
 		const before = doc(bullets("one", ""));
 		const pressed = press(before, { nodeId: id.bullets(1), itemIndex: 1 }, "Enter");
 
@@ -250,7 +250,7 @@ describe("Enter on an empty list item", () => {
 		expect(pressed.moved?.itemIndex).toBeUndefined();
 	});
 
-	test("splits instead when the item carries text", () => {
+	it("splits instead when the item carries text", () => {
 		const before = doc(bullets("one"));
 		const pressed = press(
 			before,
@@ -270,7 +270,7 @@ describe("Enter on an empty list item", () => {
 });
 
 describe("Enter splitting an item that has nested children", () => {
-	test("the new item lands as the FIRST child, and the caret follows into that list", () => {
+	it("the new item lands as the FIRST child, and the caret follows into that list", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -305,7 +305,7 @@ describe("Enter on an empty paragraph in a section", () => {
 	const build = (...children: PromptBlockNode[]) =>
 		doc({ type: "section", tag: "purpose", children });
 
-	test("climbs out when the paragraph trails the section", () => {
+	it("climbs out when the paragraph trails the section", () => {
 		const before = build(
 			{ type: "paragraph", content: ["kept"] },
 			{ type: "paragraph", content: [""] },
@@ -321,7 +321,7 @@ describe("Enter on an empty paragraph in a section", () => {
 		});
 	});
 
-	test("splits when the paragraph is not the last child", () => {
+	it("splits when the paragraph is not the last child", () => {
 		const before = build(
 			{ type: "paragraph", content: [""] },
 			{ type: "paragraph", content: ["after"] },
@@ -333,7 +333,7 @@ describe("Enter on an empty paragraph in a section", () => {
 		expect(pressed.text).toBe("<purpose>\n    \n\n    \n\n    after\n</purpose>");
 	});
 
-	test("splits at the document root, where there is nothing to climb out of", () => {
+	it("splits at the document root, where there is nothing to climb out of", () => {
 		const before = doc({ type: "paragraph", content: [""] });
 		const pressed = press(before, { nodeId: id.para(1) }, "Enter");
 
@@ -343,7 +343,7 @@ describe("Enter on an empty paragraph in a section", () => {
 });
 
 describe("Enter on a section tag", () => {
-	test("drops the caret into the section body without editing anything", () => {
+	it("drops the caret into the section body without editing anything", () => {
 		const before = doc({
 			type: "section",
 			tag: "purpose",
@@ -373,7 +373,7 @@ describe("Backspace at list boundaries", () => {
 	for (const kind of ["bulletList", "orderedList"] as const) {
 		for (const itemIndex of [0, 1, 2]) {
 			for (const text of ["", "Keep {{name}}"] ) {
-				test(`${kind} item ${itemIndex} loses its marker and retains text ${JSON.stringify(text)}`, () => {
+				it(`${kind} item ${itemIndex} loses its marker and retains text ${JSON.stringify(text)}`, () => {
 					const before = doc({type: kind, id: "list", ...(kind === "orderedList" ? {start: 4} : {}), items:
 						["First", "Middle", "Last"].map((value, index) => ({type: "listItem", content: [index === itemIndex ? text : value]}))});
 					const pressed = press(before, {nodeId: "list", itemIndex}, "Backspace", {value: text, caret: 0});
@@ -387,7 +387,7 @@ describe("Backspace at list boundaries", () => {
 			}
 		}
 		for (const prefix of ["", "Existing "]) {
-			test(`paragraph joins ${kind} with prefix ${JSON.stringify(prefix)}`, () => {
+			it(`paragraph joins ${kind} with prefix ${JSON.stringify(prefix)}`, () => {
 				const before = doc({type: kind, id: "list", items: [{type: "listItem", content: [prefix]}]}, {type: "paragraph", id: "p", content: ["A diagram"]});
 				const pressed = press(before, {nodeId: "p"}, "Backspace", {value: "A diagram", caret: 0});
 				expectOneTransaction(before, pressed);
@@ -399,7 +399,7 @@ describe("Backspace at list boundaries", () => {
 		}
 	}
 
-	test("lifting an item keeps its descendants before following items", () => {
+	it("lifting an item keeps its descendants before following items", () => {
 		const before = doc({type: "bulletList", id: "list", items: [
 			{type: "listItem", content: ["First"]},
 			{type: "listItem", content: ["Lift"], children: [{...bullets("Child"), id: "child"}]},
@@ -412,7 +412,7 @@ describe("Backspace at list boundaries", () => {
 		expect(pressed.prompt.nodes[2]?.id).toBe("child");
 	});
 
-	test("a nested item outdents one level with its text", () => {
+	it("a nested item outdents one level with its text", () => {
 		const before = doc({type: "bulletList", id: "list", items: [
 			{type: "listItem", content: ["Parent"], children: [{...bullets("Lift", "Following"), id: "child"}]},
 		]});
@@ -424,7 +424,7 @@ describe("Backspace at list boundaries", () => {
 		expect(revertSteps(pressed.prompt, pressed.steps)).toEqual(before);
 	});
 
-	test("a paragraph joins the last visible nested item and retains inline variables", () => {
+	it("a paragraph joins the last visible nested item and retains inline variables", () => {
 		const before = doc({type: "bulletList", id: "list", items: [
 			{type: "listItem", content: ["Parent"], children: [{...bullets("Child "), id: "child"}]},
 		]}, {type: "paragraph", id: "p", content: [{type: "variable", name: "name"}]});
@@ -442,7 +442,7 @@ describe("Backspace at list boundaries", () => {
  * --------------------------------------------------------------- */
 
 describe("Tab in a list", () => {
-	test("nests an item and keeps the caret in it", () => {
+	it("nests an item and keeps the caret in it", () => {
 		const before = doc(bullets("one", "two"));
 		const pressed = press(
 			before,
@@ -460,7 +460,7 @@ describe("Tab in a list", () => {
 		expect(pressed.edited).toBe(true);
 	});
 
-	test("appends to an existing nested list and lands on the new last item", () => {
+	it("appends to an existing nested list and lands on the new last item", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -484,7 +484,7 @@ describe("Tab in a list", () => {
 		});
 	});
 
-	test("un-nests with Shift and keeps the caret", () => {
+	it("un-nests with Shift and keeps the caret", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -507,7 +507,7 @@ describe("Tab in a list", () => {
 		});
 	});
 
-	test("Shift+Tab mid-list carries trailing siblings as children (outliner outdent)", () => {
+	it("Shift+Tab mid-list carries trailing siblings as children (outliner outdent)", () => {
 		const before = doc({
 			type: "bulletList",
 			items: [
@@ -535,7 +535,7 @@ describe("Tab in a list", () => {
 		});
 	});
 
-	test("is swallowed on the first item, which has nothing to nest under", () => {
+	it("is swallowed on the first item, which has nothing to nest under", () => {
 		const before = doc(bullets("one"));
 		const pressed = press(before, { nodeId: id.bullets(1), itemIndex: 0 }, "Tab");
 
@@ -546,7 +546,7 @@ describe("Tab in a list", () => {
 });
 
 describe("Tab on a paragraph", () => {
-	test("indents into the section directly above it", () => {
+	it("indents into the section directly above it", () => {
 		const before = doc(
 			{ type: "section", tag: "purpose", children: [{ type: "paragraph", content: ["a"] }] },
 			{ type: "paragraph", content: ["moved"] },
@@ -565,7 +565,7 @@ describe("Tab on a paragraph", () => {
 		});
 	});
 
-	test("climbs out of its section with Shift", () => {
+	it("climbs out of its section with Shift", () => {
 		const before = doc({
 			type: "section",
 			tag: "purpose",
@@ -585,7 +585,7 @@ describe("Tab on a paragraph", () => {
 		expect(pressed.moved?.caret).toBe(5);
 	});
 
-	test("is swallowed when there is no section beside it", () => {
+	it("is swallowed when there is no section beside it", () => {
 		const before = doc({ type: "paragraph", content: ["alone"] });
 		const pressed = press(before, { nodeId: id.para(1) }, "Tab", {
 			value: "alone",
@@ -597,7 +597,7 @@ describe("Tab on a paragraph", () => {
 });
 
 describe("Tab on a section", () => {
-	test("nests it under the previous section, children and all", () => {
+	it("nests it under the previous section, children and all", () => {
 		const before = doc(
 			{ type: "section", tag: "purpose", children: [{ type: "paragraph", content: ["a"] }] },
 			{ type: "section", tag: "rules", children: [{ type: "paragraph", content: ["b"] }] },
@@ -620,7 +620,7 @@ describe("Tab on a section", () => {
 		});
 	});
 
-	test("lifts it back out with Shift", () => {
+	it("lifts it back out with Shift", () => {
 		const before = doc({
 			type: "section",
 			tag: "purpose",

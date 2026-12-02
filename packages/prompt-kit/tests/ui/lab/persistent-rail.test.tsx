@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PromptInlineLab } from "../../../src/ui/lab";
 import type { PromptDocument } from "../../../src/index";
@@ -18,7 +18,7 @@ const reserved = () => document.querySelector<HTMLElement>('[style*="--prompt-ed
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("persistent prompt rail", () => {
-  test("host-controlled navigation restores the view without remounting the lab", () => {
+  it("host-controlled navigation restores the view without remounting the lab", () => {
     const requested: string[] = [];
     const props = { prompt, context: { renderedContext: "<context>Reference</context>" }, onViewChange: (view: string) => requested.push(view) };
     const { rerender } = render(<PromptInlineLab {...props} view="context" />);
@@ -38,7 +38,7 @@ describe("persistent prompt rail", () => {
     expect(document.querySelector('[data-lab-mode="annotate"]')).toBeNull();
   });
 
-  test("starts collapsed and keeps a constant document footprint through tree and AI", () => {
+  it("starts collapsed and keeps a constant document footprint through tree and AI", () => {
     render(<PromptInlineLab prompt={prompt} />);
     const initialRail = rail();
     const footprint = reserved();
@@ -61,7 +61,7 @@ describe("persistent prompt rail", () => {
     expect(dock().dataset.labPanelState).toBe("rail");
   });
 
-  test("view icons expand the tree and return from system-only AI to the previous view", () => {
+  it("view icons expand the tree and return from system-only AI to the previous view", () => {
     render(<PromptInlineLab prompt={prompt} context={{ renderedContext: "<context>Reference</context>" }} toolsZone={{ renderedTools: "<tool>Tool</tool>" }} />);
     click("Context");
     expect(dock().dataset.labPanelState).toBe("tree");
@@ -79,7 +79,7 @@ describe("persistent prompt rail", () => {
     expect(document.querySelector('[data-lab-mode="edit"]')).toBeTruthy();
   });
 
-  test("folded branches survive collapse, AI, and view switches", () => {
+  it("folded branches survive collapse, AI, and view switches", () => {
     render(<PromptInlineLab prompt={prompt} context={{ renderedContext: "<ctx>Reference</ctx>" }} />);
     click("Expand outline");
     click("Toggle workflow");
@@ -101,7 +101,7 @@ describe("persistent prompt rail", () => {
     expect(screen.getByRole("button", { name: "validate" }).getAttribute("aria-current")).toBe("location");
   });
 
-  test("Escape returns from AI before collapsing the tree and respects handled events", () => {
+  it("Escape returns from AI before collapsing the tree and respects handled events", () => {
     render(<PromptInlineLab prompt={prompt} />);
     click("Expand outline");
     click("AI");
@@ -119,7 +119,7 @@ describe("persistent prompt rail", () => {
     expect(document.querySelector('[data-lab-mode="annotate"]')).toBeNull();
   });
 
-  test("host-provided views disappear safely, and closed content is not keyboard reachable", () => {
+  it("host-provided views disappear safely, and closed content is not keyboard reachable", () => {
     const { rerender } = render(<PromptInlineLab prompt={prompt} toolsZone={{ renderedTools: "<tool>Test</tool>" }} />);
     expect(within(rail()).getAllByRole("button")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: "workflow" })).toBeNull();

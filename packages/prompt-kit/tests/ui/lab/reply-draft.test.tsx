@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
 import type { PromptDocument } from "../../../src/index";
@@ -34,7 +34,7 @@ const proposal: PromptEditSession["proposals"][number] = {
   steps: [],
 };
 
-test.each([true, false])("keeps an unsent reply after rejecting a proposal, shared target %s", (shared) => {
+it.each([true, false])("keeps an unsent reply after rejecting a proposal, shared target %s", (shared) => {
   const replies: Array<{ alias: string; body: string }> = [];
   function Lab() {
     const [staged, setStaged] = useState(true);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
   createPromptBlockTemplate,
@@ -18,7 +18,7 @@ import {
 } from "../../../src";
 
 describe("prompt editor model", () => {
-  test("opening a valid prompt preserves ID uniqueness", () => {
+  it("opening a valid prompt preserves ID uniqueness", () => {
     const prompt = definePrompt({
       id: "node-paragraph-1",
       nodes: [{ type: "paragraph", content: ["Hello"] }],
@@ -27,7 +27,7 @@ describe("prompt editor model", () => {
     expect(createPromptEditorModel(prompt).validation.diagnostics).toEqual([]);
   });
 
-  test("adds ids and edits prompt blocks through editor commands", () => {
+  it("adds ids and edits prompt blocks through editor commands", () => {
     const prompt = definePrompt({
       id: "editorPrompt",
       archetype: "workflow",
@@ -87,7 +87,7 @@ describe("prompt editor model", () => {
     ).toContain("Focus AST editing.");
   });
 
-  test("inserts child blocks into optional field children arrays", () => {
+  it("inserts child blocks into optional field children arrays", () => {
     const model = createPromptEditorModel({
       kind: "prompt",
       schemaVersion: PROMPT_KIT_SCHEMA_VERSION,

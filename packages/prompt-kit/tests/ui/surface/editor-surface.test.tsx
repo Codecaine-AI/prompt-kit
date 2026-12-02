@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -12,7 +12,7 @@ import {
 import { highlightXmlLine } from "../../../src/ui/surface/xml-highlight";
 
 describe("prompt editor surface contract", () => {
-	test("uses runtime indentation without changing rendered prompt text", () => {
+	it("uses runtime indentation without changing rendered prompt text", () => {
 		const line =
 			'  <purpose audience="engineer">Use {{topic}} and {{tool:search}}</purpose>';
 		const markup = renderToStaticMarkup(<>{highlightXmlLine(line)}</>);
@@ -30,7 +30,7 @@ describe("prompt editor surface contract", () => {
 		expect(markup).not.toContain("text-syntax-");
 	});
 
-	test("uses the balanced standalone fallbacks", () => {
+	it("uses the balanced standalone fallbacks", () => {
 		expect(EDITOR_FONT_PX).toBe(15);
 		expect(LINE_HEIGHT_PX).toBe(26);
 		expect(EDITOR_METRICS).toEqual({
@@ -106,7 +106,7 @@ describe("prompt editor surface contract", () => {
 		});
 	});
 
-	test("builds indentation expressions without CSS length multiplication", () => {
+	it("builds indentation expressions without CSS length multiplication", () => {
 		expect(promptEditorIndentForSpaces(0)).toBe("0px");
 		expect(promptEditorIndentForSpaces(2)).toBe(
 			"var(--prompt-editor-indent-width, 2ch)",

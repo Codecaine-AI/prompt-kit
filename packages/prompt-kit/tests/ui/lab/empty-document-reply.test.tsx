@@ -1,11 +1,11 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { PromptDocument } from "../../../src/index";
 import { PromptInlineLab } from "../../../src/ui/lab";
 
 afterEach(cleanup);
 
-test("a document reply is available while starting its first paragraph", () => {
+it("a document reply is available while starting its first paragraph", () => {
   const prompt: PromptDocument = {
     kind: "prompt",
     schemaVersion: "prompt-kit/v1",

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import type { PromptDocument } from "../../../../src/index";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
@@ -102,7 +102,7 @@ function renderLab(session: PromptEditSession) {
 describe("prompt-edit-session helpers", () => {
 	const lines = buildXmlLineModel(prompt).lines;
 
-	test("stagedRowPlan derives del/add lines at the changed node's rows", () => {
+	it("stagedRowPlan derives del/add lines at the changed node's rows", () => {
 		const plan = stagedRowPlan(lines, paragraphProposal)!;
 		expect(plan).toBeTruthy();
 		expect(plan.rowStart).toBe(0);
@@ -111,7 +111,7 @@ describe("prompt-edit-session helpers", () => {
 		expect(plan.addLines).toEqual(["Hi there"]);
 	});
 
-	test("stagedRowPlan anchors list items at their own rows", () => {
+	it("stagedRowPlan anchors list items at their own rows", () => {
 		const plan = stagedRowPlan(lines, itemProposal)!;
 		expect(plan.delLines).toEqual(["- First item"]);
 		expect(plan.addLines).toEqual(["- First item, tightened"]);
@@ -119,7 +119,7 @@ describe("prompt-edit-session helpers", () => {
 		expect(plan.rowStart).toBe(2);
 	});
 
-	test("stagedRowPlan returns null when no changed id is on screen", () => {
+	it("stagedRowPlan returns null when no changed id is on screen", () => {
 		expect(
 			stagedRowPlan(lines, {
 				...paragraphProposal,
@@ -128,7 +128,7 @@ describe("prompt-edit-session helpers", () => {
 		).toBeNull();
 	});
 
-	test("targetAnchorRow: node, item, range, and document targets", () => {
+	it("targetAnchorRow: node, item, range, and document targets", () => {
 		expect(
 			targetAnchorRow(lines, {
 				kind: "prompt-node",
@@ -159,7 +159,7 @@ describe("prompt-edit-session helpers", () => {
 		expect(targetAnchorRow(lines, null)).toBe(0);
 	});
 
-	test("ordering discipline reasons", () => {
+	it("ordering discipline reasons", () => {
 		const proposals = [paragraphProposal, itemProposal];
 		expect(acceptDisabledReason(proposals, "R1")).toBeNull();
 		expect(acceptDisabledReason(proposals, "R2")).toContain("R1");
@@ -176,7 +176,7 @@ describe("prompt-edit-session helpers", () => {
 /* ------------------------------------------------------------------ */
 
 describe("PromptInlineLab inline staged diffs", () => {
-	test("proposals render in place as red del rows + green add rows with an action bar", () => {
+	it("proposals render in place as red del rows + green add rows with an action bar", () => {
 		renderLab({
 			requests: [request("R1", "ready")],
 			proposals: [paragraphProposal],
@@ -213,7 +213,7 @@ describe("PromptInlineLab inline staged diffs", () => {
 		).toBeTruthy();
 	});
 
-	test("inline diffs render in edit mode too — review is a state of the file", () => {
+	it("inline diffs render in edit mode too — review is a state of the file", () => {
 		renderLab({
 			requests: [request("R1", "ready")],
 			proposals: [paragraphProposal],
@@ -227,7 +227,7 @@ describe("PromptInlineLab inline staged diffs", () => {
 		).toBeTruthy();
 	});
 
-	test("accept ordering: only the first staged proposal accepts; later ones disable with a reason", () => {
+	it("accept ordering: only the first staged proposal accepts; later ones disable with a reason", () => {
 		const accepted: string[] = [];
 		renderLab({
 			requests: [request("R1", "ready"), request("R2", "ready")],
@@ -254,7 +254,7 @@ describe("PromptInlineLab inline staged diffs", () => {
 		expect(accepted).toEqual(["R1"]);
 	});
 
-	test("reject ordering: only the LATEST staged proposal rejects", () => {
+	it("reject ordering: only the LATEST staged proposal rejects", () => {
 		const rejected: string[] = [];
 		renderLab({
 			requests: [request("R1", "ready"), request("R2", "ready")],
@@ -278,7 +278,7 @@ describe("PromptInlineLab inline staged diffs", () => {
 		expect(rejected).toEqual(["R2"]);
 	});
 
-	test("a block with a pending proposal cannot be manually edited", () => {
+	it("a block with a pending proposal cannot be manually edited", () => {
 		renderLab({
 			requests: [request("R1", "ready")],
 			proposals: [paragraphProposal],
@@ -302,7 +302,7 @@ describe("PromptInlineLab inline staged diffs", () => {
 /* ------------------------------------------------------------------ */
 
 describe("PromptInlineLab draft banner", () => {
-	test("counts staged changes and wires Accept all / Discard", () => {
+	it("counts staged changes and wires Accept all / Discard", () => {
 		let acceptedAll = 0;
 		let discarded = 0;
 		renderLab({
@@ -326,7 +326,7 @@ describe("PromptInlineLab draft banner", () => {
 		expect(discarded).toBe(1);
 	});
 
-	test("no proposals → no banner", () => {
+	it("no proposals → no banner", () => {
 		renderLab({ requests: [request("R1", "open")], proposals: [] });
 		expect(document.querySelector("[data-prompt-draft-banner]")).toBeNull();
 	});
@@ -337,7 +337,7 @@ describe("PromptInlineLab draft banner", () => {
 /* ------------------------------------------------------------------ */
 
 describe("PromptInlineLab inline thread bars", () => {
-	test("a waiting request renders an amber inline bar above its target and replies inline", () => {
+	it("a waiting request renders an amber inline bar above its target and replies inline", () => {
 		const replies: Array<[string, string]> = [];
 		renderLab({
 			requests: [
@@ -379,7 +379,7 @@ describe("PromptInlineLab inline thread bars", () => {
 		expect(input.value).toBe("");
 	});
 
-	test("non-waiting requests render no inline bar", () => {
+	it("non-waiting requests render no inline bar", () => {
 		renderLab({
 			requests: [request("R1", "open"), request("R3", "resolved")],
 			proposals: [],
@@ -398,7 +398,7 @@ describe("PromptInlineLab session rail", () => {
 		fireEvent.click(screen.getByRole("button", { name: "AI" }));
 	}
 
-	test("the queue holds live notes and closed loops file as compact records", () => {
+	it("the queue holds live notes and closed loops file as compact records", () => {
 		openRail({
 			requests: [
 				request("R1", "applied", { body: "Make it concrete." }),
@@ -433,7 +433,7 @@ describe("PromptInlineLab session rail", () => {
 		).toBe("staged");
 	});
 
-	test("Undo fires with the applied alias and only the most recent applied is enabled", () => {
+	it("Undo fires with the applied alias and only the most recent applied is enabled", () => {
 		const undone: string[] = [];
 		openRail({
 			requests: [
@@ -456,7 +456,7 @@ describe("PromptInlineLab session rail", () => {
 		expect(undone).toEqual(["R2"]);
 	});
 
-	test("the rail's waiting card replies through onReplyToRequest", () => {
+	it("the rail's waiting card replies through onReplyToRequest", () => {
 		const replies: Array<[string, string]> = [];
 		openRail({
 			requests: [request("R2", "waiting")],
@@ -474,7 +474,7 @@ describe("PromptInlineLab session rail", () => {
 		expect(replies).toEqual([["R2", "Go ahead."]]);
 	});
 
-	test("the doc-level input sends a document request (null target)", () => {
+	it("the doc-level input sends a document request (null target)", () => {
 		const sent: Array<[unknown, string]> = [];
 		openRail({
 			requests: [],

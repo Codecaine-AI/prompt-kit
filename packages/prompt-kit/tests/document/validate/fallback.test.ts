@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, it } from "@effect/vitest"
 import {
   definePrompt,
   ensurePromptNodeIds,
@@ -6,7 +6,7 @@ import {
   validatePromptDocumentShape,
 } from "../../../src";
 
-test("assigning a paragraph ID reserves the reference ID inside a fallback", () => {
+it("assigning a paragraph ID reserves the reference ID inside a fallback", () => {
   const prompt = definePrompt({
     id: "demo",
     nodes: [{
@@ -28,7 +28,7 @@ test("assigning a paragraph ID reserves the reference ID inside a fallback", () 
   });
 });
 
-test("validation reports duplicate IDs and undeclared variables inside fallbacks", () => {
+it("validation reports duplicate IDs and undeclared variables inside fallbacks", () => {
   const prompt = definePrompt({
     id: "demo",
     nodes: [{

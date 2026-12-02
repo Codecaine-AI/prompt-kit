@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { INSERT_OPTIONS } from "../../../../src/ui/editor/shared";
 import {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
   definePrompt,
@@ -20,7 +20,7 @@ function sectionNode(tag: string, text: string, id: string): SectionNode {
 }
 
 describe("prompt transforms", () => {
-  test("finds, replaces, inserts, and omits nodes by stable id", () => {
+  it("finds, replaces, inserts, and omits nodes by stable id", () => {
     const prompt = definePrompt({
       id: "transformPrompt",
       archetype: "workflow",

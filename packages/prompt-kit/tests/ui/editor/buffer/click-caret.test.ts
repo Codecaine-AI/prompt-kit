@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptBlockNode } from "../../../../src/index";
 
 import type { XmlLine } from "../../../../src/document/render/line-model";
@@ -39,7 +39,7 @@ const raw: PromptBlockNode = {
 };
 
 describe("caretForLineClick", () => {
-	test("strips the rendered indent from a plain row's click offset", () => {
+	it("strips the rendered indent from a plain row's click offset", () => {
 		const row = line("    hello world", paragraph);
 
 		expect(lineIndentLength(row)).toBe(4);
@@ -50,7 +50,7 @@ describe("caretForLineClick", () => {
 		expect(caretForLineClick(row, 2, lineIndentLength(row))).toBe(0);
 	});
 
-	test("list items take the same path with a zero display prefix", () => {
+	it("list items take the same path with a zero display prefix", () => {
 		// The item's marker is separate trim, so its container renders only the
 		// content: a click offset maps straight onto the editable value.
 		const row = line("  - first item", bullets, {
@@ -62,7 +62,7 @@ describe("caretForLineClick", () => {
 		expect(caretForLineClick(row, 6, 0)).toBe(6);
 	});
 
-	test("raw rows offset by the content lines above the clicked one", () => {
+	it("raw rows offset by the content lines above the clicked one", () => {
 		const first = line("alpha", raw, { contentLineIndex: 0 });
 		const second = line("beta", raw, { contentLineIndex: 1 });
 		const third = line("gamma", raw, { contentLineIndex: 2 });

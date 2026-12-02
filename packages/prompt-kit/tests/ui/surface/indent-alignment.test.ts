@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { DEFAULT_INDENT } from "../../../src/index";
 import { promptEditorIndentForSpaces } from "../../../src/ui/surface/editor-surface";
@@ -11,7 +11,7 @@ import { promptFlowIndentForDepth } from "../../../src/ui/editor/buffer/node-geo
  * must resolve to the identical expression.
  */
 describe("prompt-flow indent alignment", () => {
-	test("depth offsets equal the text indent of the same depth", () => {
+	it("depth offsets equal the text indent of the same depth", () => {
 		for (const depth of [0, 1, 2, 3]) {
 			expect(promptFlowIndentForDepth(depth)).toBe(
 				promptEditorIndentForSpaces(depth * DEFAULT_INDENT.length),
@@ -19,7 +19,7 @@ describe("prompt-flow indent alignment", () => {
 		}
 	});
 
-	test("one depth level advances by TWO indent widths (four spaces)", () => {
+	it("one depth level advances by TWO indent widths (four spaces)", () => {
 		expect(DEFAULT_INDENT).toBe("    ");
 		expect(promptFlowIndentForDepth(0)).toBe("0px");
 		expect(promptFlowIndentForDepth(1)).toBe(

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { EDITOR_COLORS, EDITOR_METRICS } from "../../../src/ui/surface/editor-surface";
@@ -45,7 +45,7 @@ describe("PromptView structural treatments", () => {
 	const markup = renderView(PROMPT);
 	const rows = rowsOf(markup);
 
-	test("canonical four-space indentation keeps its previous padding", () => {
+	it("canonical four-space indentation keeps its previous padding", () => {
 		const lines = PROMPT.split("\n");
 		expect(rows.length).toBe(lines.length);
 		expect(rows[1]).toContain(
@@ -60,7 +60,7 @@ describe("PromptView structural treatments", () => {
 		expect(rowText(rows[4])).toBe("        - keep it short");
 	});
 
-	test("two-space JSON uses tag depth for base padding and keeps its shape", () => {
+	it("two-space JSON uses tag depth for base padding and keeps its shape", () => {
 		const jsonRows = rowsOf(
 			renderView(["<data>", "  {", '    "nested": true', "  }", "</data>"].join("\n")),
 		);
@@ -73,7 +73,7 @@ describe("PromptView structural treatments", () => {
 		expect(rowText(jsonRows[3])).toBe("  }");
 	});
 
-	test("top-level open rows take the landmark color, scale, wash, and band padding", () => {
+	it("top-level open rows take the landmark color, scale, wash, and band padding", () => {
 		for (const row of [rows[0], rows[10]]) {
 			expect(row).toContain(
 				`--prompt-editor-syntax-tag:${EDITOR_COLORS.syntaxTagLandmark}`,
@@ -95,7 +95,7 @@ describe("PromptView structural treatments", () => {
 		}
 	});
 
-	test("second-level open rows take the sub-landmark tag color, no scale, no band", () => {
+	it("second-level open rows take the sub-landmark tag color, no scale, no band", () => {
 		const row = rows[3];
 		expect(row).toContain(
 			`--prompt-editor-syntax-tag:${EDITOR_COLORS.syntaxTagSublandmark}`,
@@ -106,7 +106,7 @@ describe("PromptView structural treatments", () => {
 		);
 	});
 
-	test("close rows mirror their opener's tier color, brackets included", () => {
+	it("close rows mirror their opener's tier color, brackets included", () => {
 		// Depth-0 closes speak the landmark ink (color only, no scale).
 		for (const row of [rows[8], rows[12]]) {
 			expect(row).toContain(
@@ -129,7 +129,7 @@ describe("PromptView structural treatments", () => {
 		expect(rows[3]).not.toContain("--prompt-editor-syntax-punctuation:");
 	});
 
-	test("only gaps that precede a section start take the tiered heights", () => {
+	it("only gaps that precede a section start take the tiered heights", () => {
 		expect(rows[9]).toContain(`height:${EDITOR_METRICS.gapHeightTop}`);
 		expect(rows[2]).toContain(`height:${EDITOR_METRICS.gapHeightSub}`);
 		// A paragraph break inside a section stays one line tall.
@@ -143,7 +143,7 @@ describe("PromptView structural treatments", () => {
 		expect(rowText(rows[9])).toBe("");
 	});
 
-	test("three consecutive blanks render one gap at the strongest tier", () => {
+	it("three consecutive blanks render one gap at the strongest tier", () => {
 		const collapsed = rowsOf(
 			renderView(["<first>", "</first>", "", "", "", "<second>", "</second>"].join("\n")),
 		);
@@ -159,7 +159,7 @@ describe("PromptView structural treatments", () => {
 		expect(single[2]).toContain(`height:${EDITOR_METRICS.gapHeightBase}`);
 	});
 
-	test("blank lines inside fences are preserved verbatim", () => {
+	it("blank lines inside fences are preserved verbatim", () => {
 		const fenced = rowsOf(renderView("```text\nalpha\n\n\nbeta\n```"));
 
 		expect(fenced.length).toBe(6);
@@ -169,7 +169,7 @@ describe("PromptView structural treatments", () => {
 		expect(fenced[3]).not.toContain("height:");
 	});
 
-	test("indented rows paint one guide stripe per enclosing container", () => {
+	it("indented rows paint one guide stripe per enclosing container", () => {
 		// Depth-1 row: ONE stripe, under the top-level container's own column.
 		expect(rows[1]).toContain("background-position:calc(var(--ds-space-3) + 0px) 0");
 		expect(rows[1]).not.toContain(
@@ -193,7 +193,7 @@ describe("PromptView structural treatments", () => {
 		expect([5, 7, 8, 9].map((index) => guideCount(rows[index]!))).toEqual([2, 1, 0, 0]);
 	});
 
-	test("guide count and text base padding use the same classifier depth", () => {
+	it("guide count and text base padding use the same classifier depth", () => {
 		const offsetRows = rowsOf(
 			renderView(["  <outer>", "    <inner>", "      value", "    </inner>", "  </outer>"].join("\n")),
 		);
@@ -206,7 +206,7 @@ describe("PromptView structural treatments", () => {
 		expect(rowText(offsetRows[2])).toBe("      value");
 	});
 
-	test("fenced XML-looking lines get no structural treatment", () => {
+	it("fenced XML-looking lines get no structural treatment", () => {
 		const fenced = renderView(
 			["```", "<system>", "</system>", "```"].join("\n"),
 		);

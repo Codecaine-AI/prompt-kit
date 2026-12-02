@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
   createAutosaveController,
@@ -56,7 +56,7 @@ async function settlePromises() {
 }
 
 describe("createAutosaveController", () => {
-  test("saves 1500ms after the last edit", async () => {
+  it("saves 1500ms after the last edit", async () => {
     const scheduler = new ManualScheduler();
     const saved: string[] = [];
     const controller = createAutosaveController({
@@ -81,7 +81,7 @@ describe("createAutosaveController", () => {
     expect(controller.getState()).toEqual({ pending: false, saving: false });
   });
 
-  test("runs one trailing save after an active save resolves", async () => {
+  it("runs one trailing save after an active save resolves", async () => {
     const scheduler = new ManualScheduler();
     const first = deferred<string>();
     const saved: string[] = [];
@@ -114,7 +114,7 @@ describe("createAutosaveController", () => {
     expect(controller.getState()).toEqual({ pending: false, saving: false });
   });
 
-  test("flush saves pending work immediately", async () => {
+  it("flush saves pending work immediately", async () => {
     const scheduler = new ManualScheduler();
     const saved: string[] = [];
     const controller = createAutosaveController({
@@ -136,7 +136,7 @@ describe("createAutosaveController", () => {
     await settlePromises();
   });
 
-  test("flush does not duplicate the active value", async () => {
+  it("flush does not duplicate the active value", async () => {
     const scheduler = new ManualScheduler();
     const active = deferred<string>();
     const saved: string[] = [];
@@ -158,7 +158,7 @@ describe("createAutosaveController", () => {
     expect(controller.getState()).toEqual({ pending: false, saving: false });
   });
 
-  test("retry immediately re-attempts the latest failed value", async () => {
+  it("retry immediately re-attempts the latest failed value", async () => {
     const scheduler = new ManualScheduler();
     const failure = new Error("offline");
     const attempts: string[] = [];
@@ -193,7 +193,7 @@ describe("createAutosaveController", () => {
     expect(successes).toEqual(["draft"]);
   });
 
-  test("marks an in-flight completion as superseded by a later edit", async () => {
+  it("marks an in-flight completion as superseded by a later edit", async () => {
     const scheduler = new ManualScheduler();
     const first = deferred<string>();
     const completions: Array<{ value: string; isLatest: boolean }> = [];
@@ -224,7 +224,7 @@ describe("createAutosaveController", () => {
     ]);
   });
 
-  test("cancelPending clears queued work and supersedes an active save", async () => {
+  it("cancelPending clears queued work and supersedes an active save", async () => {
     const scheduler = new ManualScheduler();
     const active = deferred<string>();
     const completions: boolean[] = [];

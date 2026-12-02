@@ -6,7 +6,7 @@
 // Cmd+click is a plain click — the modifier special case is retired.
 // Shift-click item ranges are unchanged (see item-group-drag.test.tsx for
 // range + multi-unit coverage).
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 
 import type { PromptDocument, SectionNode } from "../../../../src/index";

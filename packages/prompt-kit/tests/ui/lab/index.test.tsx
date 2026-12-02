@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import type { PromptDocument } from "../../../src/index";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("PromptInlineLab style settings", () => {
-  test("controlled settings apply without accessing persisted settings", () => {
+  it("controlled settings apply without accessing persisted settings", () => {
     const originalStorage = Object.getOwnPropertyDescriptor(
       globalThis,
       "localStorage",
@@ -79,7 +79,7 @@ describe("PromptInlineLab style settings", () => {
 });
 
 describe("PromptInlineLab structure", () => {
-  test("renders zero top chrome and the dock: VIEW always, no inspector, no AGENT zone", () => {
+  it("renders zero top chrome and the dock: VIEW always, no inspector, no AGENT zone", () => {
     const markup = renderToStaticMarkup(<PromptInlineLab prompt={prompt} />);
 
     // The dock replaces every strip of chrome: the VIEW switcher is always
@@ -110,7 +110,7 @@ describe("PromptInlineLab structure", () => {
     expect(markup).not.toContain("Reset draft");
   });
 
-  test("the scroller spans the region and the content column centers inside it", () => {
+  it("the scroller spans the region and the content column centers inside it", () => {
     const markup = renderToStaticMarkup(<PromptInlineLab prompt={prompt} />);
 
     // The document wrapper no longer caps/centers around the surfaces —
@@ -131,7 +131,7 @@ describe("PromptInlineLab structure", () => {
     );
   });
 
-  test("the floating history toggle swaps the headerless outline to revisions and back", () => {
+  it("the floating history toggle swaps the headerless outline to revisions and back", () => {
     render(
       <PromptInlineLab
         prompt={prompt}
@@ -167,7 +167,7 @@ describe("PromptInlineLab structure", () => {
     expect(outlineZone().querySelector("[data-lab-zone-header]")).toBeNull();
   });
 
-  test("no revisionsZone → no history icon, no history view", () => {
+  it("no revisionsZone → no history icon, no history view", () => {
     const markup = renderToStaticMarkup(<PromptInlineLab prompt={prompt} />);
     expect(markup).not.toContain("data-lab-history-toggle");
     expect(markup).not.toContain("data-lab-panel-history");
@@ -183,7 +183,7 @@ describe("PromptInlineLab page header", () => {
     editable: true,
   };
 
-  test("renders the bare title and a collapsible description — no model chip", () => {
+  it("renders the bare title and a collapsible description — no model chip", () => {
     render(
       <PromptInlineLab
         prompt={prompt}
@@ -213,7 +213,7 @@ describe("PromptInlineLab page header", () => {
     expect(screen.getByText("Edits prompts on request.")).toBeTruthy();
   });
 
-  test("clicking the description edits in place and saves through the manifest path", async () => {
+  it("clicking the description edits in place and saves through the manifest path", async () => {
     const saved: Array<{ model: string; description: string }> = [];
     render(
       <PromptInlineLab
@@ -244,7 +244,7 @@ describe("PromptInlineLab page header", () => {
 });
 
 describe("PromptInlineLab dock view switcher", () => {
-  test("switches surfaces and marks the active view", () => {
+  it("switches surfaces and marks the active view", () => {
     render(
       <PromptInlineLab
         prompt={prompt}
@@ -270,7 +270,7 @@ describe("PromptInlineLab dock view switcher", () => {
     expect(document.querySelector("[data-prompt-flow-rows]")).toBeTruthy();
   });
 
-  test("the save status is silent until something needs attention", () => {
+  it("the save status is silent until something needs attention", () => {
     render(
       <PromptInlineLab
         prompt={prompt}
@@ -302,7 +302,7 @@ describe("PromptInlineLab dock view switcher", () => {
 });
 
 describe("PromptInlineLab config zone", () => {
-  test("renders a read-only model inside the expanded panel", () => {
+  it("renders a read-only model inside the expanded panel", () => {
     // With no config from the host, the zone is absent.
     const { rerender } = render(<PromptInlineLab prompt={prompt} />);
     expect(document.querySelector('[data-lab-zone="config"]')).toBeNull();
@@ -322,7 +322,7 @@ describe("PromptInlineLab config zone", () => {
     expect(document.querySelector('[data-lab-view="config"]')).toBeNull();
   });
 
-  test("sends select changes to the host", () => {
+  it("sends select changes to the host", () => {
     const changes: string[] = [];
     render(
       <PromptInlineLab
@@ -345,7 +345,7 @@ describe("PromptInlineLab config zone", () => {
     expect(changes).toEqual(["gpt-5-mini"]);
   });
 
-  test("shows an unset label for a null model", () => {
+  it("shows an unset label for a null model", () => {
     render(<PromptInlineLab prompt={prompt} configZone={{ model: null }} />);
 
     const configZone = document.querySelector<HTMLElement>(
@@ -356,7 +356,7 @@ describe("PromptInlineLab config zone", () => {
 });
 
 describe("PromptInlineLab preview and thinking controls", () => {
-  test("context fixtures stay available across views and change context and tools together", () => {
+  it("context fixtures stay available across views and change context and tools together", () => {
     const selections: string[] = [];
     const fixtures = [{ id: "B1", label: "B1 skincare" }, { id: "B2", label: "B2 availability" }];
     const props = (id: string) => ({
@@ -382,7 +382,7 @@ describe("PromptInlineLab preview and thinking controls", () => {
     expect(screen.queryByRole("combobox", { name: "Context fixture" })).toBeNull();
   });
 
-  test("thinking is controlled by the host with supported options and save feedback", () => {
+  it("thinking is controlled by the host with supported options and save feedback", () => {
     const changes: string[] = [];
     const config = { model: "test/model", thinking: "medium", thinkingOptions: ["low", "medium", "high"], onThinkingChange: (value: string) => changes.push(value) };
     const { rerender } = render(<PromptInlineLab prompt={prompt} configZone={config} />);
@@ -409,7 +409,7 @@ describe("PromptInlineLab preview and thinking controls", () => {
 });
 
 describe("PromptInlineLab dock outline", () => {
-	test("tools outline labels and anchors follow the expanded display rows", () => {
+	it("tools outline labels and anchors follow the expanded display rows", () => {
 		const renderedTools = [
 			"<available_tools>",
 			'    <tool name="kv2_search" label="Search knowledge" use_when="Lookup is needed" />',
@@ -429,7 +429,7 @@ describe("PromptInlineLab dock outline", () => {
 		).toHaveProperty("textContent", "    <tool");
 	});
 
-  test("system sections list in the OUTLINE zone and click scrolls the buffer", () => {
+  it("system sections list in the OUTLINE zone and click scrolls the buffer", () => {
     render(<PromptInlineLab prompt={nestedPrompt} />);
     fireEvent.click(screen.getByRole("button", { name: "Expand outline" }));
 
@@ -457,14 +457,14 @@ describe("PromptInlineLab dock outline", () => {
     ).toBe("location");
   });
 
-  test("a sectionless prompt shows no OUTLINE zone", () => {
+  it("a sectionless prompt shows no OUTLINE zone", () => {
     render(<PromptInlineLab prompt={prompt} />);
     expect(document.querySelector('[data-lab-zone="outline"]')).toBeNull();
   });
 });
 
 describe("PromptInlineLab dock details", () => {
-  test.each<{
+  it.each<{
     label: string;
     declarations: PromptInlineLabProps["declaredVariables"];
     diagnostic: boolean;
@@ -498,7 +498,7 @@ describe("PromptInlineLab dock details", () => {
     },
   );
 
-  test("DETAILS follows the caret silently: an open editor mounts the zone with no selection chrome", () => {
+  it("DETAILS follows the caret silently: an open editor mounts the zone with no selection chrome", () => {
     render(<PromptInlineLab prompt={nestedPrompt} />);
     // The glass dock is always up; the DETAILS zone inside it is not.
     expect(document.querySelector("[data-lab-dock]")).toBeTruthy();
@@ -546,7 +546,7 @@ describe("PromptInlineLab state view", () => {
     ...overrides,
   });
 
-  test("the switcher gains a state row and the surface renders the state doc", () => {
+  it("the switcher gains a state row and the surface renders the state doc", () => {
     render(<PromptInlineLab prompt={prompt} stateZone={stateZone()} />);
 
     const stateButton = document.querySelector<HTMLButtonElement>(
@@ -568,7 +568,7 @@ describe("PromptInlineLab state view", () => {
     ).toContain("session_state");
   });
 
-  test("the FIXTURE zone lists fixtures, marks the active one, and fires onFixtureSelect", () => {
+  it("the FIXTURE zone lists fixtures, marks the active one, and fires onFixtureSelect", () => {
     const picks: string[] = [];
     render(
       <PromptInlineLab
@@ -589,7 +589,7 @@ describe("PromptInlineLab state view", () => {
     expect(picks).toEqual(["mid-session"]);
   });
 
-  test("a null renderedState shows the loading/none message", () => {
+  it("a null renderedState shows the loading/none message", () => {
     render(
       <PromptInlineLab
         prompt={prompt}
@@ -604,7 +604,7 @@ describe("PromptInlineLab state view", () => {
 });
 
 describe("PromptInlineLab undo/redo", () => {
-  test("⌘Z and ⌘⇧Z undo and redo an edit made on the editor surface", () => {
+  it("⌘Z and ⌘⇧Z undo and redo an edit made on the editor surface", () => {
     const drafts: PromptDocument[] = [];
     render(
       <PromptInlineLab
@@ -644,7 +644,7 @@ function firstParagraphText(draft?: PromptDocument): string | undefined {
 }
 
 describe("PromptInlineLab annotate mode", () => {
-  test("the AI tab swaps the zone stack for the annotations workspace", () => {
+  it("the AI tab swaps the zone stack for the annotations workspace", () => {
     render(<PromptInlineLab prompt={prompt} />);
 
     // Edit tab: the zone stack is on screen (no COMMENTS zone — what's
@@ -673,7 +673,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(document.querySelector("[data-lab-persistent-rail]")).toBeTruthy();
   });
 
-  test("focusing a listed annotation reopens the anchored popover, not a pane composer", async () => {
+  it("focusing a listed annotation reopens the anchored popover, not a pane composer", async () => {
     const store = createAnnotationStore();
     // Seed one annotation so the pane exposes a focusable target — clicking
     // it routes through the lab's selectedNodeId state, which now opens the
@@ -711,7 +711,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(added.status).toBe("open");
   });
 
-  test("hovering a node's row shows the glide ring and an inspector-named chip", () => {
+  it("hovering a node's row shows the glide ring and an inspector-named chip", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -749,7 +749,7 @@ describe("PromptInlineLab annotate mode", () => {
     ).toBe("List item");
   });
 
-  test("clicking a node opens the inline composer and Annotate lands an agent request", async () => {
+  it("clicking a node opens the inline composer and Annotate lands an agent request", async () => {
     const store = createAnnotationStore();
     render(<PromptInlineLab prompt={prompt} annotationStore={store} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
@@ -834,7 +834,7 @@ describe("PromptInlineLab annotate mode", () => {
     });
   });
 
-  test("Escape and Cancel both dismiss the popover and clear the target", () => {
+  it("Escape and Cancel both dismiss the popover and clear the target", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -863,7 +863,7 @@ describe("PromptInlineLab annotate mode", () => {
     ).toBeNull();
   });
 
-  test("the sidebar is list-only with popover-directed empty state and no intent picker", () => {
+  it("the sidebar is list-only with popover-directed empty state and no intent picker", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -882,7 +882,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(screen.queryByText("Note")).toBeNull();
   });
 
-  test("a Cmd+drag selection produces a prompt-range annotation in the store", async () => {
+  it("a Cmd+drag selection produces a prompt-range annotation in the store", async () => {
     const store = createAnnotationStore();
     render(<PromptInlineLab prompt={prompt} annotationStore={store} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
@@ -946,7 +946,7 @@ describe("PromptInlineLab annotate mode", () => {
     });
   });
 
-  test("a plain (unmodified) drag neither opens the composer nor pins a target", () => {
+  it("a plain (unmodified) drag neither opens the composer nor pins a target", () => {
     const store = createAnnotationStore();
     render(<PromptInlineLab prompt={prompt} annotationStore={store} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
@@ -980,7 +980,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(store.list().length).toBe(0);
   });
 
-  test("Cmd at mousedown but released before mouseup still lands the range", () => {
+  it("Cmd at mousedown but released before mouseup still lands the range", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -995,7 +995,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(composer()).toBeTruthy();
   });
 
-  test("a Cmd+drag across bullets maps to the LIST: ring and composer cover the swath, the ancestor range lands", async () => {
+  it("a Cmd+drag across bullets maps to the LIST: ring and composer cover the swath, the ancestor range lands", async () => {
     const store = createAnnotationStore();
     render(<PromptInlineLab prompt={prompt} annotationStore={store} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
@@ -1072,7 +1072,7 @@ describe("PromptInlineLab annotate mode", () => {
     });
   });
 
-  test("annotate mode disarms click-to-edit and keeps row text natively selectable", () => {
+  it("annotate mode disarms click-to-edit and keeps row text natively selectable", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -1109,7 +1109,7 @@ describe("PromptInlineLab annotate mode", () => {
     ).toBeTruthy();
   });
 
-  test("annotate mode hides every stamped editor affordance via the stylesheet", () => {
+  it("annotate mode hides every stamped editor affordance via the stylesheet", () => {
     render(<PromptInlineLab prompt={prompt} />);
 
     // Edit mode: under the one-handle model the block grip/menu cluster
@@ -1162,7 +1162,7 @@ describe("PromptInlineLab annotate mode", () => {
     ).not.toContain("[data-prompt-affordance]");
   });
 
-  test("the targeting rings hug the row's text region, not the full row", () => {
+  it("the targeting rings hug the row's text region, not the full row", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -1189,7 +1189,7 @@ describe("PromptInlineLab annotate mode", () => {
     expect(selectedRing()!.style.height).toBe("16px");
   });
 
-  test("an open composer suppresses the hover ring/chip; closing restores them", () => {
+  it("an open composer suppresses the hover ring/chip; closing restores them", () => {
     render(<PromptInlineLab prompt={prompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -1222,7 +1222,7 @@ describe("PromptInlineLab annotate mode", () => {
     ).toBe("List item");
   });
 
-  test("Run agent forwards the annotation id to onAnnotationAgentRun", async () => {
+  it("Run agent forwards the annotation id to onAnnotationAgentRun", async () => {
     const store = createAnnotationStore();
     const added = store.add({
       target: targetForNode(prompt, "paragraph-1"),
@@ -1258,7 +1258,7 @@ describe("PromptInlineLab annotate mode", () => {
 });
 
 describe("PromptInlineLab inline composer", () => {
-  test("Enter queues; the clicked leaf is what lands", async () => {
+  it("Enter queues; the clicked leaf is what lands", async () => {
     const store = createAnnotationStore();
     render(<PromptInlineLab prompt={nestedPrompt} annotationStore={store} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
@@ -1281,7 +1281,7 @@ describe("PromptInlineLab inline composer", () => {
     expect(composer()).toBeNull();
   });
 
-  test("every gesture queues — bare Enter, legacy chords, and the button", async () => {
+  it("every gesture queues — bare Enter, legacy chords, and the button", async () => {
     const filed: Array<{
       disposition: string;
       nodeId: string | null;
@@ -1331,7 +1331,7 @@ describe("PromptInlineLab inline composer", () => {
     ]);
   });
 
-  test("filing never launches a run — the queue waits for Apply", async () => {
+  it("filing never launches a run — the queue waits for Apply", async () => {
     const filed: string[] = [];
     const ran: string[] = [];
     const session: PromptEditSession = {
@@ -1357,7 +1357,7 @@ describe("PromptInlineLab inline composer", () => {
     expect(ran).toEqual([]);
   });
 
-  test("an open composer is sticky: only × or Escape closes it", () => {
+  it("an open composer is sticky: only × or Escape closes it", () => {
     render(<PromptInlineLab prompt={nestedPrompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -1376,7 +1376,7 @@ describe("PromptInlineLab inline composer", () => {
     expect(composer()).toBeNull();
   });
 
-  test("the composer inserts in flow above the first row of a nested target", () => {
+  it("the composer inserts in flow above the first row of a nested target", () => {
     render(<PromptInlineLab prompt={nestedPrompt} />);
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
 
@@ -1396,7 +1396,7 @@ describe("PromptInlineLab inline composer", () => {
     ).toBeTruthy();
   });
 
-  test("composer submits route to onSendRequest when the session owns requests", async () => {
+  it("composer submits route to onSendRequest when the session owns requests", async () => {
     const sent: Array<{ nodeId: string | null; body: string }> = [];
     const store = createAnnotationStore();
     render(
@@ -1434,7 +1434,7 @@ describe("PromptInlineLab inline composer", () => {
 describe("PromptInlineLab comments on the AI tab", () => {
   // 2026-08-05 redesign: the COMMENTS zone left the Edit tab — what's active
   // (open requests, comments, runs) shows only in the AI state's workspace.
-  test("the Edit tab carries no comments zone; open requests list on the AI tab", () => {
+  it("the Edit tab carries no comments zone; open requests list on the AI tab", () => {
     const session: PromptEditSession = {
       requests: [
         {
@@ -1472,7 +1472,7 @@ describe("PromptInlineLab comments on the AI tab", () => {
     expect(card.textContent).toContain("Tighten the opener");
   });
 
-  test("closed loops file as ✓/✕ records on the AI tab", () => {
+  it("closed loops file as ✓/✕ records on the AI tab", () => {
     const closed = (
       alias: string,
       status: "applied" | "declined",
@@ -1507,7 +1507,7 @@ describe("PromptInlineLab comments on the AI tab", () => {
 });
 
 describe("PromptInlineLab comment ticks", () => {
-  test("commented blocks carry a tick; hovering the queue card lights them", () => {
+  it("commented blocks carry a tick; hovering the queue card lights them", () => {
     const session: PromptEditSession = {
       requests: [
         {
@@ -1553,7 +1553,7 @@ describe("PromptInlineLab comment ticks", () => {
 });
 
 describe("PromptInlineLab margin comment indicators", () => {
-  test("an annotated block grows a count bubble inside the rows container", () => {
+  it("an annotated block grows a count bubble inside the rows container", () => {
     const store = createAnnotationStore();
     store.add({
       target: targetForNode(prompt, "paragraph-1"),
@@ -1597,7 +1597,7 @@ describe("PromptInlineLab margin comment indicators", () => {
     expect(document.querySelector('[data-lab-zone="details"]')).toBeTruthy();
   });
 
-  test("clicking a bubble reopens the inline composer prefilled; saving refiles and dismisses", async () => {
+  it("clicking a bubble reopens the inline composer prefilled; saving refiles and dismisses", async () => {
     const filed: Array<{ body: string; nodeId: string | null }> = [];
     const dismissed: string[] = [];
     const session: PromptEditSession = {
@@ -1653,7 +1653,7 @@ describe("PromptInlineLab margin comment indicators", () => {
     expect(document.querySelector("[data-lab-composer]")).toBeNull();
   });
 
-  test("document-level notes grow no bubble", () => {
+  it("document-level notes grow no bubble", () => {
     render(
       <PromptInlineLab
         prompt={prompt}

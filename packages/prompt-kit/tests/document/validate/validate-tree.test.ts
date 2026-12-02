@@ -1,9 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { definePrompt, validatePrompt } from "../../../src";
 
 describe("validatePrompt", () => {
-  test("accepts a valid prompt tree", () => {
+  it("accepts a valid prompt tree", () => {
     const prompt = definePrompt({
       id: "validPrompt",
       archetype: "workflow",
@@ -29,7 +29,7 @@ describe("validatePrompt", () => {
     expect(result.diagnostics).toEqual([]);
   });
 
-  test("reports duplicate ids, invalid tags, and unknown variables", () => {
+  it("reports duplicate ids, invalid tags, and unknown variables", () => {
     const prompt = definePrompt({
       id: "invalidPrompt",
       archetype: "workflow",

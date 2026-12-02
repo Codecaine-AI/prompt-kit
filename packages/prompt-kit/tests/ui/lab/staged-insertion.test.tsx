@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { buildXmlLineModel } from "../../../src/document/render/line-model";
 import type { PromptDocument } from "../../../src/index";
@@ -13,7 +13,7 @@ const prompt: PromptDocument = {
   nodes: [{ type: "paragraph", id: "body", content: ["Existing text"] }],
 };
 
-test.each(["end", "start"])("keeps the staged paragraph protected during insertion at the %s", (boundary) => {
+it.each(["end", "start"])("keeps the staged paragraph protected during insertion at the %s", (boundary) => {
   const before = buildXmlLineModel(prompt).rendered;
   const session: PromptEditSession = {
     requests: [],

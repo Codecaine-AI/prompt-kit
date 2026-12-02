@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PromptBlockNode } from "../../../../src/index";
@@ -27,7 +27,7 @@ function render(activeRow: number | null): string {
 }
 
 describe("SectionOutline", () => {
-	test("renders section names only — no counts, no size bars", () => {
+	it("renders section names only — no counts, no size bars", () => {
 		const markup = render(null);
 		expect(markup).toContain("purpose");
 		expect(markup).toContain("workflow");
@@ -40,13 +40,13 @@ describe("SectionOutline", () => {
 		expect(host.textContent).not.toMatch(/\d/);
 	});
 
-	test("depth-1 entries indent as children", () => {
+	it("depth-1 entries indent as children", () => {
 		const markup = render(null);
 		const child = markup.slice(markup.indexOf("orientate") - 400);
 		expect(child).toContain("pl-6");
 	});
 
-	test("only the active entry speaks the selection accent", () => {
+	it("only the active entry speaks the selection accent", () => {
 		expect(render(null)).not.toContain(EDITOR_COLORS.selectionAccent);
 		const markup = render(12);
 		expect(markup).toContain(EDITOR_COLORS.selectionAccent);
@@ -73,7 +73,7 @@ describe("outlineSectionLabel", () => {
 		return { id: "s1", type: "section", tag, attrs, children: [] };
 	}
 
-	test("named sections label by their name attribute, not the shared tag", () => {
+	it("named sections label by their name attribute, not the shared tag", () => {
 		const line = openLine(
 			section("phase", { name: "orientate" }),
 			'    <phase name="orientate">',
@@ -81,7 +81,7 @@ describe("outlineSectionLabel", () => {
 		expect(outlineSectionLabel(line)).toBe("orientate");
 	});
 
-	test("unnamed sections fall back to the bare tag", () => {
+	it("unnamed sections fall back to the bare tag", () => {
 		expect(
 			outlineSectionLabel(openLine(section("purpose"), "<purpose>")),
 		).toBe("purpose");
@@ -98,7 +98,7 @@ describe("outlineSectionLabel", () => {
 		).toBe("phase");
 	});
 
-	test("non-section containers read the leading word of their tag text", () => {
+	it("non-section containers read the leading word of their tag text", () => {
 		const example: PromptBlockNode = {
 			id: "e1",
 			type: "example",

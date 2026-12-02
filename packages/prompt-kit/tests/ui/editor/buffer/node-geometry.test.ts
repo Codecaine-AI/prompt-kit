@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptBlockNode } from "../../../../src/index";
 
 import type { XmlLine } from "../../../../src/document/render/line-model";

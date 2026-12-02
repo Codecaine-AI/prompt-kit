@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import {
 	loadPromptStyleSettings,
@@ -35,7 +35,7 @@ describe("prompt style defaults", () => {
 	// gone — there is nothing to switch to, so a stray click can never reset
 	// the look. Colors follow the host theme (design-system tokens): "" means
 	// "the token", so no hex default can override the shared look.
-	test("exports the token-seeded baseline", () => {
+	it("exports the token-seeded baseline", () => {
 		expect(PROMPT_STYLE_DEFAULTS).toEqual({
 			fontFamily: "sans",
 			fontSize: 15,
@@ -87,7 +87,7 @@ describe("prompt style defaults", () => {
 		});
 	});
 
-	test("maps every color setting to a design-system token", () => {
+	it("maps every color setting to a design-system token", () => {
 		const colorKeys = Object.keys(PROMPT_STYLE_DEFAULTS).filter((key) =>
 			key.endsWith("Color"),
 		);
@@ -101,7 +101,7 @@ describe("prompt style defaults", () => {
 });
 
 describe("normalizePromptStyleSettings", () => {
-	test("fills defaults, clamps numbers, validates enums, and canonicalizes colors", () => {
+	it("fills defaults, clamps numbers, validates enums, and canonicalizes colors", () => {
 		const normalized = normalizePromptStyleSettings({
 			fontFamily: "comic-sans",
 			fontSize: 999,
@@ -134,7 +134,7 @@ describe("normalizePromptStyleSettings", () => {
 		expect(normalized.dropIndicatorOpacity).toBe(0);
 	});
 
-	test("ignores retired fields (presets, line numbers, row shading)", () => {
+	it("ignores retired fields (presets, line numbers, row shading)", () => {
 		// Payloads persisted before the one-theme cleanup carry retired keys —
 		// they normalize away without leaking into the result.
 		const normalized = normalizePromptStyleSettings({
@@ -151,7 +151,7 @@ describe("normalizePromptStyleSettings", () => {
 		expect("gutterWidth" in normalized).toBe(false);
 	});
 
-	test("rejects non-object and non-finite input without sharing defaults", () => {
+	it("rejects non-object and non-finite input without sharing defaults", () => {
 		const first = normalizePromptStyleSettings(null);
 		const second = normalizePromptStyleSettings({
 			fontSize: Number.POSITIVE_INFINITY,
@@ -162,7 +162,7 @@ describe("normalizePromptStyleSettings", () => {
 		expect(first).not.toBe(PROMPT_STYLE_DEFAULTS);
 	});
 
-	test("keeps an empty color as follow-the-theme and maps retired fonts to token families", () => {
+	it("keeps an empty color as follow-the-theme and maps retired fonts to token families", () => {
 		const normalized = normalizePromptStyleSettings({
 			surfaceColor: "",
 			tagNameColor: "  ",
@@ -178,7 +178,7 @@ describe("normalizePromptStyleSettings", () => {
 });
 
 describe("prompt style persistence", () => {
-	test("round-trips a normalized, versioned payload", () => {
+	it("round-trips a normalized, versioned payload", () => {
 		const storage = memoryStorage();
 		const settings = normalizePromptStyleSettings({
 			...PROMPT_STYLE_DEFAULTS,
@@ -194,14 +194,14 @@ describe("prompt style persistence", () => {
 		expect(loadPromptStyleSettings(storage)).toEqual(settings);
 	});
 
-	test("stores under the legacy key raised by one", () => {
+	it("stores under the legacy key raised by one", () => {
 		expect(PROMPT_STYLE_LEGACY_STORAGE_KEY).toBe("agentKernel.promptEditorStyle.v2");
 		expect(PROMPT_STYLE_STORAGE_KEY).toBe("agentKernel.promptEditorStyle.v3");
 		expect(promptStyleStorageKey("observatory.style.v9")).toBe("observatory.style.v10");
 		expect(promptStyleStorageKey("unversioned")).toBe("unversioned.v2");
 	});
 
-	test("migrates the old reading defaults and preserves custom geometry", () => {
+	it("migrates the old reading defaults and preserves custom geometry", () => {
 		const storage = memoryStorage({
 			[PROMPT_STYLE_LEGACY_STORAGE_KEY]: JSON.stringify({version: 2, settings: {
 				fontFamily: "system", fontSize: 13, lineHeight: 22, contentWidth: 136,
@@ -214,7 +214,7 @@ describe("prompt style persistence", () => {
 		});
 	});
 
-	test("carries non-color settings over from the legacy key and drops its colors", () => {
+	it("carries non-color settings over from the legacy key and drops its colors", () => {
 		const legacy = JSON.stringify({
 			version: 3,
 			settings: {
@@ -248,7 +248,7 @@ describe("prompt style persistence", () => {
 		expect(storage.entries.get(PROMPT_STYLE_LEGACY_STORAGE_KEY)).toBe(legacy);
 	});
 
-	test("reads only the raised key once it exists", () => {
+	it("reads only the raised key once it exists", () => {
 		const storage = memoryStorage({
 			[PROMPT_STYLE_LEGACY_STORAGE_KEY]: '{"version":3,"settings":{"fontSize":19}}',
 			[PROMPT_STYLE_STORAGE_KEY]: '{"version":3,"settings":{"fontSize":12}}',
@@ -256,7 +256,7 @@ describe("prompt style persistence", () => {
 		expect(loadPromptStyleSettings(storage).fontSize).toBe(12);
 	});
 
-	test("a reset sticks while a legacy entry exists, which stays untouched", () => {
+	it("a reset sticks while a legacy entry exists, which stays untouched", () => {
 		const legacy = '{"version":3,"settings":{"fontSize":19}}';
 		const storage = memoryStorage({ [PROMPT_STYLE_LEGACY_STORAGE_KEY]: legacy });
 		expect(loadPromptStyleSettings(storage).fontSize).toBe(19);
@@ -271,7 +271,7 @@ describe("prompt style persistence", () => {
 		expect(storage.entries.get(PROMPT_STYLE_LEGACY_STORAGE_KEY)).toBe(legacy);
 	});
 
-	test("removes storage when reset to defaults", () => {
+	it("removes storage when reset to defaults", () => {
 		const storage = memoryStorage({
 			[PROMPT_STYLE_STORAGE_KEY]: '{"version":2,"settings":{"fontSize":19}}',
 		});
@@ -282,7 +282,7 @@ describe("prompt style persistence", () => {
 		expect(loadPromptStyleSettings(storage)).toEqual(PROMPT_STYLE_DEFAULTS);
 	});
 
-	test("falls back safely for corrupt and wrong-version payloads", () => {
+	it("falls back safely for corrupt and wrong-version payloads", () => {
 		const corrupt = memoryStorage({
 			[PROMPT_STYLE_STORAGE_KEY]: "{",
 		});
@@ -294,7 +294,7 @@ describe("prompt style persistence", () => {
 		expect(loadPromptStyleSettings(future)).toEqual(PROMPT_STYLE_DEFAULTS);
 	});
 
-	test("tolerates storage access failures", () => {
+	it("tolerates storage access failures", () => {
 		const broken: PromptStyleStorage = {
 			getItem: () => {
 				throw new Error("blocked");
@@ -321,7 +321,7 @@ describe("prompt style persistence", () => {
 });
 
 describe("promptStyleVars", () => {
-	test("paints every color from the theme and ignores saved picks while color controls are hidden", () => {
+	it("paints every color from the theme and ignores saved picks while color controls are hidden", () => {
 		expect(SHOW_COLOR_CONTROLS).toBe(false);
 		const settings = { ...PROMPT_STYLE_DEFAULTS, surfaceColor: "#222222", hoverColor: "#334455", fontSize: 17 };
 		for (const options of [{}, { followTheme: true }]) {
@@ -335,7 +335,7 @@ describe("promptStyleVars", () => {
 		expect(settings.surfaceColor).toBe("#222222");
 	});
 
-	test("emits no literal color: every color variable reads a design-system token", () => {
+	it("emits no literal color: every color variable reads a design-system token", () => {
 		const vars = promptStyleVars(PROMPT_STYLE_DEFAULTS) as Record<string, string>;
 		for (const [name, value] of Object.entries(vars)) {
 			expect(`${name}: ${value}`).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i);
@@ -362,7 +362,7 @@ describe("promptStyleVars", () => {
 		expect(vars["--prompt-editor-landmark"]).toBe("transparent");
 	});
 
-	test("emits prompt-scoped metrics, toggles, palette, and alpha colors", () => {
+	it("emits prompt-scoped metrics, toggles, palette, and alpha colors", () => {
 		const vars = promptStyleVars({
 			...PROMPT_STYLE_DEFAULTS,
 			fontFamily: "ibm-plex-mono",
@@ -395,7 +395,7 @@ describe("promptStyleVars", () => {
 		);
 	});
 
-	test("emits landmark, gap, and inline-chip tokens", () => {
+	it("emits landmark, gap, and inline-chip tokens", () => {
 		const vars = promptStyleVars({
 			...PROMPT_STYLE_DEFAULTS,
 			lineHeight: 20,

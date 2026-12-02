@@ -1,10 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect, it } from "@effect/vitest"
 import { render } from "@testing-library/react";
 import { definePrompt } from "../../../../src";
 import { PromptFlowInspector } from "../../../../src/ui/editor/inspector";
 import { createPromptEditorModel } from "../../../../src/ui/editor/model";
 
-test("selecting a valid sibling clears the section tag diagnostic", () => {
+it("selecting a valid sibling clears the section tag diagnostic", () => {
 	const prompt = definePrompt({
 		id: "instructions",
 		nodes: Array.from({ length: 11 }, (_, index) => ({

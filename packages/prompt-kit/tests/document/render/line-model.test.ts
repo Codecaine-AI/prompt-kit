@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import type { PromptBlockNode, PromptDocument } from "../../../src/index";
 import {
 	ensurePromptNodeIds,

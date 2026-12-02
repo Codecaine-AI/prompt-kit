@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { ContextSurface } from "../../../../src/ui/lab/page/ContextSurface";
@@ -27,7 +27,7 @@ function outline(): HTMLElement | null {
 }
 
 describe("ContextSurface outline", () => {
-	test("lists the preview's sections, names only", () => {
+	it("lists the preview's sections, names only", () => {
 		render(<ContextSurface context={{ renderedContext: SECTIONED }} />);
 		const nav = outline();
 		expect(nav).not.toBeNull();
@@ -37,7 +37,7 @@ describe("ContextSurface outline", () => {
 		
 	});
 
-	test("every entry has a scroll anchor row in the buffer", () => {
+	it("every entry has a scroll anchor row in the buffer", () => {
 		const { container } = render(
 			<ContextSurface context={{ renderedContext: SECTIONED }} />,
 		);
@@ -48,7 +48,7 @@ describe("ContextSurface outline", () => {
 		}
 	});
 
-	test("clicking an entry scrolls the buffer and marks it active", () => {
+	it("clicking an entry scrolls the buffer and marks it active", () => {
 		const { container } = render(
 			<ContextSurface context={{ renderedContext: SECTIONED }} />,
 		);
@@ -79,7 +79,7 @@ describe("ContextSurface outline", () => {
 		).toBeNull();
 	});
 
-	test("flat text and absent context show no outline", () => {
+	it("flat text and absent context show no outline", () => {
 		const { rerender } = render(
 			<ContextSurface
 				context={{ renderedContext: "just some prose\nno tags here" }}
@@ -95,7 +95,7 @@ describe("ContextSurface outline", () => {
 		expect(screen.getByText(/This agent has no context module/)).toBeDefined();
 	});
 
-	test("the host's width guard suppresses the column", () => {
+	it("the host's width guard suppresses the column", () => {
 		render(
 			<ContextSurface
 				context={{ renderedContext: SECTIONED }}
@@ -107,7 +107,7 @@ describe("ContextSurface outline", () => {
 });
 
 describe("contextOutlineSections", () => {
-	test("finds a tool name on multiline attribute rows", () => {
+	it("finds a tool name on multiline attribute rows", () => {
 		const displayedTools = [
 			"<available_tools>",
 			"    <tool",
@@ -122,7 +122,7 @@ describe("contextOutlineSections", () => {
 		]);
 	});
 
-	test("entries are top-level opens plus depth-1 containers, identity attributes first", () => {
+	it("entries are top-level opens plus depth-1 containers, identity attributes first", () => {
 		expect(contextOutlineSections(SECTIONED)).toEqual([
 			{ row: 0, nodeId: "context:0", label: "repo_files", depth: 0 },
 			{ row: 1, nodeId: "context:1", label: "a.ts", depth: 1 },
@@ -130,7 +130,7 @@ describe("contextOutlineSections", () => {
 		]);
 	});
 
-	test("deeper containers, self-closing tags, and fenced text are not entries", () => {
+	it("deeper containers, self-closing tags, and fenced text are not entries", () => {
 		const content = [
 			"<a>",
 			"    <b>",
@@ -151,7 +151,7 @@ describe("contextOutlineSections", () => {
 });
 
 describe("ContextSurface JSON syntax", () => {
-	test("keeps indented JSON and colors keys and values without a field layout", () => {
+	it("keeps indented JSON and colors keys and values without a field layout", () => {
 		const content = '<evaluation_assignment>\n' + JSON.stringify({ brand: "Example Skincare", count: 3, ready: true, requirements: ["Check every page."] }, null, 2) + '\n</evaluation_assignment>';
 		const { container } = render(<ContextSurface context={{ renderedContext: content }} />);
 		const rows = Array.from(container.querySelectorAll("[data-prompt-row]"), row => row.textContent);

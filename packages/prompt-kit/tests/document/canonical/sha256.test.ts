@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { createHash } from "node:crypto";
 
 import { sha256Hex } from "../../../src/document/canonical/sha256";
@@ -8,7 +8,7 @@ function reference(input: string): string {
 }
 
 describe("sha256Hex", () => {
-	test("matches node:crypto across padding and content edge cases", () => {
+	it("matches node:crypto across padding and content edge cases", () => {
 		const vectors = [
 			"",
 			"abc",

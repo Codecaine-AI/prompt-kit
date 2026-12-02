@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { useState } from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { PromptBlockNode, PromptDocument, SectionNode } from "../../../../src/index";

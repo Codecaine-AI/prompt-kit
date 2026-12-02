@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 import { canonicalizePrompt, type PromptDocument } from "../../../../src/index";
 import {
 	removePromptBlockNodeByIdWithStep,
@@ -21,7 +21,7 @@ function baseDoc(): PromptDocument {
 }
 
 describe("createPromptLabHistory", () => {
-	test("step commit, undo, redo round-trips the document", () => {
+	it("step commit, undo, redo round-trips the document", () => {
 		const history = createPromptLabHistory(baseDoc());
 		const before = canonicalizePrompt(history.current());
 
@@ -45,7 +45,7 @@ describe("createPromptLabHistory", () => {
 		expect(canonicalizePrompt(history.current())).toBe(after);
 	});
 
-	test("metadata edits are undoable and interleave with step edits", () => {
+	it("metadata edits are undoable and interleave with step edits", () => {
 		const history = createPromptLabHistory(baseDoc());
 		history.commitMeta({ title: "New title" });
 
@@ -69,7 +69,7 @@ describe("createPromptLabHistory", () => {
 		expect(history.current().nodes).toHaveLength(1);
 	});
 
-	test("commit clears the redo stack", () => {
+	it("commit clears the redo stack", () => {
 		const history = createPromptLabHistory(baseDoc());
 		history.commitMeta({ title: "A" });
 		history.undo();
@@ -79,14 +79,14 @@ describe("createPromptLabHistory", () => {
 		expect(history.current().title).toBe("B");
 	});
 
-	test("no-op commits report false and add no history", () => {
+	it("no-op commits report false and add no history", () => {
 		const history = createPromptLabHistory(baseDoc());
 		expect(history.commitSteps([])).toBe(false);
 		expect(history.commitMeta({ title: "Original title" })).toBe(false);
 		expect(history.canUndo()).toBe(false);
 	});
 
-	test("undo works across a save boundary and re-dirties the draft", () => {
+	it("undo works across a save boundary and re-dirties the draft", () => {
 		const history = createPromptLabHistory(baseDoc());
 		expect(history.isDirty()).toBe(false);
 
@@ -107,7 +107,7 @@ describe("createPromptLabHistory", () => {
 		expect(history.isDirty()).toBe(false);
 	});
 
-	test("a submitted snapshot does not mark a newer edit as saved", () => {
+	it("a submitted snapshot does not mark a newer edit as saved", () => {
 		const history = createPromptLabHistory(baseDoc());
 		history.commitMeta({ title: "Submitted" });
 		const submitted = history.current();
@@ -122,7 +122,7 @@ describe("createPromptLabHistory", () => {
 		expect(history.isDirty()).toBe(false);
 	});
 
-	test("transactions carry local (browser-safe) hashes", () => {
+	it("transactions carry local (browser-safe) hashes", () => {
 		const history = createPromptLabHistory(baseDoc());
 		const removal = removePromptBlockNodeByIdWithStep(history.current(), "p2");
 		history.commitSteps([removal.step!]);

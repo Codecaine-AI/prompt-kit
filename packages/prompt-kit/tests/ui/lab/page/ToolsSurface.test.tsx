@@ -1,9 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "@effect/vitest"
 
 import { formatToolsForDisplay } from "../../../../src/ui/lab/page/ToolsSurface";
 
 describe("formatToolsForDisplay", () => {
-	test("expands tool elements with two or more attributes", () => {
+	it("expands tool elements with two or more attributes", () => {
 		const source = [
 			"<available_tools>",
 			'    <tool name="kv2_search" label="Search knowledge" use_when="A value with \\"quotes\\" and spaces" />',
@@ -20,7 +20,7 @@ describe("formatToolsForDisplay", () => {
 		].join("\n"));
 	});
 
-	test("preserves wrapper, non-tool lines, and single-attribute tools", () => {
+	it("preserves wrapper, non-tool lines, and single-attribute tools", () => {
 		const source = [
 			"<available_tools>",
 			"literal content  ",
@@ -30,7 +30,7 @@ describe("formatToolsForDisplay", () => {
 		expect(formatToolsForDisplay(source)).toBe(source);
 	});
 
-	test("leaves malformed tool lines verbatim", () => {
+	it("leaves malformed tool lines verbatim", () => {
 		const source = [
 			"<available_tools>",
 			'    <tool name="broken label="Still broken" />',

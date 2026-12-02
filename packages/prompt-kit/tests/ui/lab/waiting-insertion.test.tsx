@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { PromptDocument } from "../../../src/index";
 import { PromptInlineLab, type PromptEditSession } from "../../../src/ui/lab";
@@ -21,7 +21,7 @@ const waiting = (nodeId: string): PromptEditSession["requests"][number] => ({
   body: "Keep the current wording?",
   target: { kind: "prompt-node", docId: prompt.id, nodeId },
 });
-test("the waiting bar stays between its preceding paragraph and target during insertion", () => {
+it("the waiting bar stays between its preceding paragraph and target during insertion", () => {
   const view = render(<PromptInlineLab prompt={prompt} declaredVariables="unknown"
     promptEditSession={{ requests: [waiting("second")], proposals: [] }} />);
   const bar = () => view.getByLabelText("Reply to R2");

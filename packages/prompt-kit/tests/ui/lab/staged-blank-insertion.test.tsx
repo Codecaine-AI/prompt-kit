@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, it } from "@effect/vitest"
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { PromptDocument } from "../../../src/index";
 import { buildXmlLineModel } from "../../../src/document/render/line-model";
@@ -26,7 +26,7 @@ const proposal: PromptEditSession["proposals"][number] = {
   steps: [],
 };
 
-test.each([true, false])("can type at the start beside a blank first paragraph, staged %s", (staged) => {
+it.each([true, false])("can type at the start beside a blank first paragraph, staged %s", (staged) => {
   const blank: PromptDocument = {
     ...prompt,
     nodes: [{ type: "paragraph", id: "first", content: [""] }, { type: "paragraph", id: "second", content: ["Second text"] }],

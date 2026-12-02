@@ -7,7 +7,7 @@
 //   narrated one card at a time.
 //   The mode itself is ambient: an edge line, a tinted dock, a breathing chip.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, it } from "@effect/vitest"
 import { useState } from "react";
 import {
 	cleanup,
@@ -103,7 +103,7 @@ const railRecord = (alias: string) =>
 /* ------------------------------------------------------------------ */
 
 describe("the queue owns agent work", () => {
-	test("a legacy run-now request queues like everything else", () => {
+	it("a legacy run-now request queues like everything else", () => {
 		openAnnotate({
 			requests: [request("R4", "run-now", "working")],
 			proposals: [],
@@ -114,7 +114,7 @@ describe("the queue owns agent work", () => {
 		expect(railCard("R4")).toBeTruthy();
 	});
 
-	test("staged: the diff in place carries the proposal action bar", () => {
+	it("staged: the diff in place carries the proposal action bar", () => {
 		const accepted: string[] = [];
 		const discarded: string[] = [];
 		openAnnotate({
@@ -144,7 +144,7 @@ describe("the queue owns agent work", () => {
 		expect(discarded).toEqual(["R4"]);
 	});
 
-	test("Accept resolves that ONE request: the diff closes and a record files", () => {
+	it("Accept resolves that ONE request: the diff closes and a record files", () => {
 		// A miniature host: accepting flips the request to `applied` and drops
 		// its proposal, exactly as the container does.
 		function Host() {
@@ -207,7 +207,7 @@ describe("the queue owns agent work", () => {
 /* ------------------------------------------------------------------ */
 
 describe("the sidebar queue", () => {
-	test("Apply launches the queued set in order and narrates one card at a time", () => {
+	it("Apply launches the queued set in order and narrates one card at a time", () => {
 		const applied: string[][] = [];
 		function Host() {
 			const [proposals, setProposals] = useState<PromptEditProposal[]>([]);
@@ -272,7 +272,7 @@ describe("the sidebar queue", () => {
 		expect(cardState("R3")).toBe("processing");
 	});
 
-	test("a global note is a queue entry with a document chip and no node", () => {
+	it("a global note is a queue entry with a document chip and no node", () => {
 		openAnnotate({
 			requests: [request("R3", "global", "open")],
 			proposals: [],
@@ -283,7 +283,7 @@ describe("the sidebar queue", () => {
 		).toBe("document");
 	});
 
-	test("the rail's document input files a global note", () => {
+	it("the rail's document input files a global note", () => {
 		const filed: Array<[string, string | null]> = [];
 		openAnnotate({
 			requests: [],
@@ -303,7 +303,7 @@ describe("the sidebar queue", () => {
 		expect(filed).toEqual([["global", null]]);
 	});
 
-	test("a queued note whose node moved under it picks up the conflict chip", () => {
+	it("a queued note whose node moved under it picks up the conflict chip", () => {
 		openAnnotate({
 			requests: [
 				// Filed against paragraph-1 when it rendered something else.
@@ -338,7 +338,7 @@ describe("the sidebar queue", () => {
 /* ------------------------------------------------------------------ */
 
 describe("ambient mode signals", () => {
-	test("entering expands AI while keeping the rail and idle icon quiet", () => {
+	it("entering expands AI while keeping the rail and idle icon quiet", () => {
 		render(<PromptInlineLab prompt={prompt} />);
 		expect(document.querySelector("[data-lab-annotate-chip]")).toBeNull();
 		// Edit mode: the floating glass dock is up in its dock shape.
@@ -362,7 +362,7 @@ describe("ambient mode signals", () => {
 		expect(document.querySelector("[data-lab-annotate-dot]")).toBeNull();
 	});
 
-	test("the rail marks AI busy while the queue is draining", () => {
+	it("the rail marks AI busy while the queue is draining", () => {
 		openAnnotate({
 			requests: [request("R4", "batch", "open")],
 			proposals: [],
@@ -376,7 +376,7 @@ describe("ambient mode signals", () => {
 		).toBe("fast");
 	});
 
-	test("Escape finishes the mode when no composer is open", () => {
+	it("Escape finishes the mode when no composer is open", () => {
 		render(<PromptInlineLab prompt={prompt} />);
 		fireEvent.click(screen.getByRole("button", { name: "AI" }));
 		// The dock unmounts in annotate mode — mode state reads off the root.
