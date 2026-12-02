@@ -32,9 +32,12 @@ const HarnessIdentity = Config.all({
 
 const GUIDANCE_URI = "codecaine://prompts/guidance";
 
-/** Build the bridge for one workspace and connect it to stdio. Starts the local service when none answers. */
+/**
+ * Build the bridge for one workspace and connect it to stdio. Starts the local service when none answers. The service
+ * can restart on a new port with a new token, so a request that gets no response or a 401 looks the service up again.
+ */
 const connectStdio = Effect.fn("mcp.connectStdio")(function* (initialWorkspace: string) {
-  const state = yield* ensureDaemonEffect;
+  let state = yield* ensureDaemonEffect;
   const harness = yield* HarnessIdentity;
   const identity = { runId: newRunId(), threadId: Option.getOrNull(harness.threadId), agent: Option.getOrNull(harness.agent) };
   // The one runner of every request handler: the services this bridge was built with.
@@ -42,10 +45,23 @@ const connectStdio = Effect.fn("mcp.connectStdio")(function* (initialWorkspace: 
   let workspace = resolve(initialWorkspace);
   let rootsReady: Promise<void> = Promise.resolve();
   const server = new Server({ name: "prompt-kit", version }, { capabilities: { tools: {}, resources: {} }, instructions: MCP_INSTRUCTIONS });
+  /**
+   * One request to the service. When it gets no response or a 401, re-read daemon.json (or start a service when none
+   * answers) and send it once more. Any other response reached the service, so it is never sent again.
+   */
+  const send = Effect.fn("mcp.send")(function* (pathname: string, body?: unknown) {
+    const first = yield* daemonFetchEffect(state, pathname, body).pipe(
+      Effect.map((response): Response | null => response.status === 401 ? null : response),
+      Effect.catchTag("DaemonUnreachable", () => Effect.succeed(null)),
+    );
+    if (first) return first;
+    state = yield* ensureDaemonEffect;
+    return yield* daemonFetchEffect(state, pathname, body);
+  });
   const json = (response: Response) => Effect.tryPromise({ try: () => response.json() as Promise<any>, catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
   const call = Effect.fn("mcp.call")(function* (name: string, args: Record<string, unknown> = {}) {
     yield* Effect.tryPromise({ try: () => rootsReady, catch: (cause) => new BridgeFailed({ detail: messageOf(cause) }) });
-    const response = yield* daemonFetchEffect(state, "/rpc", { workspace, name, arguments: args, identity });
+    const response = yield* send("/rpc", { workspace, name, arguments: args, identity });
     if (!response.ok) return yield* fail(`Prompt service error: ${response.status}`);
     const result = yield* json(response);
     if (name === "prompts_discover" && !result.isError && typeof result.structuredContent?.workspace === "string") workspace = result.structuredContent.workspace;
@@ -53,7 +69,7 @@ const connectStdio = Effect.fn("mcp.connectStdio")(function* (initialWorkspace: 
     return result;
   });
   const listTools = Effect.gen(function* () {
-    const response = yield* daemonFetchEffect(state, "/tools");
+    const response = yield* send("/tools");
     if (!response.ok) return yield* fail("Prompt service unavailable");
     return yield* json(response);
   });
