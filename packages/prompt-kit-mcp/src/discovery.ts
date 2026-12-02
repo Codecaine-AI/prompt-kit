@@ -100,8 +100,8 @@ function relativeTarget(root: string, file: string): string {
 async function loadPrompt(
   projectRoot: string,
   file: string,
-  options: { id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; declaration?: Record<string, unknown>; source: DiscoveredPrompt["source"];
-    declarationSource?: string; declarationKind?: DiscoveredPrompt["declarationKind"]; declarationIdentity?: string; declarationFingerprint?: string },
+  options: { id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; declaration?: Record<string, unknown> | undefined; source: DiscoveredPrompt["source"];
+    declarationSource?: string | undefined; declarationKind?: DiscoveredPrompt["declarationKind"]; declarationIdentity?: string | undefined; declarationFingerprint?: string | undefined },
 ): Promise<DiscoveredPrompt> {
   const canonical = await realpath(file);
   if (!inside(projectRoot, canonical)) throw new Error("Prompt symlink escapes project");

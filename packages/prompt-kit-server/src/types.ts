@@ -5,11 +5,11 @@ export interface PromptTarget {
   /** Canonical PromptDocument JSON path, relative to the store root. */
   promptPath: string;
   /** Derived Markdown path. Defaults by bundle form. */
-  renderedPath?: string;
+  renderedPath?: string | undefined;
   /** Authoritative variable names when no mutation-time validator supplies them. */
-  declaredVariables?: string[];
+  declaredVariables?: string[] | undefined;
   /** Header written before the production render. Defaults to the Kernel-compatible header. */
-  renderedHeader?: string;
+  renderedHeader?: string | undefined;
 }
 
 export interface PromptSnapshot {
@@ -20,7 +20,7 @@ export interface PromptSnapshot {
   promptPath: string;
   renderedPath: string;
   /** True when mutation-time recovery repaired a previously incomplete derived write. */
-  recovered?: boolean;
+  recovered?: boolean | undefined;
 }
 
 export type PromptStoreErrorCode =
@@ -38,19 +38,19 @@ export type PromptStoreErrorCode =
 export interface PromptStoreFailure {
   ok: false;
   code: PromptStoreErrorCode;
-  status?: number;
+  status?: number | undefined;
   detail: string;
-  currentHash?: string;
+  currentHash?: string | undefined;
   /** True only when canonical prompt bytes reached their atomic commit point. */
-  committed?: boolean;
-  errors?: string[];
-  diagnostics?: PromptDiagnostic[];
+  committed?: boolean | undefined;
+  errors?: string[] | undefined;
+  diagnostics?: PromptDiagnostic[] | undefined;
 }
 
 export interface PromptMutationSuccess extends PromptSnapshot {
   changeId: string;
-  changedIds?: string[];
-  source?: string;
+  changedIds?: string[] | undefined;
+  source?: string | undefined;
 }
 
 export type PromptReadResult = PromptSnapshot | PromptStoreFailure;
@@ -59,7 +59,7 @@ export type PromptMutationResult = PromptMutationSuccess | PromptStoreFailure;
 export interface PromptLatestChange {
   changeId: string;
   afterHash: string;
-  source?: string;
+  source?: string | undefined;
 }
 
 export type PromptLatestChangeResult =
@@ -88,32 +88,32 @@ export type PromptStoreValidator = (
 export interface SavePromptInput {
   document: PromptDocument;
   expectedHash: string;
-  source?: string;
-  validate?: PromptStoreValidator;
+  source?: string | undefined;
+  validate?: PromptStoreValidator | undefined;
 }
 
 export interface ApplyPromptOpsInput {
   ops: readonly PromptEditOp[];
   expectedHash: string;
-  source?: string;
-  validate?: PromptStoreValidator;
+  source?: string | undefined;
+  validate?: PromptStoreValidator | undefined;
 }
 
 export interface UndoPromptInput {
   changeId: string;
   expectedHash: string;
-  source?: string;
-  validate?: PromptStoreValidator;
+  source?: string | undefined;
+  validate?: PromptStoreValidator | undefined;
 }
 
 export interface CreatePromptStoreOptions {
   root: string;
   /** Cross-process acquisition deadline. Default 10 seconds. */
-  lockTimeoutMs?: number;
+  lockTimeoutMs?: number | undefined;
   /** Test/host override. Default is a machine-global temp directory. */
-  lockRoot?: string;
+  lockRoot?: string | undefined;
   /** Test-only failure injection after the canonical commit point. */
-  failAfterCanonicalCommit?: () => void | Promise<void>;
+  failAfterCanonicalCommit?: (() => void | Promise<void>) | undefined;
 }
 
 export interface PromptStore {
@@ -126,18 +126,18 @@ export interface PromptStore {
 }
 
 export interface SavePromptFileOptions extends SavePromptInput {
-  root?: string;
-  renderedPath?: string;
-  declaredVariables?: string[];
-  renderedHeader?: string;
-  lockTimeoutMs?: number;
-  lockRoot?: string;
+  root?: string | undefined;
+  renderedPath?: string | undefined;
+  declaredVariables?: string[] | undefined;
+  renderedHeader?: string | undefined;
+  lockTimeoutMs?: number | undefined;
+  lockRoot?: string | undefined;
 }
 
 export interface ReadLatestPromptChangeOptions {
   root: string;
   target: PromptTarget;
   expectedHash: string;
-  lockTimeoutMs?: number;
-  lockRoot?: string;
+  lockTimeoutMs?: number | undefined;
+  lockRoot?: string | undefined;
 }

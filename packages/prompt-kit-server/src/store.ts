@@ -60,17 +60,17 @@ interface ChangeRecord {
   promptPath: string;
   scopeRoot: string;
   renderedFile: string;
-  source?: string;
+  source?: string | undefined;
   createdAt: string;
   updatedAt: string;
-  sequence?: number;
+  sequence?: number | undefined;
   beforeHash: string;
   afterHash: string;
   beforeDocument: PromptDocument;
   afterDocument: PromptDocument;
   phase: "prepared" | "canonical_committed" | "complete" | "aborted";
-  recovered?: boolean;
-  undoOf?: string;
+  recovered?: boolean | undefined;
+  undoOf?: string | undefined;
   rendered: string;
   renderedHeader: string;
 }
@@ -287,10 +287,10 @@ export function createPromptStore(options: CreatePromptStoreOptions): PromptStor
     inputDocument: PromptDocument,
     meta: {
       sequence: number;
-      source?: string;
-      validate?: SavePromptInput["validate"];
-      changedIds?: string[];
-      undoOf?: string;
+      source?: string | undefined;
+      validate?: SavePromptInput["validate"] | undefined;
+      changedIds?: string[] | undefined;
+      undoOf?: string | undefined;
     },
   ): Promise<PromptMutationResult> {
     let committed = false;
@@ -913,10 +913,10 @@ function failureFrom(error: unknown): PromptStoreFailure {
     return fail("invalid_path", error.message, 400);
   }
   const shaped = error as Error & {
-    storeCode?: PromptStoreFailure["code"];
-    status?: number;
-    errors?: string[];
-    diagnostics?: PromptStoreFailure["diagnostics"];
+    storeCode?: PromptStoreFailure["code"] | undefined;
+    status?: number | undefined;
+    errors?: string[] | undefined;
+    diagnostics?: PromptStoreFailure["diagnostics"] | undefined;
   };
   return {
     ...fail(shaped.storeCode ?? "storage_error", shaped.message ?? String(error), shaped.status ?? 500),

@@ -32,7 +32,7 @@ export interface PromptTool {
 export interface PromptToolContext {
   resolvePrompt(projectId: string, promptId: string): Promise<{ project: PromptProject; prompt: DiscoveredPrompt }>;
   onMutation?(event: { taskId?: string; projectId: string; promptId: string; hash: string }): void;
-  onCheck?(event: { taskId?: string; projectId: string; promptId: string; hash: string; ok: boolean }): void;
+  onCheck?(event: { taskId?: string | undefined; projectId: string; promptId: string; hash: string; ok: boolean }): void;
   profileForTask?(taskId: string | undefined, fallback: PromptLintProfile): PromptLintProfile;
 }
 

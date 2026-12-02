@@ -1,0 +1,34 @@
+{
+  // The gate project: the Effect half of the batch 1.7 units (packages/prompt-kit
+  // and packages/studio). Each package keeps its own tsconfig for `bun run typecheck`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "types": ["bun"],
+    // One copy of the React types for the whole program, as in the package tsconfigs.
+    "paths": {
+      "react": ["./packages/prompt-kit/node_modules/@types/react", "./node_modules/@types/react", "../node_modules/@types/react"],
+      "react/*": ["./packages/prompt-kit/node_modules/@types/react/*", "./node_modules/@types/react/*", "../node_modules/@types/react/*"],
+      "react-dom": ["./packages/prompt-kit/node_modules/@types/react-dom", "./node_modules/@types/react-dom", "../node_modules/@types/react-dom"],
+      "react-dom/*": ["./packages/prompt-kit/node_modules/@types/react-dom/*", "./node_modules/@types/react-dom/*", "../node_modules/@types/react-dom/*"]
+    }
+  },
+  "include": [
+    "packages/prompt-kit/src",
+    "packages/prompt-kit/tests",
+    "packages/studio/src",
+    "packages/studio/server",
+    "packages/studio/vite.config.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

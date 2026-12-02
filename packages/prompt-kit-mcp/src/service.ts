@@ -146,7 +146,7 @@ export function createInteractionService(options: InteractionServiceOptions = {}
    * The task a call names, taken at admission before the call's first await. expired is the limit the task was past
    * when the call arrived. admitted is set once taskFor accepts the task for this workspace.
    */
-  type Admission = { task?: TaskState; expired?: RetireReason; admitted: boolean };
+  type Admission = { task?: TaskState | undefined; expired?: RetireReason | undefined; admitted: boolean };
   /**
    * The call's admitted task, if it lives in this workspace. A call already running keeps its task, but a new call on a
    * task past its 12 hours is refused, even while another call on the task runs.
