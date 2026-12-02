@@ -13,9 +13,10 @@ in the core folder, not here.
 | `@codecaine-ai/prompt-kit-studio` (Studio app and its API) | `packages/studio` | `packages/studio/server` and `packages/studio/src` |
 
 The UI is Effect UI. `./effect` exports the components for Effect UI hosts.
-React hosts keep `./ui/lab`, `./ui/style` and `./ui/surface`: their React
+React hosts keep `./ui/lab` and `./ui/style`: their React
 components are thin wrappers in `src/react` over the one mount entry
-(`PromptKitMount`). Wave 5 deletes `src/react` when the last React host flips.
+(`PromptKitMount`). `./ui/surface` has no React, so a host that imports it
+does not ship React. Wave 5 deletes `src/react` when the last React host flips.
 
 Other core packages import `@codecaine-ai/prompt-kit` and
 `@codecaine-ai/prompt-kit-server`. Before you remove an export, search the
