@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { GUIDANCE_PROFILES, GUIDANCE_TOPICS, loadGuidance } from "@codecaine-ai/prompt-kit-server";
+import { Effect } from "effect";
 import pkg from "../package.json";
 import { TOPIC_PART_BYTES, setServedTextHook, topicParts } from "./guidance";
 import { SCENARIOS, STANDARDS_GATE, guidanceManifest, type ManifestUnit } from "./guidance-manifest";
@@ -295,7 +296,7 @@ describe("prompts_capabilities", () => {
   });
 
   test("lists 10 tools", () => {
-    const tools = createPromptTools({ resolvePrompt: async () => { throw new Error("unused"); } });
+    const tools = createPromptTools({ resolvePrompt: () => Effect.die("unused") });
     const listed = service.listTools().map((tool) => tool.name);
     expect(listed).toEqual(TEN_TOOLS);
     expect(tools.map((tool) => tool.name).every((name) => listed.includes(name))).toBe(true);

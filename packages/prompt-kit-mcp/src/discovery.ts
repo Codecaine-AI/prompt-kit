@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { validatePromptDocumentShape, type PromptDocument } from "@codecaine-ai/prompt-kit";
+import { Data, Effect } from "effect";
 import { normalizeDeclarations } from "./declarations";
+import { isMissing, messageOf } from "./errors";
 
 export type PromptProfile = "agent" | "single-output" | "generic";
 
@@ -55,80 +57,96 @@ type Manifest = {
   profile?: unknown;
 };
 
+/** A workspace, manifest, catalog or prompt that discovery cannot use. detail is the text the result reports. */
+export class DiscoveryFailed extends Data.TaggedError("DiscoveryFailed")<{ readonly detail: string }> {
+  override get message(): string { return this.detail; }
+}
+
+const fail = (detail: string) => Effect.fail(new DiscoveryFailed({ detail }));
+/** A filesystem call. A failure keeps the call's own message. */
+const io = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: (cause) => new DiscoveryFailed({ detail: messageOf(cause) }) });
+
 const inside = (root: string, target: string): boolean => {
   const rel = relative(root, target);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
-async function isDirectory(path: string): Promise<boolean> {
-  try { return (await stat(path)).isDirectory(); } catch { return false; }
-}
+const isDirectory = (path: string) => Effect.tryPromise(() => stat(path)).pipe(
+  Effect.map((info) => info.isDirectory()),
+  Effect.orElseSucceed(() => false),
+);
 
-async function readJson(path: string): Promise<unknown | undefined> {
-  try { return JSON.parse(await readFile(path, "utf8")); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new Error(`Cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+/** Read one entry for a pattern, without following symlinks. */
+const scan = (pattern: string, cwd: string, onlyFiles: boolean) =>
+  io(() => Array.fromAsync(new Bun.Glob(pattern).scan({ cwd, onlyFiles, followSymlinks: false })));
+
+/** The file does not exist. readJson answers undefined for it. */
+class FileMissing extends Data.TaggedError("FileMissing")<{}> {}
+
+/** The parsed JSON file, or undefined when it does not exist. */
+const readJson = (path: string): Effect.Effect<unknown, DiscoveryFailed> => Effect.tryPromise({
+  try: async () => JSON.parse(await readFile(path, "utf8")) as unknown,
+  catch: (cause) => isMissing(cause) ? new FileMissing() : new DiscoveryFailed({ detail: `Cannot read ${path}: ${messageOf(cause)}` }),
+}).pipe(Effect.catchTag("FileMissing", () => Effect.succeed(undefined)));
 
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function profile(value: unknown, fallback: PromptProfile = "generic"): PromptProfile {
-  if (value === undefined) return fallback;
-  if (value === "agent" || value === "single-output" || value === "generic") return value;
-  throw new Error(`Invalid prompt profile ${JSON.stringify(value)}`);
+function profile(value: unknown, fallback: PromptProfile = "generic"): Effect.Effect<PromptProfile, DiscoveryFailed> {
+  if (value === undefined) return Effect.succeed(fallback);
+  if (value === "agent" || value === "single-output" || value === "generic") return Effect.succeed(value);
+  return fail(`Invalid prompt profile ${JSON.stringify(value)}`);
 }
 
-async function confinedExisting(root: string, input: string, kind: "file" | "directory"): Promise<string> {
-  if (typeof input !== "string" || !input || isAbsolute(input)) throw new Error(`${kind} path must be a non-empty relative path`);
+const confinedExisting = Effect.fn("discovery.confinedExisting")(function* (root: string, input: string, kind: "file" | "directory") {
+  if (typeof input !== "string" || !input || isAbsolute(input)) return yield* fail(`${kind} path must be a non-empty relative path`);
   const lexical = resolve(root, input);
-  if (!inside(root, lexical)) throw new Error(`${kind} path escapes project: ${input}`);
-  const canonical = await realpath(lexical);
-  if (!inside(root, canonical)) throw new Error(`${kind} symlink escapes project: ${input}`);
-  const info = await stat(canonical);
-  if (kind === "file" ? !info.isFile() : !info.isDirectory()) throw new Error(`${input} is not a ${kind}`);
+  if (!inside(root, lexical)) return yield* fail(`${kind} path escapes project: ${input}`);
+  const canonical = yield* io(() => realpath(lexical));
+  if (!inside(root, canonical)) return yield* fail(`${kind} symlink escapes project: ${input}`);
+  const info = yield* io(() => stat(canonical));
+  if (kind === "file" ? !info.isFile() : !info.isDirectory()) return yield* fail(`${input} is not a ${kind}`);
   return canonical;
-}
+});
 
 function relativeTarget(root: string, file: string): string {
   return relative(root, file).split(sep).join("/");
 }
 
-async function loadPrompt(
-  projectRoot: string,
-  file: string,
-  options: { id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; declaration?: Record<string, unknown>; source: DiscoveredPrompt["source"];
-    declarationSource?: string; declarationKind?: DiscoveredPrompt["declarationKind"]; declarationIdentity?: string; declarationFingerprint?: string },
-): Promise<DiscoveredPrompt> {
-  const canonical = await realpath(file);
-  if (!inside(projectRoot, canonical)) throw new Error("Prompt symlink escapes project");
-  const raw = await readJson(canonical);
+interface LoadOptions {
+  id?: unknown; title?: unknown; profile?: unknown; renderedPath?: unknown; declaration?: Record<string, unknown> | undefined; source: DiscoveredPrompt["source"];
+  declarationSource?: string | undefined; declarationKind?: DiscoveredPrompt["declarationKind"]; declarationIdentity?: string; declarationFingerprint?: string | undefined;
+}
+
+const loadPrompt = Effect.fn("discovery.loadPrompt")(function* (projectRoot: string, file: string, options: LoadOptions) {
+  const canonical = yield* io(() => realpath(file));
+  if (!inside(projectRoot, canonical)) return yield* fail("Prompt symlink escapes project");
+  const raw = yield* readJson(canonical);
   const checked = validatePromptDocumentShape(raw);
-  if (!checked.valid) throw new Error(`Invalid PromptDocument: ${checked.errors.join("; ")}`);
+  if (!checked.valid) return yield* fail(`Invalid PromptDocument: ${checked.errors.join("; ")}`);
   const document = raw as PromptDocument;
   let renderedPath: string | undefined;
   if (options.renderedPath !== undefined) {
-    if (typeof options.renderedPath !== "string" || isAbsolute(options.renderedPath)) throw new Error("renderedPath must be relative");
+    if (typeof options.renderedPath !== "string" || isAbsolute(options.renderedPath)) return yield* fail("renderedPath must be relative");
     const lexical = resolve(projectRoot, options.renderedPath);
-    if (!inside(projectRoot, lexical)) throw new Error("renderedPath escapes project");
+    if (!inside(projectRoot, lexical)) return yield* fail("renderedPath escapes project");
     // Existing parents are canonicalized by the store again before mutation.
     let cursor = dirname(lexical);
-    while (!await isDirectory(cursor)) {
+    while (!(yield* isDirectory(cursor))) {
       const parent = dirname(cursor);
-      if (parent === cursor) throw new Error("renderedPath has no confined existing parent");
+      if (parent === cursor) return yield* fail("renderedPath has no confined existing parent");
       cursor = parent;
     }
-    if (!inside(projectRoot, await realpath(cursor))) throw new Error("renderedPath parent symlink escapes project");
+    const parent = cursor;
+    if (!inside(projectRoot, yield* io(() => realpath(parent)))) return yield* fail("renderedPath parent symlink escapes project");
     renderedPath = relativeTarget(projectRoot, lexical);
   }
-  const promptProfile = profile(options.profile);
-  const declaredVariables = normalizeDeclarations(
+  const promptProfile = yield* profile(options.profile);
+  const declaredVariables = yield* normalizeDeclarations(
     options.declaration, options.declarationKind, "Variable declarations must be an object or an array of names",
   );
-  return {
+  const prompt: DiscoveredPrompt = {
     id: typeof options.id === "string" && options.id ? options.id : document.id,
     title: typeof options.title === "string" && options.title ? options.title : document.title ?? document.id,
     profile: promptProfile,
@@ -143,73 +161,78 @@ async function loadPrompt(
     ...(options.declarationIdentity ? { declarationIdentity: options.declarationIdentity } : {}),
     ...(options.declarationFingerprint ? { declarationFingerprint: options.declarationFingerprint } : {}),
   };
-}
+  return prompt;
+});
 
-async function scanCatalog(projectRoot: string, catalogRoot: string, defaultProfile: PromptProfile): Promise<{ prompts: DiscoveredPrompt[]; errors: PromptDiscoveryIssue[] }> {
+const scanCatalog = Effect.fn("discovery.scanCatalog")(function* (projectRoot: string, catalogRoot: string, defaultProfile: PromptProfile) {
   const prompts: DiscoveredPrompt[] = [];
   const errors: PromptDiscoveryIssue[] = [];
   const files = new Set<string>();
   for (const pattern of ["*/prompt/prompt.json", "*/prompt.json", "*.prompt.json"]) {
-    for await (const match of new Bun.Glob(pattern).scan({ cwd: catalogRoot, onlyFiles: true, followSymlinks: false })) files.add(match);
+    for (const match of yield* scan(pattern, catalogRoot, true)) files.add(match);
   }
   for (const match of [...files].sort()) {
     const file = join(catalogRoot, match);
-    try {
+    const one = Effect.gen(function* () {
       const parts = match.split("/");
       const agentDir = parts.length >= 3 && parts.at(-2) === "prompt" ? resolve(catalogRoot, ...parts.slice(0, -2)) : dirname(file);
-      const agent = await readJson(join(agentDir, "agent.json"));
-      if (agent !== undefined && !object(agent)) throw new Error("agent.json must contain an object");
+      const agent = yield* readJson(join(agentDir, "agent.json"));
+      if (agent !== undefined && !object(agent)) return yield* fail("agent.json must contain an object");
       const rel = relativeTarget(projectRoot, file);
       const conventionalRender = parts.at(-2) === "prompt" ? join(dirname(file), "system.md") : join(dirname(file), "prompt.rendered.md");
-      prompts.push(await loadPrompt(projectRoot, file, {
+      prompts.push(yield* loadPrompt(projectRoot, file, {
         profile: object(agent) ? agent.profile ?? defaultProfile : defaultProfile,
-        declaration: agent,
+        declaration: object(agent) ? agent : undefined,
         declarationSource: object(agent) ? relativeTarget(projectRoot, join(agentDir, "agent.json")) : undefined,
         declarationKind: object(agent) ? "agent" : undefined,
         declarationFingerprint: object(agent) ? createHash("sha256").update(JSON.stringify(agent)).digest("hex") : undefined,
         renderedPath: relativeTarget(projectRoot, conventionalRender),
         source: "catalog",
       }));
-      if (!rel) throw new Error("Invalid empty prompt path");
-    } catch (error) {
-      errors.push({ path: relativeTarget(projectRoot, file), detail: error instanceof Error ? error.message : String(error) });
-    }
+      if (!rel) return yield* fail("Invalid empty prompt path");
+    });
+    yield* one.pipe(Effect.catch((error) => Effect.sync(() => { errors.push({ path: relativeTarget(projectRoot, file), detail: error.message }); })));
   }
   return { prompts, errors };
+});
+
+function entries(value: unknown, label: string): Effect.Effect<unknown[], DiscoveryFailed> {
+  if (value === undefined) return Effect.succeed([]);
+  if (!Array.isArray(value)) return fail(`${label} must be an array`);
+  return Effect.succeed(value);
 }
 
-function entries(value: unknown, label: string): unknown[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
-  return value;
-}
+/** The path an issue names for a catalog or standalone entry. */
+const specPath = (spec: unknown) => object(spec) && typeof spec.path === "string" ? spec.path : String(spec);
 
-async function buildProject(root: string, manifest: Manifest | undefined, conventionalCatalogs: string[]): Promise<PromptProject | undefined> {
+const buildProject = Effect.fn("discovery.buildProject")(function* (root: string, manifest: Manifest | undefined, conventionalCatalogs: string[]) {
   const prompts: DiscoveredPrompt[] = [];
   const errors: PromptDiscoveryIssue[] = [];
-  const defaultProfile = profile(manifest?.profile);
-  const configuredCatalogs = entries(manifest?.catalogRoots, "catalogRoots");
+  const issue = (spec: unknown) => (error: { readonly message: string }) => Effect.sync(() => { errors.push({ path: specPath(spec), detail: error.message }); });
+  const defaultProfile = yield* profile(manifest?.profile);
+  const configuredCatalogs = yield* entries(manifest?.catalogRoots, "catalogRoots");
   const catalogSpecs = configuredCatalogs.length ? configuredCatalogs : conventionalCatalogs;
   for (const spec of catalogSpecs) {
-    try {
+    yield* Effect.gen(function* () {
       const path = typeof spec === "string" ? spec : object(spec) && typeof spec.path === "string" ? spec.path : undefined;
-      if (!path) throw new Error("Catalog entry must be a path string or object with path");
-      const catalog = await confinedExisting(root, path, "directory");
-      const result = await scanCatalog(root, catalog, profile(object(spec) ? spec.profile : undefined, defaultProfile));
+      if (!path) return yield* fail("Catalog entry must be a path string or object with path");
+      const catalog = yield* confinedExisting(root, path, "directory");
+      const result = yield* scanCatalog(root, catalog, yield* profile(object(spec) ? spec.profile : undefined, defaultProfile));
       prompts.push(...result.prompts); errors.push(...result.errors);
-    } catch (error) { errors.push({ path: object(spec) && typeof spec.path === "string" ? spec.path : String(spec), detail: error instanceof Error ? error.message : String(error) }); }
+    }).pipe(Effect.catch(issue(spec)));
   }
-  const standalone = entries(manifest?.standalonePrompts ?? manifest?.standalone, "standalonePrompts");
+  const standalone = yield* entries(manifest?.standalonePrompts ?? manifest?.standalone, "standalonePrompts");
   for (const spec of standalone) {
-    try {
+    yield* Effect.gen(function* () {
       const entry = typeof spec === "string" ? { path: spec } : spec;
-      if (!object(entry) || typeof entry.path !== "string") throw new Error("Standalone entry must be a path string or object with path");
-      const file = await confinedExisting(root, entry.path, "file");
-      prompts.push(await loadPrompt(root, file, { id: entry.id, title: entry.title, profile: entry.profile ?? defaultProfile, renderedPath: entry.renderedPath,
+      if (!object(entry) || typeof entry.path !== "string") return yield* fail("Standalone entry must be a path string or object with path");
+      const path = entry.path;
+      const file = yield* confinedExisting(root, path, "file");
+      prompts.push(yield* loadPrompt(root, file, { id: entry.id, title: entry.title, profile: entry.profile ?? defaultProfile, renderedPath: entry.renderedPath,
         declaration: entry, source: "standalone", declarationSource: "codecaine.prompts.json",
-        declarationKind: "standalone", declarationIdentity: entry.path,
+        declarationKind: "standalone", declarationIdentity: path,
         declarationFingerprint: createHash("sha256").update(JSON.stringify(spec)).digest("hex") }));
-    } catch (error) { errors.push({ path: object(spec) && typeof spec.path === "string" ? spec.path : String(spec), detail: error instanceof Error ? error.message : String(error) }); }
+    }).pipe(Effect.catch(issue(spec)));
   }
   if (!prompts.length && !errors.length) return undefined;
   const seen = new Set<string>();
@@ -220,51 +243,55 @@ async function buildProject(root: string, manifest: Manifest | undefined, conven
   });
   const name = typeof manifest?.name === "string" && manifest.name ? manifest.name : basename(root);
   const id = `${name.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-")}-${createHash("sha256").update(root).digest("hex").slice(0, 8)}`;
-  return { id, name, root, defaultProfile, prompts: unique, errors };
-}
+  const project: PromptProject = { id, name, root, defaultProfile, prompts: unique, errors };
+  return project;
+});
 
 /** Discover only explicit manifests, declared workspace members, and package catalog directories. */
-export async function discoverPromptProjects(input: string): Promise<PromptDiscovery> {
-  const workspace = await realpath(resolve(input));
-  if (!await isDirectory(workspace)) throw new Error("Workspace must be a directory");
+export const discoverPromptProjectsEffect = Effect.fn("discovery.discoverPromptProjects")(function* (input: string) {
+  const workspace = yield* io(() => realpath(resolve(input)));
+  if (!(yield* isDirectory(workspace))) return yield* fail("Workspace must be a directory");
   const warnings: string[] = [];
   const roots = new Set<string>([workspace]);
-  const workspaceManifest = await readJson(join(workspace, "codecaine.prompts.json")) as Manifest | undefined;
-  if (workspaceManifest !== undefined && !object(workspaceManifest)) throw new Error("codecaine.prompts.json must contain an object");
-  const pkg = await readJson(join(workspace, "package.json"));
-  const members = await readJson(join(workspace, "members.json"));
-  if (members !== undefined && !Array.isArray(members)) throw new Error("members.json must contain an array");
+  const workspaceManifest = (yield* readJson(join(workspace, "codecaine.prompts.json"))) as Manifest | undefined;
+  if (workspaceManifest !== undefined && !object(workspaceManifest)) return yield* fail("codecaine.prompts.json must contain an object");
+  const pkg = yield* readJson(join(workspace, "package.json"));
+  const members = yield* readJson(join(workspace, "members.json"));
+  if (members !== undefined && !Array.isArray(members)) return yield* fail("members.json must contain an array");
   const declared = [
-    ...entries(workspaceManifest?.projects, "projects"),
+    ...(yield* entries(workspaceManifest?.projects, "projects")),
     ...(Array.isArray(members) ? members.map((entry) => object(entry) ? entry.dir : undefined) : []),
   ];
   for (const member of declared) {
-    if (typeof member !== "string") throw new Error("projects entries must be relative paths");
-    try { roots.add(await confinedExisting(workspace, member, "directory")); }
-    catch (error) { warnings.push(error instanceof Error ? error.message : String(error)); }
+    if (typeof member !== "string") return yield* fail("projects entries must be relative paths");
+    yield* confinedExisting(workspace, member, "directory").pipe(
+      Effect.match({ onFailure: (error) => { warnings.push(error.message); }, onSuccess: (root) => { roots.add(root); } }),
+    );
   }
   const patterns = object(pkg) ? (Array.isArray(pkg.workspaces) ? pkg.workspaces : object(pkg.workspaces) ? pkg.workspaces.packages : undefined) : undefined;
   if (Array.isArray(patterns)) for (const pattern of patterns) {
     if (typeof pattern !== "string" || isAbsolute(pattern) || pattern.includes("**") || pattern.split("/").includes("..")) continue;
-    for await (const match of new Bun.Glob(pattern).scan({ cwd: workspace, onlyFiles: false, followSymlinks: false })) {
-      try { roots.add(await confinedExisting(workspace, match, "directory")); } catch { /* ignore unavailable or escaping workspace members */ }
+    for (const match of yield* scan(pattern, workspace, false)) {
+      // An unavailable or escaping workspace member is skipped.
+      yield* confinedExisting(workspace, match, "directory").pipe(
+        Effect.match({ onFailure: () => undefined, onSuccess: (root) => { roots.add(root); } }),
+      );
     }
   }
   const projects: PromptProject[] = [];
   const claimedPromptFiles = new Set<string>();
   for (const root of [...roots].sort()) {
-    let manifest: Manifest | undefined;
-    try {
-      const raw = root === workspace ? workspaceManifest : await readJson(join(root, "codecaine.prompts.json"));
-      if (raw !== undefined && !object(raw)) throw new Error("manifest must contain an object");
-      manifest = raw as Manifest | undefined;
+    yield* Effect.gen(function* () {
+      const raw = root === workspace ? workspaceManifest : yield* readJson(join(root, "codecaine.prompts.json"));
+      if (raw !== undefined && !object(raw)) return yield* fail("manifest must contain an object");
+      const manifest = raw as Manifest | undefined;
       const conventions: string[] = [];
-      if (await isDirectory(join(root, "catalog"))) conventions.push("catalog");
+      if (yield* isDirectory(join(root, "catalog"))) conventions.push("catalog");
       // At the workspace root, recognize only the established package catalog directories convention.
       // Workspace members already own their catalog. Use this convention only
       // when no member roots were declared, avoiding duplicate project entries.
-      if (root === workspace && roots.size === 1) for await (const match of new Bun.Glob("packages/*/catalog").scan({ cwd: root, onlyFiles: false, followSymlinks: false })) conventions.push(match);
-      const project = await buildProject(root, manifest, conventions);
+      if (root === workspace && roots.size === 1) conventions.push(...yield* scan("packages/*/catalog", root, false));
+      const project = yield* buildProject(root, manifest, conventions);
       if (project) {
         project.prompts = project.prompts.filter((prompt) => {
           const canonical = resolve(project.root, prompt.target.promptPath);
@@ -273,7 +300,7 @@ export async function discoverPromptProjects(input: string): Promise<PromptDisco
         });
         if (project.prompts.length || project.errors.length) projects.push(project);
       }
-    } catch (error) { warnings.push(`${root}: ${error instanceof Error ? error.message : String(error)}`); }
+    }).pipe(Effect.catch((error) => Effect.sync(() => { warnings.push(`${root}: ${error.message}`); })));
   }
   const configurationFingerprint = createHash("sha256").update(JSON.stringify(projects.map((project) => ({
     root: project.root,
@@ -281,5 +308,11 @@ export async function discoverPromptProjects(input: string): Promise<PromptDisco
       ({ id, profile, target, source, declarationSource, declarationKind, declarationIdentity, declarationFingerprint })),
     errors: project.errors,
   })))).digest("hex");
-  return { workspace, projects, warnings, configurationFingerprint };
+  const discovery: PromptDiscovery = { workspace, projects, warnings, configurationFingerprint };
+  return discovery;
+});
+
+/** Promise facade of discoverPromptProjectsEffect. It rejects with DiscoveryFailed. */
+export function discoverPromptProjects(input: string): Promise<PromptDiscovery> {
+  return Effect.runPromise(discoverPromptProjectsEffect(input));
 }

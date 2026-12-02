@@ -235,8 +235,8 @@ const UNITS: readonly ManifestUnit[] = [
   },
 ];
 
-/** The full manifest, as frozen literals. */
-export async function guidanceManifest(): Promise<ManifestUnit[]> {
+/** The full manifest, as frozen literals. It reads nothing, so it is a plain function. */
+export function guidanceManifest(): ManifestUnit[] {
   return structuredClone(UNITS) as ManifestUnit[];
 }
 

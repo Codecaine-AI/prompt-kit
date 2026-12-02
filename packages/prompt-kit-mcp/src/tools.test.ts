@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
+import { Effect } from "effect";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ async function standaloneFixture(variables: string[] | undefined, nodes: unknown
 
 test("published apply schema compiles with draft 2020-12 refs rooted at the MCP input", async () => {
   const tools = createPromptTools({
-    resolvePrompt: async () => { throw new Error("unused"); },
+    resolvePrompt: () => Effect.die("unused"),
   });
   const apply = tools.find((tool) => tool.name === "prompts_apply_ops")!;
   const validator = new Ajv2020({ strict: false }).compile(apply.inputSchema);
@@ -30,7 +31,7 @@ test("published apply schema compiles with draft 2020-12 refs rooted at the MCP 
     ops: [{ op: "remove_node", nodeId: "body" }] })).toBe(true);
   expect(validator({ project: "p", prompt_id: "x", task_id: "t", expected_hash: "pk1-x",
     ops: [{ op: "remove_node", nodeId: "body", extra: true }] })).toBe(false);
-  const opsSchema = (apply.inputSchema.properties as Record<string, Record<string, unknown>>).ops;
+  const opsSchema = (apply.inputSchema.properties as Record<string, Record<string, unknown>>).ops!;
   expect(opsSchema.$id).toBeUndefined();
   expect(opsSchema.$schema).toBeUndefined();
 });
@@ -55,7 +56,7 @@ test("mutation lock rejects standalone declaration drift from its discovered ent
     const discovery = await discoverPromptProjects(root);
     const project = discovery.projects[0]!;
     const prompt = project.prompts[0]!;
-    const tools = createPromptTools({ resolvePrompt: async () => ({ project, prompt }) });
+    const tools = createPromptTools({ resolvePrompt: () => Effect.succeed({ project, prompt }) });
     const read = await tools.find((tool) => tool.name === "prompts_read")!.execute({ project: project.id, prompt_id: prompt.id });
     await writeFile(join(root, "codecaine.prompts.json"), JSON.stringify({ name: "standalone-project",
       standalonePrompts: [{ path: "prompt.json", variables: ["changed"] }] }));

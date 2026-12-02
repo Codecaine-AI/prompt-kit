@@ -7,14 +7,16 @@
   "exports": { ".": "./src/index.ts" },
   "scripts": {
     "test": "bun test src",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "bunx --bun tsc -p tsconfig.json --noEmit",
     "dev": "bun src/cli.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.30.0",
     "@codecaine-ai/action-log": "workspace:*",
     "@codecaine-ai/prompt-kit": "workspace:*",
-    "@codecaine-ai/prompt-kit-server": "workspace:*"
+    "@codecaine-ai/prompt-kit-server": "workspace:*",
+    "@effect/platform-bun": "4.1.6",
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "effect": "4.1.6"
   },
-  "devDependencies": { "@types/bun": "latest", "typescript": "^5" }
+  "devDependencies": { "@types/bun": "latest", "typescript": "7.0.2" }
 }
