@@ -2,6 +2,7 @@ import { prepareBlockForInsert } from "../document/nodes/ids";
 import type { PromptBlockNode, PromptDocument } from "../document/nodes/types";
 import type { PromptInsertStep, PromptNodePath, PromptStep } from "./types";
 
+// TODO(port:S-STRUCT) BlockEntry stays a TypeScript type: it uses the imported type PromptBlockNode.
 export interface BlockEntry {
 	node: PromptBlockNode;
 	path: PromptNodePath;

@@ -29,6 +29,7 @@ export type {
   ValidationResult,
 } from "@codecaine-ai/annotations/core";
 import type { Annotation, AnnotationsDocument } from "@codecaine-ai/annotations/core";
+import { Schema } from "effect"
 
 /**
  * OPTIONAL/ADDITIVE on both target kinds: a short content hash of the
@@ -40,14 +41,16 @@ import type { Annotation, AnnotationsDocument } from "@codecaine-ai/annotations/
  * filed" chip is the one consumer: compare it against the CURRENT
  * fingerprint with `targetFingerprintChanged`.
  */
-export type PromptTargetFingerprint = string;
+export const PromptTargetFingerprint = Schema.String
+export type PromptTargetFingerprint = typeof PromptTargetFingerprint.Type
 
-export type PromptNodeTarget = {
-  kind: "prompt-node";
-  docId: string;
-  nodeId: string;
-  fingerprint?: PromptTargetFingerprint;
-};
+export const PromptNodeTarget = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literal("prompt-node")),
+  docId: Schema.mutableKey(Schema.String),
+  nodeId: Schema.mutableKey(Schema.String),
+  fingerprint: Schema.mutableKey(Schema.optionalKey(PromptTargetFingerprint))
+})
+export type PromptNodeTarget = typeof PromptNodeTarget.Type
 
 /**
  * A text range inside ONE node's rendered XML. `start`/`end` are character
@@ -59,31 +62,41 @@ export type PromptNodeTarget = {
  * `end` is exclusive. `quote` is the exact `slice(start, end)` of that string
  * at annotation time, kept so drift is detectable after edits.
  */
-export type PromptRangeTarget = {
-  kind: "prompt-range";
-  docId: string;
-  nodeId: string;
-  start: number;
-  end: number;
-  quote: string;
-  fingerprint?: PromptTargetFingerprint;
-};
+export const PromptRangeTarget = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literal("prompt-range")),
+  docId: Schema.mutableKey(Schema.String),
+  nodeId: Schema.mutableKey(Schema.String),
+  start: Schema.mutableKey(Schema.Number),
+  end: Schema.mutableKey(Schema.Number),
+  quote: Schema.mutableKey(Schema.String),
+  fingerprint: Schema.mutableKey(Schema.optionalKey(PromptTargetFingerprint))
+})
+export type PromptRangeTarget = typeof PromptRangeTarget.Type
 
-export type PromptAnnotationTarget = PromptNodeTarget | PromptRangeTarget;
+export const PromptAnnotationTarget = Schema.Union([PromptNodeTarget, PromptRangeTarget])
+export type PromptAnnotationTarget = typeof PromptAnnotationTarget.Type
 
-export type PromptAnnotationIntent = "note" | "agent-request";
-export type PromptAnnotationStatus = "open" | "resolved";
+export const PromptAnnotationIntent = Schema.Literals(["note", "agent-request"])
+export type PromptAnnotationIntent = typeof PromptAnnotationIntent.Type
+export const PromptAnnotationStatus = Schema.Literals(["open", "resolved"])
+export type PromptAnnotationStatus = typeof PromptAnnotationStatus.Type
 
 /**
  * The T3 Code thread that works this annotation's request. Prompt Kit's own
  * extension until the shared `@codecaine-ai/annotations` model carries it.
  * Optional/additive: documents without it validate unchanged.
  */
-export type PromptAnnotationThread = { id: string; title?: string };
+export const PromptAnnotationThread = Schema.Struct({
+  id: Schema.mutableKey(Schema.String),
+  title: Schema.mutableKey(Schema.optionalKey(Schema.String))
+})
+export type PromptAnnotationThread = typeof PromptAnnotationThread.Type
 
+// TODO(port:S-STRUCT) PromptAnnotation stays a TypeScript type: it intersects `Annotation<PromptAnnotationTarget>`, which is not a struct of this file.
 export type PromptAnnotation = Annotation<PromptAnnotationTarget> & {
   thread?: PromptAnnotationThread;
 };
+// TODO(port:S-STRUCT) PromptAnnotationsDocument stays a TypeScript type: it uses PromptAnnotation, which stays a TypeScript type.
 export type PromptAnnotationsDocument = {
   schemaVersion: 1;
   annotations: PromptAnnotation[];

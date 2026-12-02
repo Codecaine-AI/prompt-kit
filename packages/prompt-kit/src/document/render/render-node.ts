@@ -14,18 +14,21 @@ import type {
 } from "../nodes/types";
 import { escapeXmlText } from "./escaping";
 import { DEFAULT_INDENT, indent, indentMultiline } from "./indentation";
+import { Schema } from "effect"
 
-export interface XmlMarkdownRenderOptions {
-  indentText?: string;
-  variables?: Record<string, unknown>;
-  missingVariable?: "placeholder" | "empty" | "error";
-}
+export const XmlMarkdownRenderOptions = Schema.Struct({
+  indentText: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  variables: Schema.mutableKey(Schema.optionalKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown)))),
+  missingVariable: Schema.mutableKey(Schema.optionalKey(Schema.Literals(["placeholder", "empty", "error"])))
+})
+export type XmlMarkdownRenderOptions = typeof XmlMarkdownRenderOptions.Type
 
-export interface XmlMarkdownRenderContext {
-  indentText: string;
-  variables: Record<string, unknown>;
-  missingVariable: "placeholder" | "empty" | "error";
-}
+export const XmlMarkdownRenderContext = Schema.Struct({
+  indentText: Schema.mutableKey(Schema.String),
+  variables: Schema.mutableKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown))),
+  missingVariable: Schema.mutableKey(Schema.Literals(["placeholder", "empty", "error"]))
+})
+export type XmlMarkdownRenderContext = typeof XmlMarkdownRenderContext.Type
 
 export function createRenderContext(
   options: XmlMarkdownRenderOptions = {},

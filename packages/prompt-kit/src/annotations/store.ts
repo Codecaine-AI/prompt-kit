@@ -14,7 +14,9 @@ import type {
   PromptAnnotationTarget,
 } from "./schema";
 import { appendAnnotationReply, resolveAnnotation } from "./update-annotation";
+import { Schema } from "effect"
 
+// TODO(port:S-STRUCT) AnnotationStoreAddInput stays a TypeScript type: it uses the imported type PromptAnnotationTarget.
 export type AnnotationStoreAddInput = {
   target: PromptAnnotationTarget;
   body: string;
@@ -22,10 +24,11 @@ export type AnnotationStoreAddInput = {
   author: string;
 };
 
-export type AnnotationStoreReplyInput = {
-  author: string;
-  body: string;
-};
+export const AnnotationStoreReplyInput = Schema.Struct({
+  author: Schema.mutableKey(Schema.String),
+  body: Schema.mutableKey(Schema.String)
+})
+export type AnnotationStoreReplyInput = typeof AnnotationStoreReplyInput.Type
 
 export type PromptAnnotationStore = {
   /** Appends an open annotation (generated id + createdAt) and returns it. */

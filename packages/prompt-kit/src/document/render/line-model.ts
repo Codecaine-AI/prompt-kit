@@ -18,6 +18,7 @@ import {
 	renderXmlMarkdown,
 	type XmlMarkdownRenderContext,
 } from "./index";
+import { Schema } from "effect"
 
 /**
  * The Agent XML editing surface renders the *same* text the read-only Raw view
@@ -34,20 +35,10 @@ import {
  * its layout, that test fails and this mirror must be updated in lockstep.
  */
 
-export type XmlLineRole =
-	/** Blank separator line the renderer emits between sibling blocks. */
-	| "gap"
-	/** Opening tag of a container (section / example / contextUsage). */
-	| "open"
-	/** Closing tag of a container. */
-	| "close"
-	/** A single editable line of leaf content (paragraph, field, raw, code). */
-	| "content"
-	/** Code fence line (``` open/close). */
-	| "fence"
-	/** A list item line. */
-	| "item";
+export const XmlLineRole = Schema.Literals(["gap", "open", "close", "content", "fence", "item"])
+export type XmlLineRole = typeof XmlLineRole.Type
 
+// TODO(port:S-STRUCT) XmlLine stays a TypeScript type: it uses the imported type PromptBlockNode.
 export interface XmlLine {
 	/** Rendered text for this line (exactly what Raw shows on the same row). */
 	text: string;
@@ -85,6 +76,7 @@ export interface XmlLine {
 	contentLineIndex?: number;
 }
 
+// TODO(port:S-STRUCT) Cursor stays a TypeScript type: it uses the imported type XmlMarkdownRenderContext.
 interface Cursor {
 	depth: number;
 	listDepth?: number;
@@ -220,6 +212,7 @@ export function lineRendersDecodedEntities(line: XmlLine): boolean {
 	return line.node.type === "paragraph" || line.node.type === "field";
 }
 
+// TODO(port:S-STRUCT) XmlLineModel stays a TypeScript type: it uses XmlLine, which stays a TypeScript type.
 export interface XmlLineModel {
 	lines: XmlLine[];
 	/** The whole-document render, identical to Raw's source string. */

@@ -13,6 +13,7 @@ export function promptKeyFromPath(pathname: string): string | null {
   return match ? decodeURIComponent(match[1]!) : null;
 }
 
+// TODO(port:A-FN): getJson: convertible: no await or throw in try, no runner in reach, no returned Promise
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   const body = (await response.json().catch(() => ({}))) as T & { detail?: string };

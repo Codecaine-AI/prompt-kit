@@ -9,6 +9,7 @@ import type {
   SectionNode,
 } from "../nodes/types";
 
+// TODO(port:S-STRUCT) VisitEntry stays a TypeScript type: it uses the imported type PromptNode.
 export interface VisitEntry {
   node: PromptNode;
   parent?: PromptNode;
