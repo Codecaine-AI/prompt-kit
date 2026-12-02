@@ -9,7 +9,7 @@ import "@codecaine-ai/design-system/host-contract.css";
 import "@codecaine-ai/design-system/layout.css";
 import "./index.css";
 import { BrowserHost } from "@effect/ui/html";
-import { Effect, Layer } from "effect";
+import { Data, Effect, Layer } from "effect";
 import { NARROW_VIEWPORT_QUERY } from "./_components/AppShell/constants";
 import { shortcutLabel } from "./_components/AppShell/utils";
 import { App, PromptLab, SIDEBAR_STORAGE_KEY } from "./App";
@@ -54,4 +54,24 @@ window.addEventListener("vite:preloadError", () => {
 // A prompt page starts loading the Lab's chunk now, beside the catalog and prompt reads.
 if (promptKeyFromPath(props.pathname) !== null) void PromptLab.preload();
 
-Layer.launch(BrowserHost.mount(App, props, document.getElementById("root")!)).pipe(Effect.runFork);
+// Dev only: the DevTools client logs each session to the machine's DevTools server
+// (EFFECT_UI_DEVTOOLS_SERVER, else port 4774). A build folds import.meta.env.DEV to false,
+// so it drops devLayer, its error class and the import: a production build holds no DevTools client.
+const devLayer = () => {
+  class DevLayerUnavailable extends Data.TaggedError("DevLayerUnavailable")<{ readonly cause: unknown }> {}
+  return Layer.unwrap(
+    Effect.tryPromise({
+      try: () => import("@effect/ui-devtools"),
+      catch: (cause) => new DevLayerUnavailable({ cause }),
+    }).pipe(
+      Effect.map(({ DevTools }) =>
+        DevTools.layer({ server: import.meta.env.EFFECT_UI_DEVTOOLS_SERVER ?? "http://127.0.0.1:4774" }),
+      ),
+    ),
+  );
+};
+const DevLive = import.meta.env.DEV ? devLayer() : Layer.empty;
+
+Layer.launch(BrowserHost.mount(App, props, document.getElementById("root")!).pipe(Layer.provide(DevLive))).pipe(
+  Effect.runFork,
+);
