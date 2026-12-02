@@ -1,7 +1,7 @@
 // Directory entry point of the prompt lab.
 //
-// React hosts keep their imports: `PromptInlineLab` and the style controls
-// are the React wrappers in src/react (thin mounts of the Effect UI
+// React hosts keep their imports: `PromptInlineLab`, the style controls and
+// `highlightXmlLine` are the React wrappers in src/react (thin mounts of the Effect UI
 // components), with the old props and types. Effect UI hosts render
 // `PromptLab` and provide `PromptLabHost`. Wave 5 removes the React names.
 export {
@@ -21,6 +21,7 @@ export {
 } from "../../react/PromptInlineLab";
 export { PromptStyleRail, type PromptStyleRailProps } from "../../react/PromptStyleRail";
 export { PromptStyleSidebar, type PromptStyleSidebarProps } from "../../react/PromptStyleSidebar";
+export { highlightXmlLine } from "../../react/highlightXmlLine";
 export {
 	clampPromptStyleSidebarWidth,
 	PROMPT_STYLE_SIDEBAR_DEFAULT_WIDTH,
