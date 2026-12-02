@@ -4,7 +4,6 @@
     "packages/prompt-kit-server",
     "scripts",
     "packages/prompt-kit/src/lib/invariant.ts",
-    "packages/prompt-kit/src/react",
     "packages/prompt-kit/browser",
     "packages/prompt-kit/src/**/*.browser.fixture.{ts,tsx}"
   ],
@@ -12,7 +11,6 @@
     "packages/prompt-kit-server": "Not in a port batch: no port unit in data/batches.json covers it.",
     "scripts": "Not in a port batch: the installed-client check script.",
     "packages/prompt-kit/src/lib/invariant.ts": "The copy of @codecaine/invariant, the one module that may throw (plan question Q3).",
-    "packages/prompt-kit/src/react": "The one mount entry for React hosts (wave 4): a React wrapper around the Effect UI views. Wave 5 deletes it when the last React host flips.",
     "packages/prompt-kit/browser": "The browser-check page: it patches DOM globals (listeners, timers, frames) to count leaks. It runs only under the browser checks.",
     "packages/prompt-kit/src/**/*.browser.fixture.{ts,tsx}": "Browser-check fixtures: test pages the browser checks load through browser/main.ts. They are test code, never shipped."
   }

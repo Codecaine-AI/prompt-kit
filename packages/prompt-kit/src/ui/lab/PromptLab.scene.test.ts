@@ -1,8 +1,7 @@
 /**
  * The lab root's view as Scenes: what it draws itself, what it passes to its
  * children, and what it does with their events. A child is a leaf here: its
- * own view is checked in its own tests, and the whole tree in the React
- * wrapper's tests (src/react/PromptInlineLab.*.test.tsx).
+ * own view is checked in its own tests.
  */
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator, Scene } from "@effect/ui/testing";

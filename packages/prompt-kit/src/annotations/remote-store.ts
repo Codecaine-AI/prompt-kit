@@ -1,7 +1,7 @@
 /**
  * A `PromptAnnotationStore` backed by prompt-kit-server's annotation routes
- * (`createPromptAnnotationRoutes`). Pass it to `PromptInlineLab` as
- * `annotationStore` so filed requests are saved on the server and come back
+ * (`createPromptAnnotationRoutes`). Give it to the lab through `PromptLabHost`
+ * as the annotation store so filed requests are saved on the server and come back
  * after a reload. Writes apply locally first, so the store keeps the
  * synchronous contract the lab expects, then go to the server in order. When
  * the queue drains, the server's document replaces the local one. A failed
