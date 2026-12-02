@@ -12,7 +12,7 @@
  * starts empty) gets best-effort depths for that chunk.
  */
 
-export type RenderedLineRole = "gap" | "open" | "close" | "content" | "item";
+type RenderedLineRole = "gap" | "open" | "close" | "content" | "item";
 
 export interface RenderedLineInfo {
 	role: RenderedLineRole;

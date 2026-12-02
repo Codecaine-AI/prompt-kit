@@ -6,7 +6,6 @@
 // (which caret targets exist, what a boundary Backspace/Delete may safely do)
 // and commits through the *WithStep mutation helpers, so each keystroke is one
 // invertible transaction and undo/redo covers the whole model.
-"use client";
 
 import { insertPromptBlockNodeWithStep } from "../transactions";
 import type { PromptDocument } from "../../../index";
@@ -51,7 +50,7 @@ import {
  * gesture can hand the user a pre-selected word — naming a fresh section's tag
  * is a type-over, not an append.
  */
-export type EditCaret = number | "end" | readonly [number, number];
+type EditCaret = number | "end" | readonly [number, number];
 
 export interface EditTarget {
 	nodeId: string;
@@ -71,6 +70,28 @@ export interface EditorKeyContext {
 	moveEdit: (target: EditTarget) => void;
 	/** Leaves editing entirely (row stays selected). */
 	endEdit: () => void;
+}
+
+/**
+ * The key event the keymap reads: the key, its modifiers, the editor's value
+ * and selection, and a way to claim the key. The surface builds it from the
+ * textarea's `keydown` payload. `singleVisualLine` says the editor shows one
+ * visual line (the surface reads it from the row's measured height), so an
+ * arrow from the middle of a short row still steps rows.
+ */
+export interface EditorKeyEvent {
+	readonly key: string;
+	readonly shiftKey: boolean;
+	readonly metaKey: boolean;
+	readonly ctrlKey: boolean;
+	readonly altKey: boolean;
+	readonly currentTarget: {
+		readonly value: string;
+		readonly selectionStart: number | null;
+		readonly selectionEnd: number | null;
+	};
+	preventDefault(): void;
+	readonly singleVisualLine?: boolean | undefined;
 }
 
 /**
@@ -102,7 +123,7 @@ export interface EditorKeyContext {
  * lab's history handler and native word-motion keeps working in the textarea.
  */
 export function handleEditorKey(
-	event: React.KeyboardEvent<HTMLTextAreaElement>,
+	event: EditorKeyEvent,
 	line: XmlLine,
 	context: EditorKeyContext,
 ): void {
@@ -163,7 +184,7 @@ export function handleEditorKey(
 			// A row that renders as a single visual line has no "inner" vertical
 			// motion, so the arrow should always step rows — pressing Up from the
 			// middle of a short item must not first park the caret at 0.
-			if (!atEdge && !(!multiline && isSingleVisualLine(element))) return;
+			if (!atEdge && !(!multiline && event.singleVisualLine === true)) return;
 			const points = collectEditPoints(context.lines);
 			const index = currentPointIndex(points, line);
 			if (index < 0) return;
@@ -198,15 +219,6 @@ function currentPointIndex(
 
 function pointTarget(point: EditPoint, caret: number | "end"): EditTarget {
 	return { nodeId: point.nodeId, itemIndex: point.itemIndex, caret };
-}
-
-/** True when the textarea currently occupies one line of its own metrics. */
-function isSingleVisualLine(element: HTMLTextAreaElement): boolean {
-	const lineHeight = Number.parseFloat(
-		getComputedStyle(element).lineHeight,
-	);
-	if (!Number.isFinite(lineHeight) || lineHeight <= 0) return false;
-	return element.scrollHeight <= lineHeight * 1.5;
 }
 
 function splitAtCaret(
