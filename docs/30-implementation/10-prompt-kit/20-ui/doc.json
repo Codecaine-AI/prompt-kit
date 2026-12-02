@@ -963,13 +963,18 @@
           "insert": " "
         },
         {
-          "insert": "PromptInlineLab",
+          "insert": "PromptLab",
           "attributes": {
-            "code": true
+            "code": true,
+            "reference": {
+              "kind": "source",
+              "path": "packages/prompt-kit/src/ui/lab/PromptLab.ts",
+              "symbol": "PromptLab"
+            }
           }
         },
         {
-          "insert": " accepts optional "
+          "insert": " takes an optional "
         },
         {
           "insert": "view",
@@ -978,16 +983,43 @@
           }
         },
         {
-          "insert": " and "
+          "insert": " prop and emits "
         },
         {
-          "insert": "onViewChange",
+          "insert": "RequestedView",
           "attributes": {
             "code": true
           }
         },
         {
-          "insert": " props, with local selection when the host does not control it."
+          "insert": " when the reader picks a view. Without "
+        },
+        {
+          "insert": "view",
+          "attributes": {
+            "code": true
+          }
+        },
+        {
+          "insert": ", the lab keeps its own view. A host-controlled "
+        },
+        {
+          "insert": "state",
+          "attributes": {
+            "code": true
+          }
+        },
+        {
+          "insert": " or "
+        },
+        {
+          "insert": "tools",
+          "attributes": {
+            "code": true
+          }
+        },
+        {
+          "insert": " view shows the system view while the host gives no zone for it."
         }
       ],
       "children": []
@@ -1004,46 +1036,25 @@
           }
         },
         {
-          "insert": " "
+          "insert": " Prompt Kit stays independent of routing. A host that ties the view to the URL passes "
         },
         {
-          "insert": "Prompt Kit stays independent of routing. Agent Kernel's "
-        },
-        {
-          "insert": "AgentPromptLabContainer",
+          "insert": "view",
           "attributes": {
             "code": true
           }
         },
         {
-          "insert": " forwards these props. Observatory's "
+          "insert": " back after each "
         },
         {
-          "insert": "src/ui/router.ts",
+          "insert": "RequestedView",
           "attributes": {
             "code": true
           }
         },
         {
-          "insert": ", "
-        },
-        {
-          "insert": "App.tsx",
-          "attributes": {
-            "code": true
-          }
-        },
-        {
-          "insert": ", and "
-        },
-        {
-          "insert": "pages/AgentPage.tsx",
-          "attributes": {
-            "code": true
-          }
-        },
-        {
-          "insert": " connect them to the URL and page header. The host keeps the same agent lab mounted while the view changes."
+          "insert": "."
         }
       ],
       "children": []
@@ -1060,24 +1071,56 @@
           }
         },
         {
-          "insert": " "
+          "insert": " Host adapters and future lab navigation integrate through "
         },
         {
-          "insert": "Host adapters and future lab navigation integrate through these props rather than writing browser history inside Prompt Kit. "
-        },
-        {
-          "insert": "tests/ui/lab/persistent-rail.test.tsx",
+          "insert": "view",
           "attributes": {
             "code": true
           }
         },
         {
-          "insert": " covers controlled view changes and leaving AI through host navigation. "
+          "insert": " and "
         },
         {
-          "insert": "tests/ui/lab/rail-button.test.tsx",
+          "insert": "RequestedView",
           "attributes": {
             "code": true
+          }
+        },
+        {
+          "insert": " rather than writing browser history inside Prompt Kit. "
+        },
+        {
+          "insert": "PromptLab.scene.test.ts",
+          "attributes": {
+            "code": true,
+            "reference": {
+              "kind": "source",
+              "path": "packages/prompt-kit/src/ui/lab/PromptLab.scene.test.ts"
+            }
+          }
+        },
+        {
+          "insert": " covers the "
+        },
+        {
+          "insert": "RequestedView",
+          "attributes": {
+            "code": true
+          }
+        },
+        {
+          "insert": " events. "
+        },
+        {
+          "insert": "RailButton.scene.test.ts",
+          "attributes": {
+            "code": true,
+            "reference": {
+              "kind": "source",
+              "path": "packages/prompt-kit/src/ui/lab/glass/RailButton.scene.test.ts"
+            }
           }
         },
         {
