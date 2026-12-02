@@ -3,8 +3,7 @@
 // highlighter is a pure token function (tokenizeXmlLine, tokenizeJsonLine)
 // plus an Effect UI view function that draws the tokens (XmlLine, JsonLine).
 // Read-only views and the editable buffer both draw from here so a line looks
-// identical in either. This entry has no React: the React highlightXmlLine,
-// which draws the same tokens as React elements, is in ./ui/lab.
+// identical in either. This entry has no React.
 export * from "./editor-surface";
 export * from "./highlight-tokens";
 export * from "./json-highlight";
