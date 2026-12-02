@@ -3,6 +3,7 @@ import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { discoverPromptProjects, ensureDaemon } from "@codecaine-ai/prompt-kit-mcp";
 import { createPromptStore } from "@codecaine-ai/prompt-kit-server";
 import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "../src/shared/catalog-paths";
+import { Schema } from "effect"
 
 /**
  * The studio's server half, a connect-style middleware that Vite mounts in
@@ -18,7 +19,11 @@ import { STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH } from "../src/shared/catalog-p
  * with no buffering, so the SSE event stream passes through live.
  */
 
-export type PromptService = { url: string; token: string };
+export const PromptService = Schema.Struct({
+  url: Schema.mutableKey(Schema.String),
+  token: Schema.mutableKey(Schema.String)
+})
+export type PromptService = typeof PromptService.Type
 
 export type StudioApiOptions = {
   /** Folder whose Prompt Kit catalog the studio lists. */
@@ -27,19 +32,21 @@ export type StudioApiOptions = {
   service?: () => Promise<PromptService>;
 };
 
-export type StudioPrompt = {
+export const StudioPrompt = Schema.Struct({
   /** `<projectId>/<promptId>`: the page route and the lookup key. */
-  key: string;
-  projectId: string;
-  projectName: string;
+  key: Schema.mutableKey(Schema.String),
+  projectId: Schema.mutableKey(Schema.String),
+  projectName: Schema.mutableKey(Schema.String),
   /** Absolute project root: the annotation routes' `root` parameter. */
-  root: string;
-  id: string;
-  title: string;
-  promptPath: string;
-  declaredVariables: string[];
-};
+  root: Schema.mutableKey(Schema.String),
+  id: Schema.mutableKey(Schema.String),
+  title: Schema.mutableKey(Schema.String),
+  promptPath: Schema.mutableKey(Schema.String),
+  declaredVariables: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String)))
+})
+export type StudioPrompt = typeof StudioPrompt.Type
 
+// TODO(port:S-STRUCT) StudioPromptDetail stays a TypeScript type: it intersects `Omit<StudioPrompt, "declaredVariables">`, which is not a struct of this file.
 export type StudioPromptDetail = Omit<StudioPrompt, "declaredVariables"> & {
   declaredVariables?: string[];
   document: PromptDocument;
@@ -53,7 +60,12 @@ const STUDIO_PATHS = new Set<string>([STUDIO_CATALOG_PATH, STUDIO_PROMPT_PATH]);
 const PROXY_PATH = /^\/api\/(?:events|annotations(?:\/([A-Za-z0-9._~%-]+)\/(?:replies|resolve|thread))?)$/;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-type Route = { kind: "studio" | "proxy"; path: string; search: string };
+const Route = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literals(["studio", "proxy"])),
+  path: Schema.mutableKey(Schema.String),
+  search: Schema.mutableKey(Schema.String)
+})
+type Route = typeof Route.Type
 
 /**
  * Reads the raw request target, before any URL parser can resolve `..` or
@@ -89,6 +101,7 @@ function isPlainSegment(raw: string): boolean {
 export function createStudioApi(options: StudioApiOptions): Middleware {
   const service = options.service ?? ensureDaemon;
 
+  // TODO(port:A-CALLBACK): catalog: convertible: no await or throw in try, no runner in reach, no returned Promise
   async function catalog() {
     const discovery = await discoverPromptProjects(options.workspace);
     return discovery.projects.flatMap((project) => project.prompts.map((prompt) => ({
@@ -106,6 +119,7 @@ export function createStudioApi(options: StudioApiOptions): Middleware {
     })));
   }
 
+  // TODO(port:A-CALLBACK): handle: it awaits or throws inside `try`, and a failed `yield*` never reaches `catch` or `finally`
   async function handle(req: IncomingMessage, res: ServerResponse, target: Route): Promise<void> {
     const url = new URL(target.path + target.search, "http://studio.local");
     if (url.pathname === STUDIO_CATALOG_PATH && req.method === "GET") {

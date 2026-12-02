@@ -72,6 +72,7 @@ const INLINE_ARRAY_KEYS = new Set([
  */
 const OMIT_WHEN_EMPTY_KEYS = new Set(["field.children", "listItem.children"]);
 
+// TODO(port:S-ALIAS) CanonicalNode stays a TypeScript type: it uses the imported type PromptBlockNode.
 type CanonicalNode =
   | PromptBlockNode
   | ListItemNode

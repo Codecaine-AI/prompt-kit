@@ -26,6 +26,7 @@ export function collectPromptIds(prompt: PromptDocument): Set<string> {
   return ids;
 }
 
+// TODO(port:S-ALIAS) IdAssignment stays a TypeScript type: it uses the generic type `ReadonlySet<string>`.
 type IdAssignment = "preserve" | "duplicate" | { inlineCollisions: ReadonlySet<string> };
 
 export function assignBlockIds(

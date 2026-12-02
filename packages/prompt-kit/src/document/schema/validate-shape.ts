@@ -1,9 +1,11 @@
 import { PROMPT_KIT_SCHEMA_VERSION } from "../nodes/types";
+import { Schema } from "effect"
 
-export interface PromptDocumentShapeResult {
-  valid: boolean;
-  errors: string[];
-}
+export const PromptDocumentShapeResult = Schema.Struct({
+  valid: Schema.mutableKey(Schema.Boolean),
+  errors: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String)))
+})
+export type PromptDocumentShapeResult = typeof PromptDocumentShapeResult.Type
 
 const BLOCK_NODE_TYPES = new Set([
   "section",

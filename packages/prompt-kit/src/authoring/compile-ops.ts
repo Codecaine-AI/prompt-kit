@@ -33,6 +33,7 @@ export function compilePromptEditOps(
 	return { ok: true, steps, doc: current, changedIds };
 }
 
+// TODO(port:S-ALIAS) One stays a TypeScript type: it uses the imported type PromptStep.
 type One = { step: PromptStep; doc: PromptDocument; changedId: string } | { error: PromptEditOpError };
 
 function compileOne(doc: PromptDocument, op: PromptEditOp, index: number): One {

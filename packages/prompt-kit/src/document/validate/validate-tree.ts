@@ -7,6 +7,7 @@ import { isXmlName } from "../render/escaping";
 import { visitPrompt } from "../transforms/visit";
 import type { PromptDiagnostic, PromptValidationResult } from "./diagnostics";
 
+// TODO(port:S-STRUCT) ValidatePromptOptions stays a TypeScript type: it uses the generic type `Iterable<string>`.
 export interface ValidatePromptOptions {
   declaredVariables?: Iterable<string>;
 }

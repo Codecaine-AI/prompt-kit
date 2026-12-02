@@ -58,6 +58,7 @@ export function createRemoteAnnotationStore(
     return `${options.baseUrl.replace(/\/$/, "")}/api/annotations${suffix}?${query}`;
   }
 
+  // TODO(port:A-CALLBACK): request: convertible: no await or throw in try, no runner in reach, no returned Promise
   async function request(method: string, suffix: string, body?: unknown): Promise<{ annotations: PromptAnnotation[] }> {
     const response = await fetcher(url(suffix), {
       method,
@@ -71,6 +72,7 @@ export function createRemoteAnnotationStore(
     return { annotations: payload.annotations };
   }
 
+  // TODO(port:A-CALLBACK): refresh: it uses `request` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   /** Adopts the server state unless a write was queued or a newer load started while the GET was in flight. */
   async function refresh(): Promise<void> {
     const started = writes;
@@ -79,6 +81,7 @@ export function createRemoteAnnotationStore(
     if (writes === started && generation === loads) commit(annotations);
   }
 
+  // TODO(port:A-CALLBACK): load: it uses `refresh` where the rule cannot yield an Effect, and a runner must not run inside an Effect
   /** Waits for queued writes to land, including ones queued while it waited, then adopts the server state. */
   async function load(): Promise<void> {
     let waited: Promise<void>;
@@ -93,6 +96,8 @@ export function createRemoteAnnotationStore(
   function send(method: string, suffix: string, body: unknown): void {
     pending += 1;
     writes += 1;
+    // TODO(port:A-CALLBACK): then callback: it uses `request` where the rule cannot yield an Effect, and a runner must not run inside an Effect
+    // TODO(port:A-CALLBACK): catch callback: it uses `refresh` where the rule cannot yield an Effect, and a runner must not run inside an Effect
     queue = queue
       .then(async () => {
         const result = await request(method, suffix, body);
