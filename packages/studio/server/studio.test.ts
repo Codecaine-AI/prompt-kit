@@ -39,9 +39,13 @@ beforeAll(async () => {
     nodes: [{ type: "paragraph", id: "body", content: ["Say hello."] }],
   }));
   const port = await freePort();
-  process.env.CODECAINE_PROMPTS_STATE_DIR = stateDir;
-  process.env.PROMPT_KIT_STUDIO_WORKSPACE = workspace;
-  process.env.PROMPT_KIT_STUDIO_PORT = String(port);
+  // The environment is the interface under test: vite.config.ts reads the studio's Config from it,
+  // and the Prompt service the studio starts reads its state folder from it.
+  Object.assign(process.env, {
+    CODECAINE_PROMPTS_STATE_DIR: stateDir,
+    PROMPT_KIT_STUDIO_WORKSPACE: workspace,
+    PROMPT_KIT_STUDIO_PORT: String(port),
+  });
   studio = await createServer({ configFile: join(STUDIO_DIR, "vite.config.ts"), logLevel: "silent" });
   await studio.listen();
   origin = `http://127.0.0.1:${port}`;
