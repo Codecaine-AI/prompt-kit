@@ -56,3 +56,85 @@ describe("stdio MCP bridge", () => {
     } finally { server.stop(true); await rm(root, { recursive: true, force: true }); }
   }, 15_000);
 });
+
+/** A fake daemon: it checks the bearer token, answers /health, /tools and /rpc, and counts each /rpc call by name. */
+function fakeDaemon(token: { value: string }, pid: number, calls: string[]) {
+  return Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    if (request.headers.get("authorization") !== `Bearer ${token.value}`) return new Response("Unauthorized", { status: 401 });
+    const url = new URL(request.url);
+    if (url.pathname === "/health") return Response.json({ service: "codecaine-prompts", pid });
+    if (url.pathname === "/tools") return Response.json({ tools: [{ name: "prompts_discover", description: "Discover prompts", inputSchema: { type: "object", properties: {} } }] });
+    const body = await request.json() as { name: string; workspace: string };
+    calls.push(body.name);
+    if (body.name === "crash") return new Response("Internal error", { status: 500 });
+    if (body.name === "refused") return Response.json({ content: [{ type: "text", text: "refused" }], isError: true });
+    return Response.json({ content: [{ type: "text", text: "ok" }], structuredContent: { ok: true, pid, workspace: body.workspace } });
+  }});
+}
+
+describe("stdio MCP bridge after a daemon restart", () => {
+  let root = "";
+  const servers: Array<{ stop: (force?: boolean) => unknown }> = [];
+  afterEach(async () => { for (const server of servers.splice(0)) server.stop(true); if (root) await rm(root, { recursive: true, force: true }); });
+
+  /** A temp state directory with daemon.json for the server, and a bridge connected to it. */
+  async function setup(server: { port: number | undefined }, token: string, pid: number) {
+    root = await mkdtemp(join(tmpdir(), "prompt-mcp-reconnect-"));
+    const stateDir = join(root, "state");
+    await mkdir(stateDir);
+    const writeState = (port: number | undefined, token: string, pid: number) => writeFile(join(stateDir, "daemon.json"),
+      JSON.stringify({ url: `http://127.0.0.1:${port}`, token, pid, packageRoot: PACKAGE_ROOT, startedAt: new Date().toISOString() }));
+    await writeState(server.port, token, pid);
+    const client = new Client({ name: "prompt-reconnect-test", version: "1.0.0" }); clients.push(client);
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI_PATH, "mcp", "--workspace", root], env: { ...getDefaultEnvironment(), CODECAINE_PROMPTS_STATE_DIR: stateDir } }));
+    return { client, stateDir, writeState };
+  }
+
+  test("a daemon that restarts on a new port with a new token serves the next call and tools/list", async () => {
+    const calls: string[] = [];
+    const first = fakeDaemon({ value: "token-a" }, 401_001, calls); servers.push(first);
+    const { client, writeState } = await setup(first, "token-a", 401_001);
+    expect((await client.callTool({ name: "prompts_discover", arguments: {} })).structuredContent).toMatchObject({ pid: 401_001 });
+    first.stop(true);
+    const second = fakeDaemon({ value: "token-b" }, 401_002, calls); servers.push(second);
+    await writeState(second.port, "token-b", 401_002);
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(["prompts_discover"]);
+    second.stop(true);
+    const third = fakeDaemon({ value: "token-c" }, 401_003, calls); servers.push(third);
+    await writeState(third.port, "token-c", 401_003);
+    expect((await client.callTool({ name: "prompts_discover", arguments: {} })).structuredContent).toMatchObject({ pid: 401_003 });
+    expect(calls).toEqual(["prompts_discover", "prompts_discover"]);
+  }, 20_000);
+
+  test("a 401 after the token rotates re-reads daemon.json and the call succeeds", async () => {
+    const calls: string[] = [];
+    const token = { value: "token-a" };
+    const server = fakeDaemon(token, 401_004, calls); servers.push(server);
+    const { client, writeState } = await setup(server, "token-a", 401_004);
+    expect((await client.callTool({ name: "prompts_discover", arguments: {} })).isError).toBeFalsy();
+    token.value = "token-b";
+    await writeState(server.port, "token-b", 401_004);
+    expect((await client.callTool({ name: "prompts_discover", arguments: {} })).structuredContent).toMatchObject({ ok: true });
+    expect(calls).toEqual(["prompts_discover", "prompts_discover"]);
+  }, 20_000);
+
+  test("a call that reached the daemon and got a 500 or an isError result runs once", async () => {
+    const calls: string[] = [];
+    const server = fakeDaemon({ value: "token-a" }, 401_005, calls); servers.push(server);
+    const { client } = await setup(server, "token-a", 401_005);
+    await expect(client.callTool({ name: "crash", arguments: {} })).rejects.toThrow("Prompt service error: 500");
+    expect((await client.callTool({ name: "refused", arguments: {} })).isError).toBe(true);
+    expect(calls).toEqual(["crash", "refused"]);
+  }, 20_000);
+
+  test("a daemon that stays down gives one clear error after the single lookup", async () => {
+    const calls: string[] = [];
+    const server = fakeDaemon({ value: "token-a" }, 401_006, calls); servers.push(server);
+    const { client, stateDir } = await setup(server, "token-a", 401_006);
+    server.stop(true);
+    // Another process holds the startup lock, so the lookup cannot start a new daemon and gives up.
+    await writeFile(join(stateDir, "startup.lock"), "");
+    await expect(client.callTool({ name: "prompts_discover", arguments: {} })).rejects.toThrow("Timed out waiting for Prompt service startup");
+    expect(calls).toEqual([]);
+  }, 30_000);
+});

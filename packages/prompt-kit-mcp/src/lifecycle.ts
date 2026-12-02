@@ -24,6 +24,10 @@ export type DaemonState = typeof DaemonState.Type
 export class DaemonError extends Data.TaggedError("DaemonError")<{ readonly detail: string }> {
   override get message(): string { return this.detail; }
 }
+/** A request to the local service got no response: the connection was refused, reset or never made. */
+class DaemonUnreachable extends Data.TaggedError("DaemonUnreachable")<{ readonly detail: string }> {
+  override get message(): string { return this.detail; }
+}
 /** Another process holds the startup lock. */
 class StartupLockHeld extends Data.TaggedError("StartupLockHeld")<{}> {}
 
@@ -48,15 +52,21 @@ export const writeDaemonState = Effect.fn("lifecycle.writeDaemonState")(function
   yield* io(() => chmod(path, 0o600));
 });
 
-/** One authenticated request to the loopback service. A state URL that is not loopback http is refused before any request. */
+/**
+ * One authenticated request to the loopback service. A state URL that is not loopback http is refused before any request.
+ * A request that gets no response fails with DaemonUnreachable.
+ */
 export const daemonFetchEffect = Effect.fn("lifecycle.daemonFetch")(function* (state: DaemonState, pathname: string, body?: unknown) {
   const url = new URL(state.url);
   if (url.hostname !== "127.0.0.1" || url.protocol !== "http:") return yield* fail("Invalid local service address");
-  return yield* io(() => Bun.fetch(new URL(pathname, state.url), {
-    method: body === undefined ? "GET" : "POST",
-    headers: { Authorization: `Bearer ${state.token}`, "Content-Type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }));
+  return yield* Effect.tryPromise({
+    try: () => Bun.fetch(new URL(pathname, state.url), {
+      method: body === undefined ? "GET" : "POST",
+      headers: { Authorization: `Bearer ${state.token}`, "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    catch: (cause) => new DaemonUnreachable({ detail: messageOf(cause) }),
+  });
 });
 
 /** Promise facade of daemonFetchEffect. */
