@@ -40,6 +40,8 @@ export function studioViteConfig(settings: StudioSettings, service?: StudioApiOp
   return {
   root: STUDIO_DIR,
   appType: "spa",
+  // EFFECT_UI_DEVTOOLS_SERVER reaches the dev build as import.meta.env (see src/main.ts).
+  envPrefix: ["VITE_", "EFFECT_UI_"],
   plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) })],
   css: { postcss: { plugins: [tailwindcss()] } },
   // The studio has no JSX. The package's recorded React host page (its replay runs on this config) does: compile it with the automatic runtime.
