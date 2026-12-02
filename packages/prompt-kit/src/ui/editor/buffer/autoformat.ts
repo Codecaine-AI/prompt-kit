@@ -11,7 +11,7 @@ export interface AutoformatMatch {
 	/** Text that survives the marker — carried into the new block. */
 	rest: string;
 	/** Fence language, when the marker carried one. */
-	language?: string;
+	language?: string | undefined;
 	/** Characters the marker itself occupies (used to gate the trigger). */
 	markerLength: number;
 }

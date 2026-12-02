@@ -33,8 +33,8 @@ import {
  * only provide transaction lineage; server hashes come from the save API.
  */
 export interface PromptLabMetaPatch {
-	title?: string;
-	description?: string;
+	title?: string | undefined;
+	description?: string | undefined;
 }
 
 export interface PromptLabHistory {

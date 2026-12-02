@@ -134,5 +134,5 @@ function updateAtPath<T>(value: T, path: PromptNodePath, update: (value: unknown
 		return next as T;
 	}
 	const record = (value ?? {}) as Record<string, unknown>;
-	return { ...record, [head]: updateAtPath(record[head], tail, update) } as T;
+	return { ...record, [head!]: updateAtPath(record[head!], tail, update) } as T;
 }

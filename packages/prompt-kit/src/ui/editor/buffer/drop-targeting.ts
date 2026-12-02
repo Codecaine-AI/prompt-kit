@@ -44,7 +44,7 @@ export interface ItemSlotCandidate {
 	/** `slot` kind: insertion slot in that list's ORIGINAL indexing. */
 	slot: number;
 	/** `nest` kind: index of the item the run nests UNDER. */
-	parentItemIndex?: number;
+	parentItemIndex?: number | undefined;
 	/** Row whose rect names the boundary's y position. */
 	rowIndex: number;
 	/** Which edge of that row the boundary sits on. */

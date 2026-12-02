@@ -16,12 +16,12 @@ export interface AutosaveScheduler {
 
 export interface AutosaveControllerOptions<T, R> {
   save: (value: T) => Promise<R>;
-  delayMs?: number;
-  scheduler?: AutosaveScheduler;
-  onStateChange?: (state: AutosaveControllerState) => void;
-  onAttempt?: (value: T) => void;
-  onSuccess?: (result: R, completion: AutosaveCompletion<T>) => void;
-  onFailure?: (error: unknown, completion: AutosaveCompletion<T>) => void;
+  delayMs?: number | undefined;
+  scheduler?: AutosaveScheduler | undefined;
+  onStateChange?: ((state: AutosaveControllerState) => void) | undefined;
+  onAttempt?: ((value: T) => void) | undefined;
+  onSuccess?: ((result: R, completion: AutosaveCompletion<T>) => void) | undefined;
+  onFailure?: ((error: unknown, completion: AutosaveCompletion<T>) => void) | undefined;
 }
 
 export interface AutosaveController<T> {

@@ -36,7 +36,7 @@ interface Pressed {
 	prompt: PromptDocument;
 	steps: PromptStep[];
 	/** Where the caret was told to go, if anywhere. */
-	moved?: EditTarget;
+	moved?: EditTarget | undefined;
 	edited: boolean;
 	prevented: boolean;
 	/** Rendered document, for readable assertions. */

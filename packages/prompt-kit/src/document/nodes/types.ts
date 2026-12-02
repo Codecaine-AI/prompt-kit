@@ -11,8 +11,8 @@ export const PromptMetadata = Schema.Record(Schema.String, Schema.mutableKey(Sch
 export type PromptMetadata = typeof PromptMetadata.Type
 
 export const PromptNodeBase = Schema.Struct({
-  id: Schema.mutableKey(Schema.optionalKey(Schema.String)),
-  metadata: Schema.mutableKey(Schema.optionalKey(PromptMetadata))
+  id: Schema.mutableKey(Schema.optional(Schema.String)),
+  metadata: Schema.mutableKey(Schema.optional(PromptMetadata))
 })
 export type PromptNodeBase = typeof PromptNodeBase.Type
 
@@ -21,30 +21,30 @@ export interface PromptDocument {
   kind: "prompt";
   schemaVersion: PromptKitSchemaVersion;
   id: string;
-  title?: string;
-  description?: string;
-  archetype?: PromptArchetype;
+  title?: string | undefined;
+  description?: string | undefined;
+  archetype?: PromptArchetype | undefined;
   nodes: PromptBlockNode[];
-  metadata?: PromptMetadata;
+  metadata?: PromptMetadata | undefined;
 }
 
 // TODO(port:S-STRUCT) PromptDocumentInput stays a TypeScript type: it uses PromptArchetype, which stays a TypeScript type.
 export interface PromptDocumentInput {
   id: string;
-  title?: string;
-  description?: string;
-  archetype?: PromptArchetype;
-  nodes?: PromptBlockNode[];
-  metadata?: PromptMetadata;
-  schemaVersion?: PromptKitSchemaVersion;
+  title?: string | undefined;
+  description?: string | undefined;
+  archetype?: PromptArchetype | undefined;
+  nodes?: PromptBlockNode[] | undefined;
+  metadata?: PromptMetadata | undefined;
+  schemaVersion?: PromptKitSchemaVersion | undefined;
 }
 
 // TODO(port:S-STRUCT) SectionNode stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface SectionNode extends PromptNodeBase {
   type: "section";
   tag: string;
-  title?: string;
-  attrs?: Record<string, string | number | boolean | null | undefined>;
+  title?: string | undefined;
+  attrs?: Record<string, string | number | boolean | null | undefined> | undefined;
   children: PromptBlockNode[];
 }
 
@@ -64,14 +64,14 @@ export interface BulletListNode extends PromptNodeBase {
 export interface OrderedListNode extends PromptNodeBase {
   type: "orderedList";
   items: ListItemNode[];
-  start?: number;
+  start?: number | undefined;
 }
 
 // TODO(port:S-STRUCT) ListItemNode stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface ListItemNode extends PromptNodeBase {
   type: "listItem";
   content: PromptInline[];
-  children?: PromptBlockNode[];
+  children?: PromptBlockNode[] | undefined;
 }
 
 // TODO(port:S-STRUCT) FieldNode stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
@@ -79,13 +79,13 @@ export interface FieldNode extends PromptNodeBase {
   type: "field";
   label: string;
   value: PromptInline[];
-  children?: PromptBlockNode[];
+  children?: PromptBlockNode[] | undefined;
 }
 
 export const CodeBlockNode = Schema.Struct({
   ...PromptNodeBase.fields,
   type: Schema.mutableKey(Schema.Literal("codeBlock")),
-  language: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  language: Schema.mutableKey(Schema.optional(Schema.String)),
   code: Schema.mutableKey(Schema.String)
 })
 export type CodeBlockNode = typeof CodeBlockNode.Type
@@ -93,7 +93,7 @@ export type CodeBlockNode = typeof CodeBlockNode.Type
 // TODO(port:S-STRUCT) ExampleNode stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface ExampleNode extends PromptNodeBase {
   type: "example";
-  title?: string;
+  title?: string | undefined;
   children: PromptBlockNode[];
 }
 
@@ -108,7 +108,7 @@ export type RawNode = typeof RawNode.Type
 export interface ContextUsageNode extends PromptNodeBase {
   type: "contextUsage";
   contextId: string;
-  tag?: string;
+  tag?: string | undefined;
   instructions: PromptBlockNode[];
 }
 
@@ -116,7 +116,7 @@ export interface ContextUsageNode extends PromptNodeBase {
 export interface VariableReferenceNode extends PromptNodeBase {
   type: "variable";
   name: string;
-  fallback?: PromptInline[];
+  fallback?: PromptInline[] | undefined;
 }
 
 export const ReferenceNode = Schema.Struct({

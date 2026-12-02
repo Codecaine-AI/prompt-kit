@@ -55,8 +55,8 @@ export type EditCaret = number | "end" | readonly [number, number];
 
 export interface EditTarget {
 	nodeId: string;
-	itemIndex?: number;
-	caret?: EditCaret;
+	itemIndex?: number | undefined;
+	caret?: EditCaret | undefined;
 }
 
 export interface EditorKeyContext {
@@ -507,7 +507,7 @@ function applyTab(
  */
 function landOnItem(
 	context: EditorKeyContext,
-	result: { focusListId?: string; focusItemIndex?: number },
+	result: { focusListId?: string | undefined; focusItemIndex?: number | undefined },
 	fallbackListId: string,
 	caret: number,
 ): void {

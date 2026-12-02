@@ -16,7 +16,7 @@ import { samePath } from "../../../document/path";
 export interface EditPoint {
 	row: number;
 	nodeId: string;
-	itemIndex?: number;
+	itemIndex?: number | undefined;
 }
 
 /** Ordered editable caret targets, top to bottom of the buffer. */
@@ -34,7 +34,7 @@ export function collectEditPoints(lines: readonly XmlLine[]): EditPoint[] {
 
 export function findEditPointIndex(
 	points: readonly EditPoint[],
-	target: { nodeId: string; itemIndex?: number },
+	target: { nodeId: string; itemIndex?: number | undefined },
 ): number {
 	return points.findIndex(
 		(point) =>
@@ -49,7 +49,7 @@ export type BackspaceResolution =
 	| { kind: "unlist-item"; listId: string; itemIndex: number }
 	| { kind: "merge-paragraph-into-list"; listId: string; itemIndex: number; currentId: string }
 	| { kind: "merge-paragraphs"; previousId: string; currentId: string; previous: EditPoint }
-	| { kind: "remove-empty-paragraph"; nodeId: string; previous?: EditPoint };
+	| { kind: "remove-empty-paragraph"; nodeId: string; previous?: EditPoint | undefined };
 
 export function resolveBackspace(
 	lines: readonly XmlLine[],

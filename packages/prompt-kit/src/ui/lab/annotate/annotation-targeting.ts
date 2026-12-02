@@ -180,7 +180,7 @@ export function mapDomRangeToPromptRange(options: {
 	 * common-ancestor widening above. Optional for callers that only ever map
 	 * single-node drags.
 	 */
-	parents?: ReadonlyMap<string, string>;
+	parents?: ReadonlyMap<string, string> | undefined;
 }): PromptRangeTarget | null {
 	const { container, range, lines, docId, parents } = options;
 

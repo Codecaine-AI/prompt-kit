@@ -20,7 +20,7 @@ export function caretOffsetFromPoint(
 	let offset = 0;
 
 	const withCaretRange = doc as Document & {
-		caretRangeFromPoint?: (x: number, y: number) => Range | null;
+		caretRangeFromPoint?: ((x: number, y: number) => Range | null) | undefined;
 		caretPositionFromPoint?: (
 			x: number,
 			y: number,

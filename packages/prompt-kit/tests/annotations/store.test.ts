@@ -148,8 +148,8 @@ describe("createAnnotationStore", () => {
     expect(calls).toBe(1);
     // Immutable append: new snapshot, prior snapshot untouched.
     expect(store.document()).not.toBe(before);
-    expect(before.annotations[0].replies).toBeUndefined();
-    expect(store.list()[0].replies).toEqual([reply!]);
+    expect(before.annotations[0]!.replies).toBeUndefined();
+    expect(store.list()[0]!.replies).toEqual([reply!]);
     // Generated reply fields satisfy the engine schema.
     expect(promptAnnotationSchema.validateDocument(store.document()).ok).toBe(
       true,
@@ -159,7 +159,7 @@ describe("createAnnotationStore", () => {
       author: "you",
       body: "One more pass, please.",
     });
-    expect(store.list()[0].replies).toEqual([reply!, second!]);
+    expect(store.list()[0]!.replies).toEqual([reply!, second!]);
   });
 
   test("addReply returns undefined for unknown ids and does not notify", () => {

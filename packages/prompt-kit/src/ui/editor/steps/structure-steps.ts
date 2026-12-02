@@ -58,11 +58,11 @@ export interface StructureStepResult {
 	prompt: PromptDocument;
 	steps: PromptStep[];
 	/** Id of the node the caller should focus. */
-	focusNodeId?: string;
+	focusNodeId?: string | undefined;
 	/** Item index within `focusNodeId`, when it is a list. */
-	focusItemIndex?: number;
+	focusItemIndex?: number | undefined;
 	/** Caret position (in editable text) the caller should land on. */
-	caretOffset?: number;
+	caretOffset?: number | undefined;
 }
 
 type ListNode = BulletListNode | OrderedListNode;
@@ -80,11 +80,11 @@ export interface ConvertParagraphOptions {
 	 * Markdown autoformat passes the text with its marker (`- `, `1. `, ```)
 	 * already stripped.
 	 */
-	content?: readonly PromptInline[];
+	content?: readonly PromptInline[] | undefined;
 	/** Fence language for `codeBlock`; omitted renders a bare ``` fence. */
-	language?: string;
+	language?: string | undefined;
 	/** Tag for `section` (default `"section"`). */
-	tag?: string;
+	tag?: string | undefined;
 }
 
 /* ------------------------------------------------------------------ *
@@ -481,7 +481,7 @@ export function replaceBlockWithStep(
 	prompt: PromptDocument,
 	nodeId: string,
 	replacement: PromptBlockNode,
-): { prompt: PromptDocument; step?: PromptStep } {
+): { prompt: PromptDocument; step?: PromptStep | undefined } {
 	const ensured = ensurePromptNodeIds(
 		updatePromptBlockNodeById(prompt, nodeId, () => replacement),
 	);
@@ -523,7 +523,7 @@ function coalesceInline(content: readonly PromptInline[]): PromptInline[] {
 
 interface BlockLocation {
 	/** Container holding the block; undefined when it sits at the document root. */
-	parent?: PromptBlockNode;
+	parent?: PromptBlockNode | undefined;
 	siblings: readonly PromptBlockNode[];
 	index: number;
 }

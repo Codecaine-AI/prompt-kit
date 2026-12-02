@@ -9,7 +9,7 @@ export interface SlashSession {
 	/** Editable line the menu belongs to. */
 	nodeId: string;
 	/** Item index, when that line is a list item. */
-	itemIndex?: number;
+	itemIndex?: number | undefined;
 	/** Text typed after the `/`. */
 	query: string;
 	/** Index into `matchSlashCommands(query)`. */

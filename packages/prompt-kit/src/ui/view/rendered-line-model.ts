@@ -30,7 +30,7 @@ export interface RenderedLineInfo {
 	 * absent when the gap precedes anything else (content, item, close, EOF),
 	 * which keeps ordinary paragraph breaks one line tall.
 	 */
-	gapBeforeOpenDepth?: number;
+	gapBeforeOpenDepth?: number | undefined;
 }
 
 export interface RenderedDisplayLine {
