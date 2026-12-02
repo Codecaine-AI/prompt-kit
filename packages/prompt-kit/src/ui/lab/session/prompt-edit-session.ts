@@ -67,20 +67,20 @@ export interface PromptEditRequest {
 	/** Queue alias — "R1", "R2", agent-authored notes "A1"… Unique per session. */
 	alias: string;
 	/** The driving annotation, when the request came from the annotate flow. */
-	annotationId?: string;
+	annotationId?: string | undefined;
 	author: "you" | "agent";
 	status: PromptEditRequestStatus;
 	/** The request text (or the agent's pinned note). */
 	body: string;
 	/** Anchor in the prompt; null = document-level request. */
 	target: PromptAnnotationTarget | null;
-	thread?: PromptEditThreadMessage[];
+	thread?: PromptEditThreadMessage[] | undefined;
 	/**
 	 * How the request was filed. ADDITIVE: a request without one is read as
 	 * `global` when it has no target and `batch` otherwise — i.e. every
 	 * pre-existing request keeps behaving as a queue card.
 	 */
-	disposition?: PromptRequestDisposition;
+	disposition?: PromptRequestDisposition | undefined;
 }
 
 /**
@@ -91,7 +91,7 @@ export interface PromptEditRequest {
  */
 export interface PromptEditProposal {
 	requestAlias: string;
-	annotationId?: string;
+	annotationId?: string | undefined;
 	transactionId: string;
 	changedIds: string[];
 	summary: string;
@@ -124,13 +124,13 @@ export interface PromptEditSession {
 	/** Staged proposals in staging order (accept front-to-back). */
 	proposals: PromptEditProposal[];
 	/** Alias of the most recently APPLIED request — the only undoable one. */
-	undoableAlias?: string;
-	onAccept?: (alias: string) => void | Promise<void>;
-	onReject?: (alias: string, note?: string) => void | Promise<void>;
-	onUndo?: (alias: string) => void | Promise<void>;
-	onAcceptAll?: () => void | Promise<void>;
-	onDiscardDraft?: () => void | Promise<void>;
-	onReplyToRequest?: (alias: string, body: string) => void | Promise<void>;
+	undoableAlias?: string | undefined;
+	onAccept?: ((alias: string) => void | Promise<void>) | undefined;
+	onReject?: ((alias: string, note?: string) => void | Promise<void>) | undefined;
+	onUndo?: ((alias: string) => void | Promise<void>) | undefined;
+	onAcceptAll?: (() => void | Promise<void>) | undefined;
+	onDiscardDraft?: (() => void | Promise<void>) | undefined;
+	onReplyToRequest?: ((alias: string, body: string) => void | Promise<void>) | undefined;
 	onSendRequest?: (
 		target: PromptAnnotationTarget | null,
 		body: string,
@@ -146,27 +146,27 @@ export interface PromptEditSession {
 	 * disposition-blind door for hosts that never adopted the gestures).
 	 * Called for ALL three gestures, always before `onRunRequest`.
 	 */
-	onFileRequest?: (filing: PromptRequestFiling) => void | Promise<void>;
+	onFileRequest?: ((filing: PromptRequestFiling) => void | Promise<void>) | undefined;
 	/**
 	 * Run now: launch a request-scoped session for this one annotation
 	 * immediately. Fired straight after the `onFileRequest` that created it.
 	 * While the request is in flight the lab renders its thread inline above
 	 * the target row and keeps it OUT of the REQUESTS zone.
 	 */
-	onRunRequest?: (annotationId: string) => void | Promise<void>;
+	onRunRequest?: ((annotationId: string) => void | Promise<void>) | undefined;
 	/**
 	 * Dismiss a queued note before any run consumed it (the queue card's ✕):
 	 * the annotation resolves as dismissed and leaves the queue. Keyed by the
 	 * run id (annotation id when the request has one, else its alias).
 	 */
-	onDismissRequest?: (annotationId: string) => void | Promise<void>;
+	onDismissRequest?: ((annotationId: string) => void | Promise<void>) | undefined;
 	/**
 	 * Apply: launch one batch session scoped to exactly these queued
 	 * annotations, in the order given (which is the order the queue narrates
 	 * — the lab labels the first request without a staged proposal
 	 * `processing` and the rest `queued · next` / `queued · #2`).
 	 */
-	onApplyQueue?: (annotationIds: string[]) => void | Promise<void>;
+	onApplyQueue?: ((annotationIds: string[]) => void | Promise<void>) | undefined;
 	/**
 	 * A reply typed into a run-now request's INLINE thread: re-run that
 	 * request with the reply as new instruction (the previous proposal is

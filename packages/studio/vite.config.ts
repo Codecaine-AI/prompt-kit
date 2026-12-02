@@ -2,8 +2,9 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
-import { createStudioApi } from "./server/studio-api";
+import { defineConfig, type Plugin, type UserConfig } from "vite";
+import { createStudioApi, type StudioApiOptions } from "./server/studio-api";
+import { readStudioConfig, type StudioSettings } from "./server/studio-config";
 
 const STUDIO_DIR = dirname(fileURLToPath(import.meta.url));
 /** The prompt-kit checkout: the default catalog. */
@@ -14,12 +15,10 @@ const PROMPT_KIT_DIR = resolve(STUDIO_DIR, "../..");
  * serve their TS sources and font files, or it answers 403.
  */
 const CORE_DIR = resolve(PROMPT_KIT_DIR, "..");
-const PORT = Number(process.env.PROMPT_KIT_STUDIO_PORT ?? 4860);
-const WORKSPACE = resolve(process.env.PROMPT_KIT_STUDIO_WORKSPACE ?? PROMPT_KIT_DIR);
 
 /** The catalog routes and the Prompt service proxy, in dev and preview alike. */
-function studioApiPlugin(): Plugin {
-  const api = createStudioApi({ workspace: WORKSPACE });
+function studioApiPlugin(options: StudioApiOptions): Plugin {
+  const api = createStudioApi(options);
   return {
     name: "prompt-kit-studio-api",
     configureServer(server) {
@@ -31,15 +30,26 @@ function studioApiPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * The studio's Vite config for one set of settings. The tests call it with
+ * their own port and catalog, and with the Prompt service they started.
+ * Without `service`, the studio starts the Prompt service itself.
+ */
+export function studioViteConfig(settings: StudioSettings, service?: StudioApiOptions["service"]): UserConfig {
+  const port = settings.port;
+  return {
   root: STUDIO_DIR,
   appType: "spa",
-  plugins: [studioApiPlugin(), react()],
+  plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) }), react()],
   css: { postcss: { plugins: [tailwindcss()] } },
   resolve: { dedupe: ["react", "react-dom"] },
   // prompt-kit and annotations export TS source: compile them, never prebundle a second React into them.
   optimizeDeps: { exclude: ["@codecaine-ai/prompt-kit", "@codecaine-ai/annotations"] },
   // The proxy holds the Prompt service token: listen on loopback only.
-  server: { host: "127.0.0.1", port: PORT, strictPort: true, fs: { allow: [CORE_DIR] } },
-  preview: { host: "127.0.0.1", port: PORT, strictPort: true },
-});
+  server: { host: "127.0.0.1", port, strictPort: true, fs: { allow: [CORE_DIR] } },
+  preview: { host: "127.0.0.1", port, strictPort: true },
+  };
+}
+
+// The environment (PROMPT_KIT_STUDIO_PORT, PROMPT_KIT_STUDIO_WORKSPACE) is read through Config when Vite loads the config.
+export default defineConfig(() => studioViteConfig(readStudioConfig()));

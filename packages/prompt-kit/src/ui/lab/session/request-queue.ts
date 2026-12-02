@@ -90,7 +90,7 @@ export interface RequestQueueInput {
 	 */
 	applying: boolean;
 	/** Aliases whose filed target has drifted (see `targetFingerprintChanged`). */
-	conflictedAliases?: ReadonlySet<string>;
+	conflictedAliases?: ReadonlySet<string> | undefined;
 }
 
 /** The node id a request names, or null for document-level notes. */

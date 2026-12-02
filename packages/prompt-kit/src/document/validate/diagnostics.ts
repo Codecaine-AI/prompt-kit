@@ -1,14 +1,19 @@
-export type PromptDiagnosticSeverity = "error" | "warning";
+import { Schema } from "effect"
 
-export interface PromptDiagnostic {
-  severity: PromptDiagnosticSeverity;
-  code: string;
-  message: string;
-  path?: Array<string | number>;
-  nodeId?: string;
-}
+export const PromptDiagnosticSeverity = Schema.Literals(["error", "warning"])
+export type PromptDiagnosticSeverity = typeof PromptDiagnosticSeverity.Type
 
-export interface PromptValidationResult {
-  ok: boolean;
-  diagnostics: PromptDiagnostic[];
-}
+export const PromptDiagnostic = Schema.Struct({
+  severity: Schema.mutableKey(PromptDiagnosticSeverity),
+  code: Schema.mutableKey(Schema.String),
+  message: Schema.mutableKey(Schema.String),
+  path: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Schema.Union([Schema.String, Schema.Number]))))),
+  nodeId: Schema.mutableKey(Schema.optional(Schema.String))
+})
+export type PromptDiagnostic = typeof PromptDiagnostic.Type
+
+export const PromptValidationResult = Schema.Struct({
+  ok: Schema.mutableKey(Schema.Boolean),
+  diagnostics: Schema.mutableKey(Schema.mutable(Schema.Array(PromptDiagnostic)))
+})
+export type PromptValidationResult = typeof PromptValidationResult.Type

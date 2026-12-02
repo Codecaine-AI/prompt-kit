@@ -2,18 +2,20 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
+import { studioViteConfig } from "../vite.config";
 import { createRemoteAnnotationStore } from "@codecaine-ai/prompt-kit/annotations";
-import { stopDaemon } from "../../prompt-kit-mcp/src/lifecycle";
+import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { ConfigProvider, Effect } from "effect";
+import { CLI_PATH, PACKAGE_ROOT, readDaemonStateEffect, stopDaemonEffect } from "../../prompt-kit-mcp/src/lifecycle";
 
 /**
- * Starts the real studio (its Vite dev server and vite.config.ts) on a temp
- * catalog, with a real Prompt service in a temp state folder. The studio
- * starts the service itself, as it does for Ford.
+ * Starts the real studio (its Vite dev server and the config of vite.config.ts)
+ * on a temp catalog, with a real Prompt service in a temp state folder. The
+ * test starts the service (prompt-kit-mcp's lifecycle tests cover the studio's
+ * default, ensureDaemon) and hands it to the studio as its `service`.
  */
-const STUDIO_DIR = resolve(import.meta.dir, "..");
-const previousEnv = { ...process.env };
 let workspace: string;
 let stateDir: string;
 let studio: ViteDevServer;
@@ -38,23 +40,39 @@ beforeAll(async () => {
     kind: "prompt", schemaVersion: "prompt-kit/v1", id: "fixture",
     nodes: [{ type: "paragraph", id: "body", content: ["Say hello."] }],
   }));
+  // The Prompt service in a temp state folder: the child gets the folder in its own environment,
+  // and this process reads the service's state through the folder's Config.
+  const start = Bun.spawn([process.execPath, CLI_PATH, "start"], {
+    cwd: PACKAGE_ROOT,
+    env: { ...getDefaultEnvironment(), CODECAINE_PROMPTS_STATE_DIR: stateDir },
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  if (await start.exited !== 0) throw new Error(`Prompt service did not start: ${await new Response(start.stderr).text()}`);
+  const state = await Effect.runPromise(withStateDir(readDaemonStateEffect));
+  if (!state) throw new Error("Prompt service wrote no daemon.json");
   const port = await freePort();
-  process.env.CODECAINE_PROMPTS_STATE_DIR = stateDir;
-  process.env.PROMPT_KIT_STUDIO_WORKSPACE = workspace;
-  process.env.PROMPT_KIT_STUDIO_PORT = String(port);
-  studio = await createServer({ configFile: join(STUDIO_DIR, "vite.config.ts"), logLevel: "silent" });
+  studio = await createServer({
+    ...studioViteConfig({ port, workspace }, async () => ({ url: state.url, token: state.token })),
+    configFile: false,
+    logLevel: "silent",
+  });
   await studio.listen();
   origin = `http://127.0.0.1:${port}`;
 }, 30_000);
 
 afterAll(async () => {
   await studio?.close();
-  await stopDaemon().catch(() => {});
-  process.env = previousEnv;
+  await Effect.runPromise(withStateDir(stopDaemonEffect)).catch(() => {});
   await Bun.sleep(150);
   await rm(workspace, { recursive: true, force: true });
   await rm(stateDir, { recursive: true, force: true });
 });
+
+/** The test's state folder as the Prompt service's Config. */
+function withStateDir<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
+  return effect.pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ CODECAINE_PROMPTS_STATE_DIR: stateDir })));
+}
 
 const fixtureEntry = async () => {
   const { prompts } = (await (await fetch(`${origin}/api/studio/prompts`)).json()) as { prompts: Array<{ key: string; root: string; promptPath: string }> };

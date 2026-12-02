@@ -18,6 +18,7 @@ import {
 	renderXmlMarkdown,
 	type XmlMarkdownRenderContext,
 } from "./index";
+import { Schema } from "effect"
 
 /**
  * The Agent XML editing surface renders the *same* text the read-only Raw view
@@ -34,20 +35,10 @@ import {
  * its layout, that test fails and this mirror must be updated in lockstep.
  */
 
-export type XmlLineRole =
-	/** Blank separator line the renderer emits between sibling blocks. */
-	| "gap"
-	/** Opening tag of a container (section / example / contextUsage). */
-	| "open"
-	/** Closing tag of a container. */
-	| "close"
-	/** A single editable line of leaf content (paragraph, field, raw, code). */
-	| "content"
-	/** Code fence line (``` open/close). */
-	| "fence"
-	/** A list item line. */
-	| "item";
+export const XmlLineRole = Schema.Literals(["gap", "open", "close", "content", "fence", "item"])
+export type XmlLineRole = typeof XmlLineRole.Type
 
+// Port note (S-STRUCT): XmlLine stays a TypeScript type: an in-process render result that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface XmlLine {
 	/** Rendered text for this line (exactly what Raw shows on the same row). */
 	text: string;
@@ -66,28 +57,29 @@ export interface XmlLine {
 	 */
 	editable: boolean;
 	/** For list nodes: which item this line renders (0-based). */
-	itemIndex?: number;
+	itemIndex?: number | undefined;
 	/** List nesting only, excluding surrounding XML containers. */
-	listDepth?: number;
+	listDepth?: number | undefined;
 	/**
 	 * For item lines: the rendered item's OWN id (`node.items[itemIndex].id`).
 	 * Items are annotation targets in their own right; overlay layers stamp
 	 * this id on the row instead of the list's.
 	 */
-	itemId?: string;
+	itemId?: string | undefined;
 	/**
 	 * Id of the enclosing parent block for this line's target node — the list
 	 * for an item line, the section for a paragraph inside it. Undefined at
 	 * the top level. Lets targeting expand a leaf to its parent (Alt-hover).
 	 */
-	parentNodeId?: string;
+	parentNodeId?: string | undefined;
 	/** For multi-line leaf content (raw / code): line offset within the node. */
-	contentLineIndex?: number;
+	contentLineIndex?: number | undefined;
 }
 
+// Port note (S-STRUCT): Cursor stays a TypeScript type: an in-process render cursor, not data that crosses a boundary, so no Schema decodes it.
 interface Cursor {
 	depth: number;
-	listDepth?: number;
+	listDepth?: number | undefined;
 	ctx: XmlMarkdownRenderContext;
 	lines: XmlLine[];
 }
@@ -220,6 +212,7 @@ export function lineRendersDecodedEntities(line: XmlLine): boolean {
 	return line.node.type === "paragraph" || line.node.type === "field";
 }
 
+// Port note (S-STRUCT): XmlLineModel stays a TypeScript type: an in-process render result, not data that crosses a boundary, so no Schema decodes it.
 export interface XmlLineModel {
 	lines: XmlLine[];
 	/** The whole-document render, identical to Raw's source string. */
@@ -228,7 +221,7 @@ export interface XmlLineModel {
 
 export function buildXmlLineModel(
 	prompt: PromptDocument,
-	options: { variables?: Record<string, unknown> } = {},
+	options: { variables?: Record<string, unknown> | undefined } = {},
 ): XmlLineModel {
 	const ctx = createRenderContext({ variables: options.variables });
 	const cursor: Cursor = { depth: 0, ctx, lines: [] };

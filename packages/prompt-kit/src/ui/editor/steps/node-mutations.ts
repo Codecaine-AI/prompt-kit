@@ -115,9 +115,9 @@ export interface ParagraphStepsResult {
 	prompt: PromptDocument;
 	steps: PromptStep[];
 	/** Id of the paragraph the caller should focus. */
-	focusNodeId?: string;
+	focusNodeId?: string | undefined;
 	/** Caret position (in editable text) the caller should land on. */
-	caretOffset?: number;
+	caretOffset?: number | undefined;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { invariant } from "../../lib/invariant";
 import { sha256Hex } from "./sha256";
 
 import { ensurePromptNodeIds } from "../nodes/ids";
@@ -72,6 +73,7 @@ const INLINE_ARRAY_KEYS = new Set([
  */
 const OMIT_WHEN_EMPTY_KEYS = new Set(["field.children", "listItem.children"]);
 
+// Port note (S-ALIAS): CanonicalNode stays a TypeScript type: an in-process helper union for canonical hashing, not data that crosses a boundary, so no Schema decodes it.
 type CanonicalNode =
   | PromptBlockNode
   | ListItemNode
@@ -112,11 +114,7 @@ export function hashPrompt(doc: PromptDocument): string {
 
 function canonicalizeNode(node: CanonicalNode): Record<string, unknown> {
   const order = CANONICAL_NODE_KEY_ORDER[node.type];
-  if (!order) {
-    throw new Error(
-      `canonicalizePrompt: unknown node type "${String((node as { type?: unknown }).type)}"`,
-    );
-  }
+  invariant(order, `canonicalizePrompt: unknown node type "${String((node as { type?: unknown }).type)}"`);
   const record = node as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const key of order) {

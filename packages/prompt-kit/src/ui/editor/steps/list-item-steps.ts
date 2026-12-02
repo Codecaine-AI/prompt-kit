@@ -78,16 +78,16 @@ function withItems(node: ListNode, items: ListItemNode[]): ListNode {
 
 export interface ListItemStepResult {
 	prompt: PromptDocument;
-	step?: PromptStep;
+	step?: PromptStep | undefined;
 	/** Index the caller should focus after the edit (when meaningful). */
-	focusItemIndex?: number;
+	focusItemIndex?: number | undefined;
 	/** Caret position (in editable text) the caller should land on. */
-	caretOffset?: number;
+	caretOffset?: number | undefined;
 	/**
 	 * List that holds the focused item, when the edit MOVED it into a different
 	 * list node than the one addressed (nesting). Absent means "the same list".
 	 */
-	focusListId?: string;
+	focusListId?: string | undefined;
 }
 
 /**
@@ -169,7 +169,7 @@ function updateListByIdWithStep(
 	prompt: PromptDocument,
 	listId: string,
 	updater: (list: ListNode) => ListNode,
-): { prompt: PromptDocument; step?: PromptStep } {
+): { prompt: PromptDocument; step?: PromptStep | undefined } {
 	const rootId = resolveListRootId(prompt, listId) ?? listId;
 	return updatePromptBlockNodeByIdWithStep(prompt, rootId, (node) =>
 		replaceListDeep(node, listId, updater),
@@ -368,9 +368,9 @@ export interface ListItemsAcrossResult {
 	prompt: PromptDocument;
 	steps: PromptStep[];
 	/** List that holds the moved run after the edit. */
-	focusListId?: string;
+	focusListId?: string | undefined;
 	/** Post-move index of the run's FIRST item in `focusListId`. */
-	focusItemIndex?: number;
+	focusItemIndex?: number | undefined;
 }
 
 /** Finds a list node by id anywhere in the document (nested lists included). */
@@ -858,7 +858,7 @@ export function unnestListItemStep(
 export function removeListWithStep(
 	prompt: PromptDocument,
 	listId: string,
-): { prompt: PromptDocument; step?: PromptStep } {
+): { prompt: PromptDocument; step?: PromptStep | undefined } {
 	const rootId = resolveListRootId(prompt, listId);
 	if (!rootId || rootId === listId) {
 		// Directly addressable (or unknown — then this is a no-op anyway).

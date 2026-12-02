@@ -14,6 +14,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "types": ["bun"],
     // The bun-linked @codecaine-ai/annotations package ships TS sources that
     // resolve react types from its own node_modules; pin the whole program to
     // this repo's @types/react so the two copies never mix.

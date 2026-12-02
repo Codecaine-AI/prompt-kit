@@ -2,6 +2,7 @@ import { prepareBlockForInsert } from "../document/nodes/ids";
 import type { PromptBlockNode, PromptDocument } from "../document/nodes/types";
 import type { PromptInsertStep, PromptNodePath, PromptStep } from "./types";
 
+// Port note (S-STRUCT): BlockEntry stays a TypeScript type: an in-process tree walk entry that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface BlockEntry {
 	node: PromptBlockNode;
 	path: PromptNodePath;
@@ -133,5 +134,5 @@ function updateAtPath<T>(value: T, path: PromptNodePath, update: (value: unknown
 		return next as T;
 	}
 	const record = (value ?? {}) as Record<string, unknown>;
-	return { ...record, [head]: updateAtPath(record[head], tail, update) } as T;
+	return { ...record, [head!]: updateAtPath(record[head!], tail, update) } as T;
 }

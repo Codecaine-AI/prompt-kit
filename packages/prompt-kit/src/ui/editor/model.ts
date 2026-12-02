@@ -33,16 +33,16 @@ export interface PromptEditorTreeEntry {
 }
 
 export interface CreatePromptEditorModelOptions {
-  selectedNodeId?: string;
-  declaredVariables?: Iterable<string>;
-  ensureIds?: boolean;
-  renderVariables?: Record<string, unknown>;
+  selectedNodeId?: string | undefined;
+  declaredVariables?: Iterable<string> | undefined;
+  ensureIds?: boolean | undefined;
+  renderVariables?: Record<string, unknown> | undefined;
 }
 
 export interface PromptEditorModel {
   prompt: PromptDocument;
-  selectedNodeId?: string;
-  selectedEntry?: PromptEditorTreeEntry;
+  selectedNodeId?: string | undefined;
+  selectedEntry?: PromptEditorTreeEntry | undefined;
   tree: PromptEditorTreeEntry[];
   rendered: string;
   validation: PromptValidationResult;
@@ -262,7 +262,7 @@ export function editableTextToInline(text: string): PromptInline[] {
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
     }
-    const first = match[1];
+    const first = match[1]!;
     const second = match[2];
     if (second) {
       parts.push({ type: "reference", kind: first, name: second });
@@ -440,7 +440,7 @@ function updateAtPath<TValue>(
   const object = value as Record<string, unknown>;
   return {
     ...object,
-    [head]: updateAtPath(object[head as string], tail, updater),
+    [head as string]: updateAtPath(object[head as string], tail, updater),
   } as TValue;
 }
 

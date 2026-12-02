@@ -9,6 +9,7 @@
  * no other write is queued.
  */
 
+import { Data, Effect, Option, Schema } from "effect";
 import { createOpenAnnotation } from "./create-open-annotation";
 import type { AnnotationReply, PromptAnnotation, PromptAnnotationsDocument } from "./schema";
 import type { PromptAnnotationStore } from "./store";
@@ -26,6 +27,25 @@ export type RemoteAnnotationStoreOptions = {
   fetch?: typeof fetch;
   onError?: (error: Error) => void;
 };
+
+/** A failed annotation request: the network failed, or the server answered with no annotation list. */
+export class AnnotationRequestError extends Data.TaggedError("AnnotationRequestError")<{
+  readonly message: string;
+  readonly status?: number;
+  readonly cause?: unknown;
+}> {}
+
+/** The server owns the annotation shape (prompt-kit-server validates it), so the page checks only for a list. */
+const AnnotationList = Schema.declare((input: unknown): input is ReadonlyArray<PromptAnnotation> => Array.isArray(input));
+const AnnotationsPayload = Schema.Struct({
+  annotations: Schema.optionalKey(AnnotationList),
+  detail: Schema.optionalKey(Schema.String),
+});
+type AnnotationsPayload = typeof AnnotationsPayload.Type;
+const decodePayload = Schema.decodeUnknownOption(AnnotationsPayload);
+
+/** The store's one runner: its Promise facades (load, and each queued write) run through it. */
+const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
 
 export type RemotePromptAnnotationStore = PromptAnnotationStore & {
   /** Replaces local state with the server's annotations for this prompt. */
@@ -58,54 +78,72 @@ export function createRemoteAnnotationStore(
     return `${options.baseUrl.replace(/\/$/, "")}/api/annotations${suffix}?${query}`;
   }
 
-  async function request(method: string, suffix: string, body?: unknown): Promise<{ annotations: PromptAnnotation[] }> {
-    const response = await fetcher(url(suffix), {
-      method,
-      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...options.headers },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  /** One fetch and the decode of its JSON body, as an Effect that fails with AnnotationRequestError. */
+  function request(method: string, suffix: string, body?: unknown): Effect.Effect<{ annotations: PromptAnnotation[] }, AnnotationRequestError> {
+    return Effect.gen(function* () {
+      const response = yield* Effect.tryPromise({
+        try: () =>
+          fetcher(url(suffix), {
+            method,
+            headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...options.headers },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          }),
+        catch: (cause) => new AnnotationRequestError({ message: cause instanceof Error ? cause.message : String(cause), cause }),
+      });
+      const json = yield* Effect.tryPromise(() => response.json()).pipe(Effect.orElseSucceed((): unknown => ({})));
+      const payload = Option.getOrElse(decodePayload(json), (): AnnotationsPayload => ({}));
+      if (!response.ok || payload.annotations === undefined) {
+        return yield* new AnnotationRequestError({ message: payload.detail ?? `annotation request failed: ${response.status}`, status: response.status });
+      }
+      return { annotations: [...payload.annotations] };
     });
-    const payload = (await response.json().catch(() => ({}))) as { annotations?: PromptAnnotation[]; detail?: string };
-    if (!response.ok || !Array.isArray(payload.annotations)) {
-      throw new Error(payload.detail ?? `annotation request failed: ${response.status}`);
-    }
-    return { annotations: payload.annotations };
   }
 
   /** Adopts the server state unless a write was queued or a newer load started while the GET was in flight. */
-  async function refresh(): Promise<void> {
+  const refresh: Effect.Effect<void, AnnotationRequestError> = Effect.gen(function* () {
     const started = writes;
     const generation = ++loads;
-    const { annotations } = await request("GET", "");
+    const { annotations } = yield* request("GET", "");
     if (writes === started && generation === loads) commit(annotations);
-  }
+  });
 
-  /** Waits for queued writes to land, including ones queued while it waited, then adopts the server state. */
-  async function load(): Promise<void> {
+  /** Waits for queued writes to land, including ones queued while it waited. */
+  const drain: Effect.Effect<void> = Effect.gen(function* () {
     let waited: Promise<void>;
     do {
       waited = queue;
-      await waited.catch(() => {});
+      const current = waited;
+      yield* Effect.ignore(Effect.tryPromise(() => current));
     } while (waited !== queue);
-    await refresh();
+  });
+
+  /** Waits for the queue, then adopts the server state. */
+  const load: Effect.Effect<void, AnnotationRequestError> = Effect.andThen(drain, refresh);
+
+  /** One queued write. It never fails: a failure reports through onError and reloads when it is the last write. */
+  function write(method: string, suffix: string, body: unknown): Effect.Effect<void> {
+    return request(method, suffix, body).pipe(
+      Effect.tap((result) => Effect.sync(() => {
+        if (pending === 1) commit(result.annotations);
+      })),
+      Effect.asVoid,
+      Effect.catch((error) => Effect.gen(function* () {
+        yield* Effect.sync(() => options.onError?.(error));
+        // A later queued write adopts the server state itself; reloading now would drop it locally.
+        if (pending === 1) yield* Effect.ignore(refresh);
+      })),
+      Effect.ensuring(Effect.sync(() => {
+        pending -= 1;
+      })),
+    );
   }
 
   /** Queue before notifying subscribers so their writes follow this one. */
   function send(method: string, suffix: string, body: unknown): void {
     pending += 1;
     writes += 1;
-    queue = queue
-      .then(async () => {
-        const result = await request(method, suffix, body);
-        if (pending === 1) commit(result.annotations);
-      })
-      .catch(async (error: unknown) => {
-        options.onError?.(error instanceof Error ? error : new Error(String(error)));
-        // A later queued write adopts the server state itself; reloading now would drop it locally.
-        if (pending === 1) await refresh().catch(() => {});
-      })
-      .finally(() => {
-        pending -= 1;
-      });
+    const step = write(method, suffix, body);
+    queue = queue.then(() => run(step));
   }
 
   function replace(id: string, updated: PromptAnnotation): void {
@@ -113,7 +151,7 @@ export function createRemoteAnnotationStore(
   }
 
   return {
-    load,
+    load: () => run(load),
     flush: () => queue,
     add(input) {
       const annotation = createOpenAnnotation(input);
