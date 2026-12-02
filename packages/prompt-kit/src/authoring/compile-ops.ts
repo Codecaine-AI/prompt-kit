@@ -33,7 +33,7 @@ export function compilePromptEditOps(
 	return { ok: true, steps, doc: current, changedIds };
 }
 
-// TODO(port:S-ALIAS) One stays a TypeScript type: it uses the imported type PromptStep.
+// Port note (S-ALIAS): One stays a TypeScript type: an in-process result type of one compiled op, not data that crosses a boundary, so no Schema decodes it.
 type One = { step: PromptStep; doc: PromptDocument; changedId: string } | { error: PromptEditOpError };
 
 function compileOne(doc: PromptDocument, op: PromptEditOp, index: number): One {

@@ -23,7 +23,7 @@ export async function daemonFetch(state: DaemonState, pathname: string, body?: u
   return Bun.fetch(new URL(pathname, state.url), {
     method: body === undefined ? "GET" : "POST",
     headers: { Authorization: `Bearer ${state.token}`, "Content-Type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 export async function daemonHealthy(state: DaemonState | null): Promise<boolean> {

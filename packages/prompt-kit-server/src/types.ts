@@ -5,11 +5,11 @@ export interface PromptTarget {
   /** Canonical PromptDocument JSON path, relative to the store root. */
   promptPath: string;
   /** Derived Markdown path. Defaults by bundle form. */
-  renderedPath?: string | undefined;
+  renderedPath?: string;
   /** Authoritative variable names when no mutation-time validator supplies them. */
-  declaredVariables?: string[] | undefined;
+  declaredVariables?: string[];
   /** Header written before the production render. Defaults to the Kernel-compatible header. */
-  renderedHeader?: string | undefined;
+  renderedHeader?: string;
 }
 
 export interface PromptSnapshot {
@@ -20,7 +20,7 @@ export interface PromptSnapshot {
   promptPath: string;
   renderedPath: string;
   /** True when mutation-time recovery repaired a previously incomplete derived write. */
-  recovered?: boolean | undefined;
+  recovered?: boolean;
 }
 
 export type PromptStoreErrorCode =
@@ -38,19 +38,19 @@ export type PromptStoreErrorCode =
 export interface PromptStoreFailure {
   ok: false;
   code: PromptStoreErrorCode;
-  status?: number | undefined;
+  status?: number;
   detail: string;
-  currentHash?: string | undefined;
+  currentHash?: string;
   /** True only when canonical prompt bytes reached their atomic commit point. */
-  committed?: boolean | undefined;
-  errors?: string[] | undefined;
-  diagnostics?: PromptDiagnostic[] | undefined;
+  committed?: boolean;
+  errors?: string[];
+  diagnostics?: PromptDiagnostic[];
 }
 
 export interface PromptMutationSuccess extends PromptSnapshot {
   changeId: string;
-  changedIds?: string[] | undefined;
-  source?: string | undefined;
+  changedIds?: string[];
+  source?: string;
 }
 
 export type PromptReadResult = PromptSnapshot | PromptStoreFailure;
@@ -59,7 +59,7 @@ export type PromptMutationResult = PromptMutationSuccess | PromptStoreFailure;
 export interface PromptLatestChange {
   changeId: string;
   afterHash: string;
-  source?: string | undefined;
+  source?: string;
 }
 
 export type PromptLatestChangeResult =
@@ -88,32 +88,32 @@ export type PromptStoreValidator = (
 export interface SavePromptInput {
   document: PromptDocument;
   expectedHash: string;
-  source?: string | undefined;
-  validate?: PromptStoreValidator | undefined;
+  source?: string;
+  validate?: PromptStoreValidator;
 }
 
 export interface ApplyPromptOpsInput {
   ops: readonly PromptEditOp[];
   expectedHash: string;
-  source?: string | undefined;
-  validate?: PromptStoreValidator | undefined;
+  source?: string;
+  validate?: PromptStoreValidator;
 }
 
 export interface UndoPromptInput {
   changeId: string;
   expectedHash: string;
-  source?: string | undefined;
-  validate?: PromptStoreValidator | undefined;
+  source?: string;
+  validate?: PromptStoreValidator;
 }
 
 export interface CreatePromptStoreOptions {
   root: string;
   /** Cross-process acquisition deadline. Default 10 seconds. */
-  lockTimeoutMs?: number | undefined;
+  lockTimeoutMs?: number;
   /** Test/host override. Default is a machine-global temp directory. */
-  lockRoot?: string | undefined;
+  lockRoot?: string;
   /** Test-only failure injection after the canonical commit point. */
-  failAfterCanonicalCommit?: (() => void | Promise<void>) | undefined;
+  failAfterCanonicalCommit?: () => void | Promise<void>;
 }
 
 export interface PromptStore {
@@ -126,18 +126,18 @@ export interface PromptStore {
 }
 
 export interface SavePromptFileOptions extends SavePromptInput {
-  root?: string | undefined;
-  renderedPath?: string | undefined;
-  declaredVariables?: string[] | undefined;
-  renderedHeader?: string | undefined;
-  lockTimeoutMs?: number | undefined;
-  lockRoot?: string | undefined;
+  root?: string;
+  renderedPath?: string;
+  declaredVariables?: string[];
+  renderedHeader?: string;
+  lockTimeoutMs?: number;
+  lockRoot?: string;
 }
 
 export interface ReadLatestPromptChangeOptions {
   root: string;
   target: PromptTarget;
   expectedHash: string;
-  lockTimeoutMs?: number | undefined;
-  lockRoot?: string | undefined;
+  lockTimeoutMs?: number;
+  lockRoot?: string;
 }

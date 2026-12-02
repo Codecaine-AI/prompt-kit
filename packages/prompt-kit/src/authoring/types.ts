@@ -23,7 +23,7 @@ export type { PromptNodePath } from "../ui/editor/model";
 /** The stable address used by authoring clients for `PromptDocument.nodes`. */
 export const PROMPT_DOCUMENT_ROOT_ID = "$root" as const;
 
-// TODO(port:S-ALIAS) PromptEditOp stays a TypeScript type: it uses the imported type PromptBlockNodePatch.
+// Port note (S-ALIAS): PromptEditOp stays a TypeScript type: edit ops are decoded against the JSON Schema in authoring/schema.ts, the contract MCP clients get; a second, Effect Schema would duplicate it.
 export type PromptEditOp =
 	| { op: "update_node"; nodeId: string; patch: PromptBlockNodePatch }
 	| { op: "insert_after"; refNodeId: string; node: PromptBlockNode }
@@ -48,7 +48,7 @@ export const PromptEditOpError = Schema.Struct({
 })
 export type PromptEditOpError = typeof PromptEditOpError.Type
 
-// TODO(port:S-STRUCT) CompilePromptEditOpsSuccess stays a TypeScript type: it uses the imported type PromptStep.
+// Port note (S-STRUCT): CompilePromptEditOpsSuccess stays a TypeScript type: an in-process compiler result, not data that crosses a boundary, so no Schema decodes it.
 export interface CompilePromptEditOpsSuccess {
 	ok: true;
 	steps: PromptStep[];
@@ -63,17 +63,17 @@ export const CompilePromptEditOpsFailure = Schema.Struct({
 })
 export type CompilePromptEditOpsFailure = typeof CompilePromptEditOpsFailure.Type
 
-// TODO(port:S-ALIAS) CompilePromptEditOpsResult stays a TypeScript type: it uses CompilePromptEditOpsSuccess, which stays a TypeScript type.
+// Port note (S-ALIAS): CompilePromptEditOpsResult stays a TypeScript type: an in-process compiler result, not data that crosses a boundary, so no Schema decodes it.
 export type CompilePromptEditOpsResult =
 	| CompilePromptEditOpsSuccess
 	| CompilePromptEditOpsFailure;
 
-// TODO(port:S-ALIAS) ParsePromptEditOpsResult stays a TypeScript type: it uses PromptEditOp, which stays a TypeScript type.
+// Port note (S-ALIAS): ParsePromptEditOpsResult stays a TypeScript type: edit ops are decoded against the JSON Schema in authoring/schema.ts, the contract MCP clients get; a second, Effect Schema would duplicate it.
 export type ParsePromptEditOpsResult =
 	| { ok: true; ops: PromptEditOp[] }
 	| { ok: false; errors: PromptEditOpError[] };
 
-// TODO(port:S-STRUCT) PromptAddressEntry stays a TypeScript type: it uses `PromptBlockNode["type"]`, which has no exact Schema.
+// Port note (S-STRUCT): PromptAddressEntry stays a TypeScript type: an in-process computed address map entry, not data that crosses a boundary, so no Schema decodes it.
 export interface PromptAddressEntry {
 	nodeId: string;
 	type: PromptBlockNode["type"];
@@ -83,7 +83,7 @@ export interface PromptAddressEntry {
 	index: number;
 }
 
-// TODO(port:S-STRUCT) PromptAddressMap stays a TypeScript type: it uses `typeof PROMPT_DOCUMENT_ROOT_ID`, which has no exact Schema.
+// Port note (S-STRUCT): PromptAddressMap stays a TypeScript type: an in-process computed address map, not data that crosses a boundary, so no Schema decodes it.
 export interface PromptAddressMap {
 	rootId: typeof PROMPT_DOCUMENT_ROOT_ID;
 	nodes: PromptAddressEntry[];

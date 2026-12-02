@@ -71,13 +71,13 @@ export interface GuidanceSnapshot {
 }
 
 export interface LoadGuidanceOptions {
-	profile?: GuidanceProfile | undefined;
+	profile?: GuidanceProfile;
 	/** Repository root containing docs/. Intended for tests and embedded hosts. */
-	repoRoot?: string | undefined;
+	repoRoot?: string;
 	/** Generated guidance directory. Intended for tests and packaged hosts. */
-	bundledRoot?: string | undefined;
+	bundledRoot?: string;
 	/** Force one source mode. `auto` falls back only when the canonical docs root is absent. */
-	sourceMode?: "auto" | "canonical" | "bundled" | undefined;
+	sourceMode?: "auto" | "canonical" | "bundled";
 }
 
 const ALL_PROFILES = GUIDANCE_PROFILES;

@@ -9,7 +9,7 @@ import type {
   SectionNode,
 } from "../nodes/types";
 
-// TODO(port:S-STRUCT) VisitEntry stays a TypeScript type: it uses the imported type PromptNode.
+// Port note (S-STRUCT): VisitEntry stays a TypeScript type: an in-process callback argument that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface VisitEntry {
   node: PromptNode;
   parent?: PromptNode | undefined;

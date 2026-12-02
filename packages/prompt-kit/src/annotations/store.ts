@@ -16,7 +16,7 @@ import type {
 import { appendAnnotationReply, resolveAnnotation } from "./update-annotation";
 import { Schema } from "effect"
 
-// TODO(port:S-STRUCT) AnnotationStoreAddInput stays a TypeScript type: it uses the imported type PromptAnnotationTarget.
+// Port note (S-STRUCT): AnnotationStoreAddInput stays a TypeScript type: an in-process argument type of the store's add(), not data that crosses a boundary, so no Schema decodes it.
 export type AnnotationStoreAddInput = {
   target: PromptAnnotationTarget;
   body: string;
