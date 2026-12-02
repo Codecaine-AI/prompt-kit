@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { createPromptEditorModel } from "@codecaine-ai/prompt-kit/ui";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -22,12 +22,20 @@ let studio: ViteDevServer;
 let origin: string;
 const promptPath = "catalog/fixture/prompt/prompt.json";
 
+/** A free port in 4116-4119, the studio's test range: the studio never starts on its default port in a test. */
 async function freePort(): Promise<number> {
-  const server = createNetServer();
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const port = (server.address() as { port: number }).port;
-  await new Promise<void>((done) => server.close(() => done()));
-  return port;
+  for (let port = 4116; port <= 4119; port++) {
+    const server = createNetServer();
+    const free = await new Promise<boolean>((done) => {
+      server.once("error", () => done(false));
+      server.listen(port, "127.0.0.1", () => done(true));
+    });
+    if (free) {
+      await new Promise<void>((done) => server.close(() => done()));
+      return port;
+    }
+  }
+  throw new Error("No free port in 4116-4119 for the studio");
 }
 
 beforeAll(async () => {

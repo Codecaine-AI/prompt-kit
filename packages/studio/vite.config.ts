@@ -1,7 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
-import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 import { createStudioApi, type StudioApiOptions } from "./server/studio-api";
 import { readStudioConfig, type StudioSettings } from "./server/studio-config";
@@ -15,6 +14,7 @@ const PROMPT_KIT_DIR = resolve(STUDIO_DIR, "../..");
  * serve their TS sources and font files, or it answers 403.
  */
 const CORE_DIR = resolve(PROMPT_KIT_DIR, "..");
+
 
 /** The catalog routes and the Prompt service proxy, in dev and preview alike. */
 function studioApiPlugin(options: StudioApiOptions): Plugin {
@@ -40,10 +40,11 @@ export function studioViteConfig(settings: StudioSettings, service?: StudioApiOp
   return {
   root: STUDIO_DIR,
   appType: "spa",
-  plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) }), react()],
+  plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) })],
   css: { postcss: { plugins: [tailwindcss()] } },
-  resolve: { dedupe: ["react", "react-dom"] },
-  // prompt-kit and annotations export TS source: compile them, never prebundle a second React into them.
+  // The studio has no JSX. The package's recorded React host page (its replay runs on this config) does: compile it with the automatic runtime.
+  esbuild: { jsx: "automatic" },
+  // prompt-kit and annotations export TS source: compile them with the studio, never prebundle them.
   optimizeDeps: { exclude: ["@codecaine-ai/prompt-kit", "@codecaine-ai/annotations"] },
   // The proxy holds the Prompt service token: listen on loopback only.
   server: { host: "127.0.0.1", port, strictPort: true, fs: { allow: [CORE_DIR] } },

@@ -19,11 +19,11 @@ import type { StudioPrompt, StudioPromptDetail } from "../src/shared/studio-prom
  * with no buffering, so the SSE event stream passes through live.
  */
 
-export const PromptService = Schema.Struct({
+const PromptService = Schema.Struct({
   url: Schema.mutableKey(Schema.String),
   token: Schema.mutableKey(Schema.String)
 })
-export type PromptService = typeof PromptService.Type
+type PromptService = typeof PromptService.Type
 
 export type StudioApiOptions = {
   /** Folder whose Prompt Kit catalog the studio lists. */
@@ -35,13 +35,13 @@ export type StudioApiOptions = {
 export type { StudioPrompt, StudioPromptDetail };
 
 /** A step of a studio request failed: catalog discovery or a prompt read. The runner answers 500. */
-export class StudioApiError extends Data.TaggedError("StudioApiError")<{
+class StudioApiError extends Data.TaggedError("StudioApiError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}
 
 /** The Prompt service could not be found or started. The runner answers 502. */
-export class PromptServiceUnavailable extends Data.TaggedError("PromptServiceUnavailable")<{
+class PromptServiceUnavailable extends Data.TaggedError("PromptServiceUnavailable")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 /*
- * Prompt Studio's root stylesheet. main.tsx loads the design system's fonts,
+ * Prompt Studio's root stylesheet. main.ts loads the design system's fonts,
  * tokens, host contract and layout first. Here: the strict reset (drops
  * Tailwind's own palette and scales), the design-system utilities, and the
  * Tailwind names for the host-contract colors the Lab writes (`bg-card`,

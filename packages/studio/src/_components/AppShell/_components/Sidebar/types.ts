@@ -1,34 +1,41 @@
-import type { AnchorHTMLAttributes, ElementType, ReactNode } from 'react';
+import { Schema } from "effect";
+import { ICON_NAMES, type IconName } from "../../../Icon";
 
-/** Props every nav link receives. A router adapter maps `href` to its own prop. */
-export type ShellLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
-
-/** Renders nav links: `'a'` by default, or a router link adapter. */
-export type ShellLinkComponent = ElementType<ShellLinkProps>;
-
-export type NavItemConfig = {
-  id: string;
-  label: string;
-  href: string;
+export interface NavItemConfig {
+  readonly id: string;
+  readonly label: string;
+  readonly href: string;
   /** Required in practice for top-level items: the collapsed rail shows only icons. */
-  icon?: ReactNode;
+  readonly icon?: IconName;
   /** The exact current page: `aria-current="page"`. Set by `resolveNav`. */
-  current?: boolean;
+  readonly current?: boolean;
   /** Holds the current page below it: `data-active="true"`. Set by `resolveNav`. */
-  active?: boolean;
+  readonly active?: boolean;
   /** Draws a `.ds-sidebar-divider` after this item. */
-  dividerAfter?: boolean;
+  readonly dividerAfter?: boolean;
   /** Subnav. Rendered only while this item is current or active. */
-  children?: NavItemConfig[];
-};
+  readonly children?: ReadonlyArray<NavItemConfig>;
+}
 
-export type NavSection = {
-  id: string;
+export const NavItemConfig: Schema.Codec<NavItemConfig> = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  href: Schema.String,
+  icon: Schema.optionalKey(Schema.Literals(ICON_NAMES)),
+  current: Schema.optionalKey(Schema.Boolean),
+  active: Schema.optionalKey(Schema.Boolean),
+  dividerAfter: Schema.optionalKey(Schema.Boolean),
+  children: Schema.optionalKey(Schema.Array(Schema.suspend((): Schema.Codec<NavItemConfig> => NavItemConfig))),
+});
+
+export const NavSection = Schema.Struct({
+  id: Schema.String,
   /** Accessible name of the `<nav>`. */
-  label: string;
+  label: Schema.String,
   /** Shows the label as a visible `.ds-nav-heading` (hidden in the rail). */
-  showHeading?: boolean;
+  showHeading: Schema.optionalKey(Schema.Boolean),
   /** `'end'` pushes this nav to the bottom of the sidebar. */
-  placement?: 'start' | 'end';
-  items: NavItemConfig[];
-};
+  placement: Schema.optionalKey(Schema.Literals(["start", "end"])),
+  items: Schema.Array(NavItemConfig),
+});
+export type NavSection = typeof NavSection.Type;
