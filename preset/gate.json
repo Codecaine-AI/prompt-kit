@@ -1,0 +1,8 @@
+{
+  "lane": "effect",
+  "exclude": ["packages/prompt-kit-mcp", "packages/prompt-kit-server"],
+  "reason": {
+    "packages/prompt-kit-mcp": "Batch 1.2 ports the MCP server on its own branch.",
+    "packages/prompt-kit-server": "Not a port unit in data/batches.json. The MCP server's batch 1.2 port covers it with prompt-kit-mcp."
+  }
+}
