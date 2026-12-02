@@ -1,15 +1,8 @@
 {
   "lane": "effect",
-  "exclude": [
-    "packages/prompt-kit",
-    "packages/studio",
-    "packages/prompt-kit-server",
-    "scripts"
-  ],
+  "exclude": ["packages/prompt-kit-server", "scripts"],
   "reason": {
-    "packages/prompt-kit": "batch 1.7, another lane",
-    "packages/studio": "batch 1.7, another lane",
-    "packages/prompt-kit-server": "not in a wave 1 batch",
-    "scripts": "not in a wave 1 batch"
+    "packages/prompt-kit-server": "Not in a wave 1 batch: no port unit in data/batches.json covers it.",
+    "scripts": "Not in a wave 1 batch: the installed-client check script."
   }
 }

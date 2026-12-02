@@ -16,6 +16,7 @@
     "@codecaine-ai/prompt-kit": "workspace:*",
     "@codecaine-ai/prompt-kit-mcp": "workspace:*",
     "@codecaine-ai/prompt-kit-server": "workspace:*",
+    "effect": "4.1.6",
     "lucide-react": "^0.563.0",
     "react": "19.2.3",
     "react-dom": "19.2.3"
@@ -27,7 +28,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5.1.2",
     "tailwindcss": "^4",
-    "typescript": "^5",
+    "typescript": "7.0.2",
     "vite": "^7.3.0"
   }
 }
