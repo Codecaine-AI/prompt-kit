@@ -38,7 +38,7 @@ import { Schema } from "effect"
 export const XmlLineRole = Schema.Literals(["gap", "open", "close", "content", "fence", "item"])
 export type XmlLineRole = typeof XmlLineRole.Type
 
-// TODO(port:S-STRUCT) XmlLine stays a TypeScript type: it uses the imported type PromptBlockNode.
+// Port note (S-STRUCT): XmlLine stays a TypeScript type: an in-process render result that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface XmlLine {
 	/** Rendered text for this line (exactly what Raw shows on the same row). */
 	text: string;
@@ -76,7 +76,7 @@ export interface XmlLine {
 	contentLineIndex?: number | undefined;
 }
 
-// TODO(port:S-STRUCT) Cursor stays a TypeScript type: it uses the imported type XmlMarkdownRenderContext.
+// Port note (S-STRUCT): Cursor stays a TypeScript type: an in-process render cursor, not data that crosses a boundary, so no Schema decodes it.
 interface Cursor {
 	depth: number;
 	listDepth?: number | undefined;
@@ -212,7 +212,7 @@ export function lineRendersDecodedEntities(line: XmlLine): boolean {
 	return line.node.type === "paragraph" || line.node.type === "field";
 }
 
-// TODO(port:S-STRUCT) XmlLineModel stays a TypeScript type: it uses XmlLine, which stays a TypeScript type.
+// Port note (S-STRUCT): XmlLineModel stays a TypeScript type: an in-process render result, not data that crosses a boundary, so no Schema decodes it.
 export interface XmlLineModel {
 	lines: XmlLine[];
 	/** The whole-document render, identical to Raw's source string. */

@@ -2,7 +2,7 @@ import { prepareBlockForInsert } from "../document/nodes/ids";
 import type { PromptBlockNode, PromptDocument } from "../document/nodes/types";
 import type { PromptInsertStep, PromptNodePath, PromptStep } from "./types";
 
-// TODO(port:S-STRUCT) BlockEntry stays a TypeScript type: it uses the imported type PromptBlockNode.
+// Port note (S-STRUCT): BlockEntry stays a TypeScript type: an in-process tree walk entry that holds live node references, not data that crosses a boundary, so no Schema decodes it.
 export interface BlockEntry {
 	node: PromptBlockNode;
 	path: PromptNodePath;

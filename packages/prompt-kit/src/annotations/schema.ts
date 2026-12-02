@@ -92,11 +92,11 @@ export const PromptAnnotationThread = Schema.Struct({
 })
 export type PromptAnnotationThread = typeof PromptAnnotationThread.Type
 
-// TODO(port:S-STRUCT) PromptAnnotation stays a TypeScript type: it intersects `Annotation<PromptAnnotationTarget>`, which is not a struct of this file.
+// Port note (S-STRUCT): PromptAnnotation stays a TypeScript type: it extends Annotation<T> of @codecaine-ai/annotations, and validatePromptAnnotationsDocument (that engine plus `thread`) is its boundary decode.
 export type PromptAnnotation = Annotation<PromptAnnotationTarget> & {
   thread?: PromptAnnotationThread | undefined;
 };
-// TODO(port:S-STRUCT) PromptAnnotationsDocument stays a TypeScript type: it uses PromptAnnotation, which stays a TypeScript type.
+// Port note (S-STRUCT): PromptAnnotationsDocument stays a TypeScript type: it holds PromptAnnotation, and validatePromptAnnotationsDocument is its boundary decode.
 export type PromptAnnotationsDocument = {
   schemaVersion: 1;
   annotations: PromptAnnotation[];
