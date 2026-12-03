@@ -11,3 +11,6 @@ docs/.changesets/
 
 # The pinned @effect/ui tarballs: `bun run mirror` downloads them.
 .mirror/
+
+# Install dependencies at the Codecaine Core root.
+/bun.lock
