@@ -8,7 +8,6 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -19,12 +18,7 @@
     "types": ["bun"],
     "paths": {
       "@sinclair/typebox": ["./node_modules/@sinclair/typebox", "../node_modules/@sinclair/typebox"],
-      "@sinclair/typebox/*": ["./node_modules/@sinclair/typebox/*", "../node_modules/@sinclair/typebox/*"],
-      // One copy of the React types for the whole program, as in the package tsconfigs.
-      "react": ["./packages/prompt-kit/node_modules/@types/react", "./node_modules/@types/react", "../node_modules/@types/react"],
-      "react/*": ["./packages/prompt-kit/node_modules/@types/react/*", "./node_modules/@types/react/*", "../node_modules/@types/react/*"],
-      "react-dom": ["./packages/prompt-kit/node_modules/@types/react-dom", "./node_modules/@types/react-dom", "../node_modules/@types/react-dom"],
-      "react-dom/*": ["./packages/prompt-kit/node_modules/@types/react-dom/*", "./node_modules/@types/react-dom/*", "../node_modules/@types/react-dom/*"]
+      "@sinclair/typebox/*": ["./node_modules/@sinclair/typebox/*", "../node_modules/@sinclair/typebox/*"]
     }
   },
   "include": [
