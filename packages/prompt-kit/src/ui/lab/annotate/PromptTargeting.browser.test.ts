@@ -42,17 +42,17 @@ it("PromptTargeting: hover rings a row, a click pins it, Escape clears it, and a
 		await selected.waitFor({ state: "detached" });
 		expect(await events(page)).toEqual(["PickedNode:para-1", "RequestedClearPin"]);
 
-		// A Ctrl-drag across two bullets picks a range on their list; its release click picks nothing.
+		// A Ctrl-drag (Cmd-drag on macOS, where Ctrl-press opens the context menu) across two bullets picks a range on their list; its release click picks nothing.
 		const first = await region(page, "item-1").boundingBox();
 		const second = await region(page, "item-2").boundingBox();
 		if (first === null || second === null) throw new Error("No layout");
-		await page.keyboard.down("Control");
+		await page.keyboard.down("ControlOrMeta");
 		await page.mouse.move(first.x + 1, first.y + first.height / 2);
 		await page.mouse.down();
 		await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2, { steps: 5 });
 		await page.mouse.move(second.x + second.width - 1, second.y + second.height / 2, { steps: 5 });
 		await page.mouse.up();
-		await page.keyboard.up("Control");
+		await page.keyboard.up("ControlOrMeta");
 		await expect.poll(() => events(page)).toEqual(["PickedNode:para-1", "RequestedClearPin", "PickedRange:list-1"]);
 		await selected.waitFor();
 		expect(await page.evaluate(() => window.getSelection()?.isCollapsed ?? true)).toBe(true);
