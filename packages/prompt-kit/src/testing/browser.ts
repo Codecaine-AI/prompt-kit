@@ -1,16 +1,14 @@
 /**
  * The browser checks' harness: the Vite page in browser/ on a free port in
- * 4110-4115, and Chromium from the machine's Playwright cache. `withFixture`
+ * 4110-4115, and the Chromium build that this Playwright version installs. `withFixture`
  * opens one fixture, fails on any page error, and stops everything it started.
  */
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect } from "@effect/vitest";
 import { chromium, type Page } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 
 const BROWSER_DIR = join(import.meta.dirname, "..", "..", "browser");
-const CHROMIUM = join(homedir(), ".cache/ms-playwright/chromium-1248/chrome-linux64/chrome");
 
 const devServer = async (): Promise<ViteDevServer> => {
 	const start = async (port: number) => {
@@ -53,7 +51,7 @@ export async function withFixture(
 	options: { readonly viewport?: { readonly width: number; readonly height: number } } = {},
 ): Promise<void> {
 	const server = await devServer();
-	const browser = await chromium.launch({ executablePath: CHROMIUM });
+	const browser = await chromium.launch();
 	const errors: Array<string> = [];
 	try {
 		const page = await browser.newPage({ viewport: options.viewport ?? { width: 1280, height: 800 } });

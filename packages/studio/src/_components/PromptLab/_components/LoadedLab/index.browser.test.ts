@@ -6,7 +6,7 @@
  */
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, type ServerResponse } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PromptDocument } from "@codecaine-ai/prompt-kit";
 import { chromium, type Page } from "playwright";
@@ -14,7 +14,6 @@ import { createServer, type ViteDevServer } from "vite";
 import { expect, test } from "vitest";
 import { studioViteConfig } from "../../../../../vite.config";
 
-const CHROMIUM = join(homedir(), ".cache/ms-playwright/chromium-1248/chrome-linux64/chrome");
 const DIAGNOSTIC = "Prompt references undeclared variable: name";
 
 async function startStudio(workspace: string, service: string): Promise<{ studio: ViteDevServer; origin: string }> {
@@ -71,7 +70,7 @@ test.each<{ scenario: string; variables: Array<string> | undefined; savedText: s
   await writePrompt("Dear friend");
   const service = await startService();
   const { studio, origin } = await startStudio(workspace, service.url);
-  const browser = await chromium.launch({ executablePath: CHROMIUM });
+  const browser = await chromium.launch();
   const errors: Array<string> = [];
   try {
     const { prompts } = (await (await fetch(`${origin}/api/studio/prompts`)).json()) as { prompts: Array<{ key: string; root: string; promptPath: string }> };
