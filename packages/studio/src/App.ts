@@ -29,7 +29,7 @@ const AppProps = Schema.Struct({
   shortcut: Schema.String,
 });
 
-/** One nav section per catalog project, one row per prompt. */
+/** One nav section per catalog project, one row per prompt. A row's place is the prompt's catalog key: the prompt `id` repeats across projects. */
 function navSections(prompts: ReadonlyArray<StudioPrompt>, selected: StudioPrompt | undefined): NavSection[] {
   const projects = new Map<string, { id: string; label: string; showHeading: true; items: NavSection["items"][number][] }>();
   for (const prompt of prompts) {
@@ -38,7 +38,7 @@ function navSections(prompts: ReadonlyArray<StudioPrompt>, selected: StudioPromp
       section = { id: prompt.projectId, label: prompt.projectName, showHeading: true, items: [] };
       projects.set(prompt.projectId, section);
     }
-    section.items.push({ id: prompt.key, label: prompt.title, href: promptHref(prompt.key), icon: "FileText", current: prompt === selected });
+    section.items.push({ id: prompt.key, label: prompt.title, href: promptHref(prompt.key), icon: "FileText", current: prompt === selected, place: { kind: "prompt", id: prompt.key } });
   }
   return [...projects.values()];
 }

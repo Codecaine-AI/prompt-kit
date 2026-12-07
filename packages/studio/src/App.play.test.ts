@@ -47,5 +47,10 @@ it.layer(TestHost.layer(), { buildPerTest: true })("App with the studio API", (i
         links.map((row) => (row._tag === "Element" ? (row.attrs["aria-current"] ?? null) : null)),
         rows.map((row) => (row === plain ? "page" : null)),
       );
+      // Each row names the prompt it opens by its catalog key, `<project id>/<prompt id>`.
+      assert.deepStrictEqual(
+        links.map((row) => (row._tag === "Element" ? (row.attrs["id"] ?? "") : "").replace(/^prompt:letters-[0-9a-f]{8}\//, "")),
+        rows.map((row) => row.id),
+      );
     }), 20_000);
 });

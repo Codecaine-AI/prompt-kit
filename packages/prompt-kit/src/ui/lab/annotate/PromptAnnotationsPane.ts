@@ -18,6 +18,7 @@
  * Run `ensurePromptNodeIds` on the prompt before annotating so every node
  * (and list item) is addressable.
  */
+import { placeAttrs } from "@codecaine-ai/design-system/place";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
 import { Context, Data, Effect, Layer, Schema } from "effect";
@@ -273,6 +274,7 @@ const paneView = PromptAnnotationsPaneDef.view((h, model) => {
 		const agentRun = annotation.agentRun;
 		return h.div
 			.key(annotation.id)
+			.attrs(placeAttrs("annotation", annotation.id))
 			.class("flex flex-col gap-1 rounded-sm border bg-muted/20 p-2")
 			.attr("data-plannotator-annotation-id", annotation.id)
 			.attr("data-plannotator-annotation-status", annotation.status)

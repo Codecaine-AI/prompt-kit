@@ -14,6 +14,7 @@
 //
 // Renders the derived RequestQueueModel plus what the session can do (as
 // flags); every action is an event the lab maps to the session's callbacks.
+import { placeAttrs } from "@codecaine-ai/design-system/place";
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
@@ -110,6 +111,13 @@ const GroupHeader = <M>(h: Html.H<M>, label: string) =>
 			"px-1.5 pb-0.5 pt-2 text-[length:var(--ds-font-size-micro)] uppercase tracking-[var(--ds-letter-spacing-micro-wide)] text-muted-foreground/60 first:pt-0.5",
 		)
 		.children(label);
+
+/**
+ * The place id of a row that shows one stored annotation. A request with no
+ * annotation has only its per-session alias, which names no stored record.
+ */
+const annotationPlace = (request: PromptEditRequest) =>
+	request.annotationId === undefined ? {} : placeAttrs("annotation", request.annotationId);
 
 /** A click on an input stays in the input (the row would otherwise take it). */
 const keepClick = () => undefined;
@@ -252,6 +260,7 @@ const QueueRow = (
 
 	return h.div
 		.key(key)
+		.attrs(annotationPlace(request))
 		.attr("data-prompt-session-card", request.alias)
 		.class(
 			"group rounded-[var(--ds-radius-base)] border-l-2 px-1.5 py-1 transition-colors",
@@ -379,6 +388,7 @@ const RecordRow = (
 
 	return h.div
 		.key(key)
+		.attrs(annotationPlace(request))
 		.attr("data-prompt-session-record", request.alias)
 		.attr("data-prompt-record-state", record.stateLabel)
 		.class(

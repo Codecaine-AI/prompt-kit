@@ -1,3 +1,4 @@
+import { checkPlaceIds, type PlaceTestElement } from "@codecaine-ai/design-system/place";
 import { Component } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
@@ -14,13 +15,13 @@ const sections = resolveNav(
       label: "Letters",
       showHeading: true,
       items: [
-        { id: "letters/draft", label: "Draft letter", href: "/p/letters/draft", icon: "FileText", dividerAfter: true },
+        { id: "letters/draft", label: "Draft letter", href: "/p/letters/draft", icon: "FileText", dividerAfter: true, place: { kind: "prompt", id: "letters/draft" } },
         {
           id: "letters/kit",
           label: "Letter kit",
           href: "/p/letters/kit",
           icon: "FileText",
-          children: [{ id: "letters/kit/intro", label: "Intro", href: "/p/letters/kit/intro" }],
+          children: [{ id: "letters/kit/intro", label: "Intro", href: "/p/letters/kit/intro", place: { kind: "prompt", id: "letters/kit/intro" } }],
         },
       ],
     },
@@ -59,6 +60,17 @@ describe("AppShell", () => {
         .expect(HtmlLocator.role("main")).toHaveAttributes({ id: "ds-main", tabindex: "-1", "data-lane": "full" })
         .expect(Locator.inside(HtmlLocator.role("main"), Locator.tag("p"))).toHaveText("Body")
         .expect(HtmlLocator.role("button", { name: "Theme" })).toExist();
+    }),
+  );
+
+  it.effect("names a nav row with the record it opens, and leaves a row with no record unnamed", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(AppShellNoDeps, props, { slots: Slots });
+      s.expect(HtmlLocator.role("link", { name: "Draft letter" })).toHaveAttributes({ id: "prompt:letters/draft" })
+        .expect(HtmlLocator.role("link", { name: "Intro" })).toHaveAttributes({ id: "prompt:letters/kit/intro" })
+        .expect(HtmlLocator.role("link", { name: "Letter kit" })).toHaveAttributes({ id: false })
+        .expect(Locator.inside(HtmlLocator.role("navigation", { name: "Help" }), HtmlLocator.role("link", { name: "Help" }))).toHaveAttributes({ id: false });
+      assert.deepStrictEqual(checkPlaceIds(s.root as PlaceTestElement), []);
     }),
   );
 

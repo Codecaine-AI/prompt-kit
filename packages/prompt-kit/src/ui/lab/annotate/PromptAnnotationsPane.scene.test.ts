@@ -1,3 +1,4 @@
+import { checkPlaceIds, type PlaceTestElement } from "@codecaine-ai/design-system/place";
 import { HtmlCommand } from "@effect/ui/html";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator, Story } from "@effect/ui/testing";
@@ -45,12 +46,15 @@ describe("PromptAnnotationsPane", () => {
 	it.effect("renders the annotation list from the store", () =>
 		Effect.gen(function* () {
 			const doc = prompt();
-			const { store } = storeWith(doc, "Tighten this paragraph.", "note");
+			const { store, added } = storeWith(doc, "Tighten this paragraph.", "note");
 			const s = yield* HtmlScene.make(PromptAnnotationsPaneNoDeps, props(doc, store));
 			s.expect(Locator.text("Tighten this paragraph.")).toExist()
 				.expect(button("Node n1")).toExist()
 				.expect(Locator.text("1 open", { exact: true })).toExist()
-				.expect(Locator.attr("data-plannotator-target", "prompt-node:doc-1:n1")).toExist();
+				.expect(Locator.attr("data-plannotator-target", "prompt-node:doc-1:n1")).toExist()
+				// The card names the stored annotation it shows.
+				.expect(Locator.attr("data-plannotator-annotation-id", added.id)).toHaveAttribute("id", `annotation:${added.id}`);
+			assert.deepStrictEqual(checkPlaceIds(s.root as PlaceTestElement), []);
 		}));
 
 	it.effect("is list-only: no composer, no intent picker, a popover-directed empty state", () =>
