@@ -1,3 +1,4 @@
+import type { PlaceRecord } from "@codecaine-ai/design-system/place";
 import { Schema } from "effect";
 import { ICON_NAMES, type IconName } from "../../../Icon";
 
@@ -15,6 +16,8 @@ export interface NavItemConfig {
   readonly dividerAfter?: boolean;
   /** Subnav. Rendered only while this item is current or active. */
   readonly children?: ReadonlyArray<NavItemConfig>;
+  /** The stored record this row opens, such as `{ kind: "prompt", id: key }`: the row's place id. */
+  readonly place?: PlaceRecord;
 }
 
 export const NavItemConfig: Schema.Codec<NavItemConfig> = Schema.Struct({
@@ -26,6 +29,7 @@ export const NavItemConfig: Schema.Codec<NavItemConfig> = Schema.Struct({
   active: Schema.optionalKey(Schema.Boolean),
   dividerAfter: Schema.optionalKey(Schema.Boolean),
   children: Schema.optionalKey(Schema.Array(Schema.suspend((): Schema.Codec<NavItemConfig> => NavItemConfig))),
+  place: Schema.optionalKey(Schema.Struct({ kind: Schema.String, id: Schema.String })),
 });
 
 export const NavSection = Schema.Struct({

@@ -1,3 +1,4 @@
+import { placeOf } from "@codecaine-ai/design-system/place";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import type { NavItemConfig } from "../../types";
@@ -13,6 +14,7 @@ export const SubNav = <M>(h: Html.H<M>, label: string, items: ReadonlyArray<NavI
         h.a
           .key(item.id)
           .class("ds-subnav-item")
+          .attrs(item.place === undefined ? {} : placeOf(item.place))
           .attr("href", item.href)
           .attr("aria-current", item.current ? "page" : undefined)
           .attr("data-active", item.active && !item.current ? "true" : undefined)

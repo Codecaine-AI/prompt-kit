@@ -1,6 +1,7 @@
+import { checkPlaceIds, type PlaceTestElement } from "@codecaine-ai/design-system/place";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
-import { describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { PromptEditRequest } from "../session/prompt-edit-session";
 import { buildRequestQueue } from "../session/request-queue";
@@ -129,5 +130,21 @@ describe("PanelQueue", () => {
 				.emitted(PanelQueueEvents.RequestedUndo({ alias: "R2" }))
 				.click(Locator.attr("data-prompt-session-record", "R3"))
 				.emitted(PanelQueueEvents.RequestedFocusTarget({ nodeId: "para-1" }));
+		}));
+
+	it.effect("each note row and closed record carries its annotation's place id; a note with no annotation has none", () =>
+		Effect.gen(function* () {
+			const s = yield* HtmlScene.make(PanelQueue, {
+				queue: queueOf([
+					request("R1"),
+					request("A1", { annotationId: undefined, author: "agent" }),
+					request("R2", { status: "applied" }),
+				]),
+				applying: false,
+			});
+			s.expect(card("R1")).toHaveAttribute("id", "annotation:ann-R1")
+				.expect(card("A1")).toHaveAttributes({ id: false })
+				.expect(Locator.attr("data-prompt-session-record", "R2")).toHaveAttribute("id", "annotation:ann-R2");
+			assert.deepStrictEqual(checkPlaceIds(s.root as PlaceTestElement), []);
 		}));
 });
