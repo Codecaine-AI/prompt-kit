@@ -557,6 +557,20 @@ describe("PromptLab: the page header", () => {
 			assert.strictEqual(labOf(s.model, saved).manifestDescription, "Reads rooms, well.");
 		}));
 
+	it.effect("the original description saves again after another one was saved, before the host's manifest changes", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(PromptLabNoDeps, props);
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads rooms." })).resolve(SaveManifest, Message.SucceededSaveManifest());
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectExact(SaveManifest);
+			assert.deepStrictEqual(s.pending[0]?.command.args, { model: "sonnet", description: "Reads scenes." });
+			// A failed save leaves the last saved description as the one to compare with.
+			s.resolve(SaveManifest, Message.FailedSaveManifest({ reason: "Disk full" }));
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectExact(SaveManifest);
+			s.resolve(SaveManifest, Message.SucceededSaveManifest());
+			// What the host holds now is not saved twice.
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectNone();
+		}));
+
 	it.effect("a failed manifest save shows why, until the host's manifest changes", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(PromptLabNoDeps, props);

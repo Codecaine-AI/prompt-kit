@@ -675,15 +675,22 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			const manifest = turn.props.manifest;
 			if (turn.props.canSaveManifest !== true || turn.model.manifestSaving) return;
 			const model = lab.manifestModel;
-			const edit = { manifestKey: lab.manifestKey ?? "", model, description, error: lab.manifestEdit?.error ?? null };
-			if (manifest !== undefined && model === manifest.model && description === manifest.description) {
+			const saved = lab.manifestEdit?.saved ?? null;
+			const edit = { manifestKey: lab.manifestKey ?? "", model, description, error: lab.manifestEdit?.error ?? null, saved };
+			// The host's manifest prop stays old until the host refreshes it.
+			const held = saved ?? manifest;
+			if (held !== undefined && model === held.model && description === held.description) {
 				turn.set({ manifestEdit: edit });
 				return;
 			}
 			turn.set({ manifestEdit: { ...edit, error: null }, manifestSaving: true }).run(SaveManifest.make({ model, description }));
 		},
 		SucceededSaveManifest: () => {
-			turn.set({ manifestSaving: false });
+			const edit = turn.model.manifestEdit;
+			turn.set({
+				manifestSaving: false,
+				manifestEdit: edit === null ? null : { ...edit, saved: { model: edit.model, description: edit.description } },
+			});
 		},
 		FailedSaveManifest: ({ reason }) => {
 			const edit = turn.model.manifestEdit;

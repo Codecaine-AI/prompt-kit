@@ -127,6 +127,8 @@ const ManifestEdit = Schema.Struct({
 	model: Schema.String,
 	description: Schema.String,
 	error: Schema.NullOr(Schema.String),
+	/** What the host saved since it passed that manifest. Null while it saved nothing. */
+	saved: Schema.NullOr(Schema.Struct({ model: Schema.String, description: Schema.String })),
 });
 
 export const PromptLabModel = Schema.Struct({
