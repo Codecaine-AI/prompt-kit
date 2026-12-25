@@ -113,6 +113,7 @@ import {
 	nodeRowRange,
 	rejectDisabledReason,
 	requestRunId,
+	type PromptEditRequest,
 } from "./session/prompt-edit-session";
 import { requestDisposition } from "./session/request-queue";
 import { LabShortcut, TrackLab, type LabSignal } from "./TrackLab";
@@ -453,17 +454,28 @@ const nodeSurvives = (prompt: PromptDocumentType, nodeId: string): boolean => {
 	return found;
 };
 
+/**
+ * Pins a target for a new note, or for the queued note `editing`. Each new pin
+ * goes through here, so an edited note's id never reaches another target.
+ */
+const pinTarget = (turn: Turn, target: PromptLabModel["annotationTarget"], editing: PromptEditRequest | null = null) =>
+	turn.set({
+		annotationTarget: target,
+		editingRequestAlias: editing === null ? null : editing.alias,
+		editingRunId: editing === null ? null : requestRunId(editing),
+	});
+
 /** In annotate mode a selection picks the annotation target; in edit mode it only mounts DETAILS. */
 const selectNode = (turn: Turn, nodeId: string | undefined) => {
 	turn.set({ selectedNodeId: nodeId ?? null });
 	if (turn.model.mode === "annotate") {
-		turn.set({ annotationTarget: nodeId === undefined ? null : targetForNode(turn.lab.editor.prompt, nodeId) });
+		pinTarget(turn, nodeId === undefined ? null : targetForNode(turn.lab.editor.prompt, nodeId));
 	}
 };
 
 const clearAnnotationSelection = (turn: Turn) =>
 	// Cancelling an edit of a queued note leaves the note as it was.
-	turn.set({ annotationTarget: null, selectedNodeId: null, editingRequestAlias: null, editingRunId: null });
+	pinTarget(turn, null).set({ selectedNodeId: null });
 
 const showView = (turn: Turn, view: LabView) => turn.set({ view }).emit(Events.RequestedView({ view }));
 
@@ -474,11 +486,11 @@ const enterMode = (turn: Turn, mode: PromptLabModel["mode"]) => {
 		mode,
 		// Annotate owns the glass: a parked History view would resurface, stale, on the way back.
 		...(mode === "annotate" ? { panelHistory: false } : {}),
-		// Entering adopts the selected node as the pending target; leaving drops the target.
-		annotationTarget: mode === "annotate" && selected !== null ? targetForNode(turn.lab.editor.prompt, selected) : null,
 		// Leaving ends the narration too: there is nothing to watch from outside the mode.
 		...(mode === "edit" ? { applyingQueue: false } : {}),
 	});
+	// Entering adopts the selected node as the pending target; leaving drops the target.
+	pinTarget(turn, mode === "annotate" && selected !== null ? targetForNode(turn.lab.editor.prompt, selected) : null);
 };
 
 /** AI annotates the system prompt. Leaving it restores the view that was active before AI opened. */
@@ -593,7 +605,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		LeftSystemView: () => {
 			const { mode, annotationTarget, applyingQueue } = turn.model;
 			if (mode !== "edit" || annotationTarget !== null || applyingQueue) {
-				turn.set({ mode: "edit", annotationTarget: null, applyingQueue: false });
+				pinTarget(turn, null).set({ mode: "edit", applyingQueue: false });
 			}
 		},
 		LostRevisions: () => {
@@ -736,9 +748,11 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		},
 		PickedNodeTargeting: ({ nodeId }) => selectNode(turn, nodeId),
 		PickedRangeTargeting: ({ target }) => {
+			// The open edit of a queued note stays on its block: only Cancel or a save closes it.
+			if (turn.model.editingRunId !== null && turn.model.annotationTarget !== null) return;
 			// The node stays selected for the ring flows while the range feeds
 			// the composer. A range anchored on the document selects no node.
-			turn.set({ selectedNodeId: target.nodeId === target.docId ? null : target.nodeId, annotationTarget: target });
+			pinTarget(turn, target).set({ selectedNodeId: target.nodeId === target.docId ? null : target.nodeId });
 		},
 		RequestedClearPinTargeting: () => {
 			clearAnnotationSelection(turn);
@@ -757,7 +771,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			turn.set({ selectedNodeId: nodeId });
 			const request = turn.lab.requests.find((candidate) => requestRunId(candidate) === threadKey);
 			if (request !== undefined && request.target !== null) {
-				turn.set({ annotationTarget: request.target, editingRequestAlias: request.alias, editingRunId: requestRunId(request) });
+				pinTarget(turn, request.target, request);
 			}
 		},
 		RequestedHighlightMarginRail: ({ nodeId }) => {

@@ -706,6 +706,43 @@ describe("PromptLab: annotate mode and the queue", () => {
 				.emitted(Events.RequestedDismissRequest({ annotationId: "annotation-R1" }));
 		}));
 
+	it.effect("a drag over another block leaves the open edit of a queued note on its own block", () =>
+		Effect.gen(function* () {
+			const queued = request("R1", { target: nodeTarget("outro"), disposition: "batch" });
+			const s = yield* annotating({ ...base, session: session([queued], { canFileRequest: true }) });
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			const before = s.model;
+			s.send(
+				Message.PickedRangeTargeting({
+					target: { kind: "prompt-range", docId: prompt.id, nodeId: "intro", start: 0, end: 4, quote: "Read" },
+				}),
+			);
+			assert.deepStrictEqual(s.model, before);
+		}));
+
+	it.effect.each([{ way: "the AI tab closes" }, { way: "the host leaves the system view" }])("the edit of a queued note ends when $way: the next note is a new one on its own block", ({ way }) =>
+		Effect.gen(function* () {
+			const queued = request("R1", { target: nodeTarget("outro"), disposition: "batch" });
+			const props: PromptLabProps = { ...base, view: "system", session: session([queued], { canFileRequest: true }) };
+			const s = yield* annotating(props);
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			if (way === "the AI tab closes") {
+				s.send(Message.RequestedTabPanel({ tab: "edit" })).emitted(Events.RequestedView({ view: "system" }));
+			} else {
+				s.props({ ...props, view: "context" }).subscription("system-view:false", Message.LeftSystemView()).props(props);
+			}
+			s.send(Message.RequestedSelectNodeEditor({ nodeId: "intro" })).send(Message.RequestedTabPanel({ tab: "ai" }));
+			assert.strictEqual(s.model.annotationTarget?.nodeId, "intro");
+			const composer = labOf(s.model, props).inline.content[0];
+			assert.isTrue(composer?.kind === "composer" && composer.initialValue === undefined);
+			s.send(Message.RequestedFileComposer({ body: "Shorter.", disposition: "batch" })).expectExact(MintAnnotationId);
+			const args = s.pending[0]?.command.args as { filing: { target: PromptAnnotationTarget; body: string; disposition: "batch" }; dismiss: string | null };
+			assert.strictEqual(args.filing.target.nodeId, "intro");
+			assert.isNull(args.dismiss);
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-4", ...args }))
+				.emitted(Events.RequestedFileRequest({ annotationId: "minted-4", ...args.filing }));
+		}));
+
 	it.effect("Apply launches the queued notes without a staged proposal, in order, until the queue drains", () =>
 		Effect.gen(function* () {
 			const requests = [request("R1"), request("R2", { target: nodeTarget("outro") }), request("R3", { status: "applied" })];
