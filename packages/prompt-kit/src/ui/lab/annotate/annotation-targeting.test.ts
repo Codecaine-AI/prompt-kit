@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "@effect/vitest"
 import type { PromptDocument } from "../../../index";
 import {
 	buildXmlLineModel,
+	decodeXmlEntities,
 	nodeRenderedText,
 	type XmlLine,
 } from "../../../document/render/line-model";
+import { highlightTokensText } from "../../surface/highlight-tokens";
+import { tokenizeXmlLine } from "../../surface/xml-highlight";
 import { appendStampedRows } from "./stamped-rows";
 import {
 	annotationRowElements,
@@ -714,5 +717,22 @@ describe("mapDomRangeToPromptRange over entity + backtick rows", () => {
 		expect(target!.nodeId).toBe("esc-code");
 		expect(target!.quote).toBe("&lt;");
 		expect(codeText.slice(target!.start, target!.end)).toBe("&lt;");
+	});
+
+	it("a drag after a self-closing tag maps to the selected text on a highlighted row", () => {
+		const { container, lines } = renderRows({
+			kind: "prompt",
+			schemaVersion: "prompt-kit/v1",
+			id: "br-doc",
+			nodes: [{ type: "paragraph", id: "br", content: ["Use <br/> here and there"] }],
+		});
+		const region = container.querySelector("[data-prompt-row-text]")!;
+		const text = document.createTextNode(highlightTokensText(tokenizeXmlLine(decodeXmlEntities(lines[0]!.text))));
+		region.replaceChildren(text);
+		const range = document.createRange();
+		range.setStart(text, text.data.indexOf("here"));
+		range.setEnd(text, text.data.indexOf("here") + "here".length);
+
+		expect(mapDomRangeToPromptRange({ container, range, lines, docId: "br-doc" })?.quote).toBe("here");
 	});
 });

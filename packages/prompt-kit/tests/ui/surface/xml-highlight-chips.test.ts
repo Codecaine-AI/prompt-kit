@@ -52,6 +52,21 @@ describe("xml-highlight inline chips", () => {
 		expect(markup).toContain("--prompt-editor-syntax-tag");
 	});
 
+	it("tags keep their own spacing, slash and equals signs", () => {
+		for (const line of [
+			"Use <br/> here",
+			"Use <br /> here",
+			"<a  b='1'>x",
+			"<a b='1' >x",
+			"<a b=>x",
+			"<a b='x'c>",
+			"<a href=x/>",
+			"</a >",
+		]) {
+			expect(textFromMarkup(render(line))).toBe(line);
+		}
+	});
+
 	it("unclosed ticks and empty spans render as plain text", () => {
 		for (const line of ["a ` stray tick", "``", "```ts"]) {
 			const markup = render(line);
