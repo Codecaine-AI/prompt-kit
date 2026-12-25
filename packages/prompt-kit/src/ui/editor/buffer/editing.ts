@@ -1152,10 +1152,19 @@ function targetExists(lines: ReadonlyArray<XmlLine>, target: { readonly nodeId: 
 	);
 }
 
-/** Whether the edit target names no editable row: undo or a host update removed it. */
+/** Whether the edit target names no editable row: undo or a new document removed it. */
 export function lostEditTarget(surface: Surface): boolean {
 	const target = surface.model.editTarget;
 	return target !== null && !targetExists(surface.lines, target);
+}
+
+/** The parent replaced the document: the edit session ends, and no caret of the old document is remembered. */
+export function replacedDocument(t: Transition): void {
+	t.model.documentVersion = t.props.documentVersion;
+	t.endEdit();
+	t.model.caretRecovery = [];
+	t.model.slash = null;
+	t.model.undoMarker = null;
 }
 
 /**

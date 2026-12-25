@@ -570,6 +570,11 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			const pin = before.annotationTarget;
 			turn.set({
 				source: prompt,
+				// The draft itself coming back (a save's echo) leaves the open editor alone.
+				documentVersion:
+					promptFingerprint(before.history.present) === promptFingerprint(prompt)
+						? before.documentVersion
+						: before.documentVersion + 1,
 				history: startDraftHistory(prompt),
 				// Keep the selection and the open composer when their node survived the swap.
 				selectedNodeId:
@@ -970,6 +975,7 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 				PromptFlowXml(h, {
 					props: {
 						prompt: editor.prompt,
+						documentVersion: model.documentVersion,
 						...(model.selectedNodeId === null ? {} : { selectedNodeId: model.selectedNodeId }),
 						...(session !== undefined && staged.regions.length > 0 ? { stagedRegions: staged.regions } : {}),
 						...(inline.inserts.length > 0 ? { inlineInserts: inline.inserts } : {}),

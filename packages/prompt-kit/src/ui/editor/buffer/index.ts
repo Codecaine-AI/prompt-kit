@@ -72,6 +72,7 @@ import {
 	pressedItemHandle,
 	pressedSurface,
 	recoverEditTarget,
+	replacedDocument,
 	releasedPress,
 	swallowedClick,
 	Transition,
@@ -162,6 +163,12 @@ export const PromptFlowXmlProps = Schema.Struct({
 	targeting: Schema.optional(Schema.Boolean),
 	/** True when the parent fills the `lead` slot: the surface then draws the lead wrapper. */
 	hasLead: Schema.optional(Schema.Boolean),
+	/**
+	 * Changes when the parent replaces the document with another version of it.
+	 * That ends the edit session: its row may be gone, or be another item's now.
+	 * An undo is no replacement: it keeps the number, and the caret recovers.
+	 */
+	documentVersion: Schema.optional(Schema.Number),
 });
 export type PromptFlowXmlProps = typeof PromptFlowXmlProps.Type;
 
@@ -187,6 +194,8 @@ const PressGesture = Schema.Union([
 ]);
 
 export const PromptFlowXmlModel = Schema.Struct({
+	/** The parent's document version (`documentVersion`) that the edit session belongs to. */
+	documentVersion: Schema.optional(Schema.Number),
 	editTarget: Schema.NullOr(EditTargetState),
 	editSeq: Schema.Number,
 	/** The live caret as the last `input` or claimed key reported it: what caret recovery remembers. */
@@ -296,6 +305,7 @@ export const PromptFlowXmlMessage = UiSchema.TaggedEnum({
 		editor: Schema.NullOr(Schema.Struct({ value: Schema.String, start: Schema.Number, end: Schema.Number })),
 	},
 	LostEditTarget: {},
+	ReplacedDocument: {},
 	// The slash menu.
 	PickedSlashCommand: { commandId: Schema.Literals(["text", "section", "bullets", "steps", "code"]) },
 	RequestedSlashIndex: { index: Schema.Number },
@@ -714,7 +724,8 @@ const PromptFlowXmlDef = Html.component({
 	restore: false,
 });
 
-const init = (): PromptFlowXmlModel => ({
+const init = ({ props }: { readonly props: PromptFlowXmlProps }): PromptFlowXmlModel => ({
+	documentVersion: props.documentVersion,
 	editTarget: null,
 	editSeq: 0,
 	lastCaret: null,
@@ -1255,6 +1266,7 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 				if (editor !== null) pasteIntoEditor(t, editor.value, editor.start, editor.end, text);
 			}),
 		LostEditTarget: ($) => transition($, recoverEditTarget),
+		ReplacedDocument: ($) => transition($, replacedDocument),
 		PickedSlashCommand: ($, { commandId }) =>
 			transition($, (t) => pickedSlashCommand(t, commandId)),
 		RequestedSlashIndex: ($, { index }) => {
@@ -1332,8 +1344,11 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 					},
 					{ preventDefault: true },
 				),
-			// Undo or a host update removed the row holding the caret.
-			lostEditTarget(surface) &&
+			props.documentVersion !== model.documentVersion &&
+				Subscription.make("replaced-document", Stream.succeed(Message.ReplacedDocument())),
+			// Undo removed the row holding the caret.
+			props.documentVersion === model.documentVersion &&
+				lostEditTarget(surface) &&
 				Subscription.make("recover-edit", model.editSeq, () => Stream.succeed(Message.LostEditTarget())),
 		];
 	},
