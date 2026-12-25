@@ -265,13 +265,16 @@ const unitOf = (spec: DragSpec, derived: PromptDerived): DragUnit | undefined =>
 	}
 };
 
-/** The sibling entries of `nodeId`'s parent, in order. */
-const siblingsOf = (derived: PromptDerived, nodeId: string) => {
-	const source = derived.entriesById.get(nodeId);
+/**
+ * The blocks a block drag moves among: the siblings of the dragged block or
+ * run, in order. The tree holds only real siblings: `entriesById` also gives
+ * each nested list its outer list's place.
+ */
+const siblingsOf = (derived: PromptDerived, drag: DragState) => {
+	// A run can be grabbed by a row deep inside it.
+	const source = derived.entriesById.get(drag.blockRun?.blockIds[0] ?? drag.nodeId);
 	if (!source) return undefined;
-	return [...derived.entriesById.values()]
-		.filter((entry) => samePath(entry.parentPath, source.parentPath))
-		.sort((a, b) => a.index - b.index);
+	return derived.tree.filter((entry) => samePath(entry.parentPath, source.parentPath));
 };
 
 /**
@@ -296,7 +299,7 @@ const dropCommitOf = (target: DropTargetState, source: DragState, derived: Promp
 		if (target.blockSlot >= run.fromIndex && target.blockSlot <= run.fromIndex + run.count) return null;
 		return { kind: "blockRun", parentId: run.parentId, fromIndex: run.fromIndex, count: run.count, toSlot: target.blockSlot };
 	}
-	const siblings = siblingsOf(derived, source.nodeId);
+	const siblings = siblingsOf(derived, source);
 	const sourceEntry = derived.entriesById.get(source.nodeId);
 	if (!siblings || !sourceEntry) return null;
 	// Which sibling starts at this row? Else the boundary after the last one.
@@ -510,7 +513,7 @@ const followDrag = (node: HTMLElement, emit: (fact: DragFact) => void): DragLoop
 		}
 		// Blocks: the row gap between two siblings of the dragged block's parent,
 		// rects read live so wrapped rows and scrolling never desync the line.
-		const siblings = siblingsOf(data, drag.nodeId);
+		const siblings = siblingsOf(data, drag);
 		if (!siblings || siblings.length === 0) return null;
 		const candidates: Array<{ rowIndex: number; y: number; depth: number; x: number; width: number; slot: number }> = [];
 		for (const sibling of siblings) {
