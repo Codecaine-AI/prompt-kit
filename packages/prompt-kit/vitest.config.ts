@@ -1,4 +1,8 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+
+/** Each unit test file loads its modules in its own worker. With one worker per core on a 32-core machine they starve each other: 8 are faster. */
+const UNIT_WORKERS = Math.min(8, Math.max(1, availableParallelism() - 1));
 
 // The package suite: the headless model tests under tests/, the Story and
 // Scene tests beside each Effect UI component under src/, and the browser
@@ -18,6 +22,7 @@ export default defineConfig({
 					environment: "happy-dom",
 					// Some model tests take seconds when every file runs at once.
 					testTimeout: 15_000,
+					maxWorkers: UNIT_WORKERS,
 				},
 			},
 			{
