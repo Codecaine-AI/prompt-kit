@@ -37,20 +37,7 @@ export function caretOffsetFromPoint(
 			offset = position.offset;
 		}
 	}
-	if (!node || !container.contains(node)) return undefined;
-	if (node.nodeType !== Node.TEXT_NODE) return undefined;
-
-	const walker = doc.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-	let total = 0;
-	for (
-		let current = walker.nextNode();
-		current;
-		current = walker.nextNode()
-	) {
-		if (current === node) return total + offset;
-		total += current.textContent?.length ?? 0;
-	}
-	return undefined;
+	return node ? textOffsetOfSelectionPoint(container, node, offset) : undefined;
 }
 
 /**

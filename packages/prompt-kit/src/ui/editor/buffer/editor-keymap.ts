@@ -469,7 +469,7 @@ function applyTab(
 		const listId = line.nodeId;
 		const itemIndex = line.itemIndex ?? 0;
 		if (unnest) {
-			const location = findUnnestLocation(prompt, listId, itemIndex);
+			const location = findUnnestLocation(prompt, listId);
 			if (!location) return;
 			const result = unnestListItemStep(
 				prompt,

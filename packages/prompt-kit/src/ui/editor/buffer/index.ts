@@ -147,8 +147,6 @@ export const PromptFlowXmlProps = Schema.Struct({
 	selectedNodeId: Schema.optional(Schema.String),
 	/** Render the top-level section outline beside the buffer. Hosts pass false when the pane is too narrow. */
 	showOutline: Schema.optional(Schema.Boolean),
-	/** Accepted and unused, as in React: the column is left-justified in every host. */
-	centerContent: Schema.optional(Schema.Boolean),
 	/** Staged proposals: each replaces its saved rows with red del rows and green add rows. */
 	stagedRegions: Schema.optional(Schema.Array(PromptFlowStagedRegion)),
 	/** Widgets in the document flow above a saved row. */
@@ -441,8 +439,6 @@ const toCommand = (request: CommandRequest) => {
 			return ResolveScrollerClick.make({ y: request.y });
 		case "ReadEditorSelection":
 			return ReadEditorSelection.make({ text: request.text });
-		case "ScrollBufferTo":
-			return ScrollBufferTo.make({ top: request.top });
 		case "WaitBeforeFlashEnd":
 			return WaitBeforeFlashEnd.make({ millis: request.millis });
 	}

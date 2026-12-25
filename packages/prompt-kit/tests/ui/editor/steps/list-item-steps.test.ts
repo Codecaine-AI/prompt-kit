@@ -18,7 +18,6 @@ import {
 
 import {
 	duplicateListItemStep,
-	insertListItemStep,
 	mergeListItemsStep,
 	moveListItemStep,
 	moveListItemsAcrossStep,
@@ -68,23 +67,6 @@ function expectRoundTrip(before: PromptDocument, step: PromptStep, after: Prompt
 }
 
 describe("list-item step composition", () => {
-	it("insert adds an empty item and reports its index", () => {
-		const before = bulletDoc("a", "b");
-		const result = insertListItemStep(before, "list1", 1);
-		expect(result.step).toBeDefined();
-		expect(result.focusItemIndex).toBe(1);
-		const list = firstList(result.prompt);
-		expect(list.items.map((i) => i.content)).toEqual([["a"], [""], ["b"]]);
-		expectRoundTrip(before, result.step!, result.prompt);
-	});
-
-	it("insert clamps beyond the end (append)", () => {
-		const before = bulletDoc("a");
-		const result = insertListItemStep(before, "list1", 99);
-		expect(result.focusItemIndex).toBe(1);
-		expect(firstList(result.prompt).items).toHaveLength(2);
-	});
-
 	it("remove deletes the item and focuses the previous", () => {
 		const before = bulletDoc("a", "b", "c");
 		const result = removeListItemStep(before, "list1", 1);

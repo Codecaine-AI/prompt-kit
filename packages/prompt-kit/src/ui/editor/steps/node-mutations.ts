@@ -220,13 +220,11 @@ export function removeParagraphSteps(
 /**
  * Finds the outer list + parent-item that hold the nested list `nestedListId`,
  * so Shift+Tab can hoist an item out. Returns undefined when `nestedListId` is
- * a top-level list (nothing to un-nest from). Searches only one level of items,
- * which covers the nesting this surface can create.
+ * a top-level list (nothing to un-nest from). Searches every nesting level.
  */
 export function findUnnestLocation(
 	prompt: PromptDocument,
 	nestedListId: string,
-	_itemIndex: number,
 ): { outerListId: string; parentItemIndex: number } | undefined {
 	const walk = (
 		nodes: readonly PromptBlockNode[],

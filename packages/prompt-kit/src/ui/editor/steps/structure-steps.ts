@@ -39,6 +39,7 @@ import {
 import {
 	concatInline,
 	emptyInline,
+	getListById,
 	removeListItemStep,
 	unnestListItemStep,
 	splitInlineLines,
@@ -118,14 +119,14 @@ export function escapeListStep(
 	itemIndex: number,
 	itemIsEmpty?: boolean,
 ): StructureStepResult | null {
-	const list = findListNodeById(prompt, listNodeId);
+	const list = getListById(prompt, listNodeId);
 	const item = list?.items[itemIndex];
 	if (!list || !item) return null;
 	const empty =
 		itemIsEmpty ?? inlineToEditableText(item.content).length === 0;
 	if (!empty) return null;
 
-	const nested = findUnnestLocation(prompt, listNodeId, itemIndex);
+	const nested = findUnnestLocation(prompt, listNodeId);
 	if (nested) return escapeByOutdent(prompt, listNodeId, itemIndex, nested);
 
 	// Leaving the list would drop the item — children would go with it.
@@ -182,10 +183,10 @@ export function unlistItemStep(
 	listNodeId: string,
 	itemIndex: number,
 ): StructureStepResult | null {
-	const list = findListNodeById(prompt, listNodeId);
+	const list = getListById(prompt, listNodeId);
 	const item = list?.items[itemIndex];
 	if (!list || !item) return null;
-	const nested = findUnnestLocation(prompt, listNodeId, itemIndex);
+	const nested = findUnnestLocation(prompt, listNodeId);
 	if (nested) return escapeByOutdent(prompt, listNodeId, itemIndex, nested);
 	if (!getPromptBlockNodeById(prompt, listNodeId)) return null;
 
@@ -569,37 +570,4 @@ function childBlocks(
 		default:
 			return undefined;
 	}
-}
-
-function isListNode(node: PromptBlockNode): node is ListNode {
-	return node.type === "bulletList" || node.type === "orderedList";
-}
-
-/**
- * Finds a list by id anywhere in the document, INCLUDING lists nested inside
- * list items (which the editor tree does not walk) — escaping a list has to
- * inspect the very nesting the tree hides.
- */
-function findListNodeById(
-	prompt: PromptDocument,
-	listId: string,
-): ListNode | undefined {
-	const walk = (nodes: readonly PromptBlockNode[]): ListNode | undefined => {
-		for (const node of nodes) {
-			if (isListNode(node)) {
-				if (node.id === listId) return node;
-				for (const item of node.items) {
-					const found = walk(item.children ?? []);
-					if (found) return found;
-				}
-				continue;
-			}
-			const children = childBlocks(node);
-			if (!children) continue;
-			const found = walk(children);
-			if (found) return found;
-		}
-		return undefined;
-	};
-	return walk(prompt.nodes);
 }

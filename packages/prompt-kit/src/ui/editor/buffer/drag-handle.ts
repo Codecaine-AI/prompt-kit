@@ -72,23 +72,8 @@ export function resolveDragHandleUnit({
 	// Deepest unit first: any row inside an item's extent belongs to the item.
 	const itemId = rowItemIds[hoverRow];
 	if (itemId !== undefined) {
-		const range = itemRanges.get(itemId);
-		const marker = range ? lines[range.start] : undefined;
-		if (
-			range &&
-			marker &&
-			marker.role === "item" &&
-			marker.itemIndex !== undefined
-		) {
-			return {
-				kind: "item",
-				id: itemId,
-				row: range.start,
-				indentCh: leadingIndentCh(marker.text),
-				listId: marker.nodeId,
-				itemIndex: marker.itemIndex,
-			};
-		}
+		const unit = itemHandleUnit(lines, itemRanges, itemId);
+		if (unit) return unit;
 	}
 
 	if (!canDragBlock(line.nodeId)) return null;

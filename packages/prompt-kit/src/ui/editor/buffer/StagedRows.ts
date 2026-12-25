@@ -7,8 +7,6 @@ import type { Html } from "@effect/ui/html";
 import { EDITOR_COLORS, EDITOR_METRICS } from "../../surface/editor-surface";
 import type { PromptFlowInlineInsert, PromptFlowStagedRegion } from "../domain";
 
-export type { PromptFlowInlineInsert, PromptFlowStagedRegion } from "../domain";
-
 /**
  * In-flow wrapper aligning an inserted widget with the content column. The
  * widget is the parent's slot content, passed as `children`.

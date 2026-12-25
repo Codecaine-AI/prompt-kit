@@ -108,10 +108,8 @@ export const promptNodeTargetAdapter: TargetAdapter<
 > = {
   kind: "prompt-node",
   validateTarget(raw, path, issues: ValidationIssue[]) {
-    // Prompt node ids are user-editable (see PromptFlowInspector's
-    // NodeIdField) and may contain characters outside the engine's strict
-    // `isId` pattern, so we only require non-empty strings here rather than
-    // rejecting ids the editor itself allows.
+    // Prompt node ids may contain characters outside the engine's strict
+    // `isId` pattern, so we only require non-empty strings here.
     let ok = true;
     if (typeof raw.docId !== "string" || raw.docId.length === 0) {
       issues.push({
