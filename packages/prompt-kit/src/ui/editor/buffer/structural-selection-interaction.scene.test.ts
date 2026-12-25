@@ -499,6 +499,36 @@ describe("PromptFlowXml structural selection paints as ONE object", () => {
 			s.expect(Locator.inside(rowOf("para-w"), Locator.className("inset-0"))).toExist();
 		}));
 
+	it.effect.each([
+		[
+			"a nested list",
+			{
+				type: "bulletList",
+				id: "unit",
+				items: [
+					{
+						type: "listItem",
+						id: "one",
+						content: ["one"],
+						children: [{ type: "bulletList", id: "inner", items: [{ type: "listItem", id: "deep", content: ["deep"] }] }],
+					},
+				],
+			},
+		],
+		[
+			"a field's children",
+			{ type: "field", id: "unit", label: "Tone", value: ["plain"], children: [{ type: "paragraph", id: "deep", content: ["deep"] }] },
+		],
+	] as ReadonlyArray<readonly [string, PromptBlockNode]>)("scene: the ring takes in %s at the end of the run", ([, unit]) =>
+		Effect.gen(function* () {
+			// Rows: para-x 0, gap 1, the unit 2, its nested row 3.
+			const s = yield* editorScene(promptOf(flatNodes[0]!, unit));
+			dragThrough(s, 0, [2]);
+			s.expect(ring).toHaveAttribute("data-prompt-selection-ring", "0-3");
+			// The nested row grabs the run.
+			s.expect(rowOf("deep")).toHaveAttribute("class", /cursor-grab/);
+		}));
+
 	it.effect("scene: the ring retires with the selection", () =>
 		Effect.gen(function* () {
 			const s = yield* editorScene(promptOf(...flatNodes));
