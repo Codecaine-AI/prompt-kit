@@ -337,4 +337,38 @@ describe("PromptFlowXml update", () => {
 				{ nodeId: "p0", caret: 5 },
 			);
 		}));
+
+	it.effect("turning a block into a list from its menu places the caret and selects nothing", () =>
+		Effect.gen(function* () {
+			const prompt = twoParagraphs();
+			const s = yield* open({ prompt });
+			s.send(Message.RequestedConvertBlockMenu({ row: rowOf(prompt, "p0"), type: "bulletList" }));
+			parent(s);
+			assert.strictEqual(s.model.editTarget?.nodeId, "p0");
+			assert.isUndefined(s.current.props.selectedNodeId);
+		}));
+
+	for (const order of ["press, then blur", "blur, then press"]) {
+		it.effect(`a drag from a block selects from that block when the press drops an untouched paragraph (${order})`, () =>
+			Effect.gen(function* () {
+				const prompt = promptOf(paragraph("a", "A"), paragraph("b", "B"), paragraph("c", "C"));
+				const s = yield* open({ prompt });
+				s.send(Message.ClickedGap({ row: 2 }));
+				parent(s);
+				const lines = derivePrompt(s.model.pendingInsertion?.prompt as PromptDocument).lines;
+				const row = lines.findIndex((line) => line.nodeId === "b" && line.editable);
+				assert.strictEqual(row, 4);
+				const steps = [
+					() => s.send(Message.PressedSurface({ row, line: { nodeId: "b", itemId: undefined, role: "content" }, x: 0, y: 0 })),
+					() => {
+						s.send(Message.BlurredEditor({ seq: s.model.editTarget?.seq ?? -1 }));
+						parent(s);
+					},
+				];
+				for (const step of order === "press, then blur" ? steps : steps.reverse()) step();
+				s.send(Message.MovedPress({ row: 0, clampedRow: 0, x: 0, y: 0 }));
+				parent(s);
+				assert.deepStrictEqual(s.model.structuralSelection, { parentId: null, kind: "blocks", start: 0, end: 1 });
+			}));
+	}
 });

@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { PromptBlockNode } from "../../../document/nodes/types";
-import { bullets, clickRow, editorScene, editorValue, paragraph, pressKey, promptOf, type EditorScene } from "./testing";
+import { PromptFlowXmlMessage } from "./index";
+import { bullets, clickRow, editorScene, editorValue, paragraph, pressKey, promptOf, settle, type EditorScene } from "./testing";
 
 /** The editor with a staged proposal on the saved rows `rowStart` to `rowEnd`: the diff is drawn in their place. */
 const staged = (rowStart: number, rowEnd: number, ...nodes: ReadonlyArray<PromptBlockNode>) =>
@@ -69,4 +70,15 @@ it.effect("the arrows step over a staged block", () =>
 		expect(editorValue(s)).toBe("Gamma");
 		pressKey(s, "ArrowUp", { start: 0 });
 		expect(editorValue(s)).toBe("Alpha");
+	}));
+
+it.effect("an undo that removes the open block does not put the caret on a staged block", () =>
+	Effect.gen(function* () {
+		const s = yield* staged(0, 0, paragraph("p0", "Alpha"), paragraph("p1", "Beta"), paragraph("p2", "Gamma"));
+		clickRow(s, "p2");
+		s.props({ ...s.current.props, prompt: promptOf(paragraph("p0", "Alpha"), paragraph("p1", "Beta")) });
+		const key = s.subscriptions.find((candidate) => candidate.startsWith("recover-edit")) ?? "";
+		s.subscription(key, PromptFlowXmlMessage.LostEditTarget());
+		settle(s);
+		expect(editorValue(s)).toBe("Beta");
 	}));

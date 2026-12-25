@@ -181,6 +181,14 @@ const EditTargetState = Schema.Struct({
 	seq: Schema.Number,
 });
 
+/** The line a press hit. Its row number can be out of date when the press is handled: the blur that came with it can drop rows. */
+export const PressedLine = Schema.Struct({
+	nodeId: Schema.String,
+	itemId: Schema.optional(Schema.String),
+	role: Schema.String,
+});
+export type PressedLine = typeof PressedLine.Type;
+
 /** The plain press on the rows: an object-selection drag, or a move of the structural selection. */
 const PressGesture = Schema.Union([
 	Schema.TaggedStruct("Select", {
@@ -225,6 +233,8 @@ export const PromptFlowXmlModel = Schema.Struct({
 		}),
 	),
 	structuralSelection: Schema.NullOr(StructuralSelection),
+	/** The ids of the units that `structuralSelection` holds: they find the run again when the document changes. */
+	structuralUnitIds: Schema.Array(Schema.String),
 	/** The item a future shift-click extends from. */
 	itemAnchor: Schema.NullOr(Schema.Struct({ listId: Schema.String, index: Schema.Number })),
 	/** A clicked writing position: local until its first edit. */
@@ -336,7 +346,7 @@ export const PromptFlowXmlMessage = UiSchema.TaggedEnum({
 		editable: Schema.Boolean,
 	},
 	// TrackPress.
-	PressedSurface: { row: Schema.NullOr(Schema.Number), ...Point },
+	PressedSurface: { row: Schema.NullOr(Schema.Number), line: Schema.optional(PressedLine), ...Point },
 	MovedPress: { row: Schema.Number, clampedRow: Schema.Number, ...Point },
 	ReleasedPress: {
 		selection: Schema.NullOr(Schema.Struct({ row: Schema.Number, from: Schema.Number, to: Schema.Number })),
@@ -465,7 +475,7 @@ const toCommand = (request: CommandRequest) => {
 /** What `TrackPress` reports. */
 export const PressFact = UiSchema.TaggedEnum({
 	/** A press inside the rows. `row` null: it arms nothing (a modifier, chrome, host targeting, no row). */
-	Pressed: { row: Schema.NullOr(Schema.Number), x: Schema.Number, y: Schema.Number },
+	Pressed: { row: Schema.NullOr(Schema.Number), line: Schema.optional(PressedLine), x: Schema.Number, y: Schema.Number },
 	/** The pointer moved while the press is down: the row under it, and the row clamped into the document. */
 	Moved: { row: Schema.Number, clampedRow: Schema.Number, x: Schema.Number, y: Schema.Number },
 	/**
@@ -663,7 +673,15 @@ export const TrackPress = Mount.makeStream(
 						send(PressFact.Pressed({ row: null, x: event.clientX, y: event.clientY }));
 						return;
 					}
-					send(PressFact.Pressed({ row, x: event.clientX, y: event.clientY }));
+					const line = derivePrompt(args.prompt).lines[row];
+					send(
+						PressFact.Pressed({
+							row,
+							line: line && { nodeId: line.nodeId, itemId: line.itemId, role: line.role },
+							x: event.clientX,
+							y: event.clientY,
+						}),
+					);
 					track();
 				};
 				yield* Effect.acquireRelease(
@@ -686,7 +704,7 @@ export const TrackPress = Mount.makeStream(
 const pressMessage = (fact: PressFact): PromptFlowXmlMessage => {
 	switch (fact._tag) {
 		case "Pressed":
-			return Message.PressedSurface({ row: fact.row, x: fact.x, y: fact.y });
+			return Message.PressedSurface({ row: fact.row, line: fact.line, x: fact.x, y: fact.y });
 		case "Moved":
 			return Message.MovedPress({ row: fact.row, clampedRow: fact.clampedRow, x: fact.x, y: fact.y });
 		case "Released":
@@ -738,6 +756,7 @@ const init = ({ props }: { readonly props: PromptFlowXmlProps }): PromptFlowXmlM
 	itemMenu: null,
 	slash: null,
 	structuralSelection: null,
+	structuralUnitIds: [],
 	itemAnchor: null,
 	pendingInsertion: null,
 	undoMarker: null,
@@ -920,7 +939,7 @@ const Rows = PromptFlowXmlDef.fragment((h, model: PromptFlowXmlModel, surface: S
 	const dragRange = model.drag?.rowRange;
 	const flashRange = flashRangeOf(surface);
 	const editTarget = model.editTarget;
-	const slash = model.slash;
+	const slash = surface.slash;
 	const slashCommand = slash === null ? undefined : selectedSlashCommand(slash);
 	const pressBar = surface.pending !== null ? Message.PressedStagedBar() : undefined;
 	return lines.flatMap((line, index) => {
@@ -1066,7 +1085,7 @@ const promptFlowXmlView = PromptFlowXmlDef.view((h, model) => {
 	const gutterWidth = promptEditorGutterWidth(PROMPT_EDITOR_COLLAPSED_GUTTER_WIDTH);
 	const outlineShown = props.showOutline === true && derived.sections.length > 0;
 	const structural = model.press?._tag === "Select" && model.press.active;
-	const slash = model.slash;
+	const slash = surface.slash;
 
 	const rows = h.div
 		.key("rows")
@@ -1270,7 +1289,7 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 		PickedSlashCommand: ($, { commandId }) =>
 			transition($, (t) => pickedSlashCommand(t, commandId)),
 		RequestedSlashIndex: ($, { index }) => {
-			const slash = $.model.slash;
+			const slash = surfaceOf($.model, $.props).slash;
 			return slash === null || slash.selectedIndex === index ? $.model : $.evolve({ slash: { ...slash, selectedIndex: index } });
 		},
 		RequestedDismissSlash: ($) => ($.model.slash === null ? $.model : $.evolve({ slash: null })),
@@ -1312,8 +1331,8 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 		ClickedRemoveItem: ($, { row }) => click($, (t) => itemMenuAction(t, row, "remove")),
 		PressedDocumentKey: ($, facts) =>
 			transition($, (t) => pressedDocumentKey(t, facts)),
-		PressedSurface: ($, { row, x, y }) =>
-			transition($, (t) => pressedSurface(t, row, x, y)),
+		PressedSurface: ($, { row, line, x, y }) =>
+			transition($, (t) => pressedSurface(t, row, x, y, line)),
 		MovedPress: ($, { row, clampedRow, x, y }) =>
 			$.model.press === null ? $.model : transition($, (t) => movedPress(t, row, clampedRow, x, y)),
 		ReleasedPress: ($, { selection }) =>
