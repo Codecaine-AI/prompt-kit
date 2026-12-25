@@ -17,6 +17,7 @@ import {
 	pressKey,
 	prompt,
 	promptOf,
+	selectedNodeId,
 	settle,
 	typeText,
 	type EditorScene,
@@ -206,3 +207,70 @@ it.effect("scene: Backspace removes an existing bullet in place, keeping the tex
 		expect(prompt(s).nodes.map((node) => node.type)).toEqual(["paragraph", "paragraph", "bulletList"]);
 		expect(seat(s)).toEqual({ value: "The isomorphism Test", start: 0, end: 0 });
 	}));
+
+describe("a block nested in a list item takes no caret", () => {
+	/** Items one (with the nested blocks) and two, then a paragraph. */
+	const withNested = (children: ReadonlyArray<PromptBlockNode>, items: ReadonlyArray<string> = ["one", "two"]) =>
+		setup([], [
+			{
+				type: "bulletList",
+				id: "list",
+				items: items.map((text, index) => ({
+					type: "listItem" as const,
+					id: text,
+					content: [text],
+					...(index === 0 ? { children: [...children] } : {}),
+				})),
+			},
+			paragraph("after", "after"),
+		]);
+
+	it.effect.each([
+		["paragraph", paragraph("np", "note")],
+		["codeBlock", { type: "codeBlock", id: "np", code: "note" }],
+		["raw", { type: "raw", id: "np", value: "note" }],
+		["field", { type: "field", id: "np", label: "Tone", value: ["note"] }],
+		[
+			"section with a list",
+			{
+				type: "section",
+				id: "np",
+				tag: "note",
+				children: [{ type: "bulletList", id: "inside", items: [{ type: "listItem", id: "in", content: ["in"] }] }],
+			},
+		],
+	] as ReadonlyArray<readonly [string, PromptBlockNode]>)("scene: the arrows skip a nested %s", ([, nested]) =>
+		Effect.gen(function* () {
+			const s = yield* withNested([nested]);
+			edit(s, "one", 3);
+			pressKey(s, "ArrowDown");
+			expect(seat(s)).toEqual({ value: "two", start: 0, end: 0 });
+			pressKey(s, "ArrowUp", { start: 0 });
+			expect(seat(s)?.value).toBe("one");
+		}));
+
+	it.effect("scene: a click on it selects the block", () =>
+		Effect.gen(function* () {
+			const s = yield* withNested([paragraph("np", "note")]);
+			edit(s, "one", 3);
+			clickRow(s, "np", { offset: 1 });
+			expect(selectedNodeId(s)).toBe("np");
+			expect(seat(s)).toBeUndefined();
+		}));
+
+	it.effect("scene: Backspace and Delete do not join text across it", () =>
+		Effect.gen(function* () {
+			const s = yield* withNested([paragraph("np", "note")], ["one"]);
+			const before = prompt(s);
+			edit(s, "after", 0);
+			pressKey(s, "Backspace", { start: 0 });
+			expect(prompt(s)).toBe(before);
+			expect(seat(s)).toEqual({ value: "one", start: 3, end: 3 });
+
+			const two = yield* withNested([paragraph("np", "note")]);
+			const untouched = prompt(two);
+			edit(two, "one", 3);
+			pressKey(two, "Delete");
+			expect(prompt(two)).toBe(untouched);
+		}));
+});

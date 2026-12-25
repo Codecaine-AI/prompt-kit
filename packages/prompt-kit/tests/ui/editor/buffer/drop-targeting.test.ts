@@ -209,4 +209,26 @@ describe("enumerateItemSlotCandidates (cross-list, subtree exclusion)", () => {
 			[3, false],
 		]);
 	});
+
+	it("the last nested bullet can leave to the end of its parent list", () => {
+		const list = doc.nodes[0]!;
+		const last = list.type === "bulletList" ? { ...list, items: list.items.slice(0, 2) } : list;
+		const rows = buildXmlLineModel(createPromptEditorModel({ ...doc, nodes: [last] }, {}).prompt).lines;
+		const ranges = computeItemRanges(rows);
+		const slots = enumerateItemSlotCandidates(rows, ranges, {
+			listId: "inner",
+			fromIndex: 0,
+			count: 1,
+			rowRange: ranges.get("i1")!,
+		}).map((candidate) => ({
+			...candidate,
+			y: (candidate.rowIndex + (candidate.edge === "bottom" ? 1 : 0)) * 22,
+			x: 0,
+			width: 100,
+		}));
+		const bottom = rows.length * 22;
+		expect(selectItemDropSlot(slots, bottom, 0)).toMatchObject({ listId: "outer", slot: 2, dead: false });
+		// At its own depth the bullet stays home.
+		expect(selectItemDropSlot(slots, bottom, 1)).toBeNull();
+	});
 });

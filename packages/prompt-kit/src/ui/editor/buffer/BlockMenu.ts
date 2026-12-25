@@ -6,6 +6,7 @@ import { Schema } from "effect";
 
 import type { PromptBlockNode as PromptBlockNodeType } from "../../../index";
 import { Icon, type IconName } from "../../icons";
+import { sanitizeSectionTag } from "../steps/node-mutations";
 
 /** A block node of the document: its kind is checked, the rest is plain data. */
 const PromptBlockNode = Schema.declare(
@@ -64,10 +65,10 @@ const BlockMenuDef = Html.component({
 	restore: false,
 });
 
-/** The trimmed draft when it names a new tag for a section, else undefined. */
+/** The trimmed draft when it names a new tag for a section, else undefined. A draft with no character a tag can hold is blank. */
 const retagOf = (props: BlockMenuProps, model: BlockMenuModel): string | undefined => {
 	const tag = model.tag.trim();
-	return props.node.type === "section" && tag !== "" && model.tag !== props.node.tag ? tag : undefined;
+	return props.node.type === "section" && sanitizeSectionTag(tag) !== "" && model.tag !== props.node.tag ? tag : undefined;
 };
 
 const MENU_ITEM_CLASS =

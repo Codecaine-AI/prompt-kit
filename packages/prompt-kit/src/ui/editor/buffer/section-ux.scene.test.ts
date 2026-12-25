@@ -129,3 +129,16 @@ it.effect("scene: Add subsection immediately selects its name and Enter moves in
 			children: [{ type: "paragraph", content: ["Inside subsection"] }],
 		});
 	}));
+
+it.effect.each([
+	["my tag", "my_tag"],
+	["a<b>", "ab"],
+	// An invalid name stays for validation to report.
+	["1st", "1st"],
+])("scene: a block menu rename to %j names the section %j, as the tag editor does", ([typed, tag]) =>
+	Effect.gen(function* () {
+		const s = yield* renderEditor([emptySection()]);
+		clickBlockGrip(s, "section", "open");
+		blockMenuEmits(s, "section", BlockMenuEvents.RequestedRetag({ tag: typed }));
+		expect(firstSection(s).tag).toBe(tag);
+	}));

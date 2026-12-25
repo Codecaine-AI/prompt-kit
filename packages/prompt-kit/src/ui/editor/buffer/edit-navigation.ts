@@ -78,7 +78,7 @@ export function resolveBackspace(
 		const previousLine = previous ? lines[previous.row] : undefined;
 		const previousEntry = previous ? options.entriesById.get(previous.nodeId) : undefined;
 		const currentEntry = options.entriesById.get(point.nodeId);
-		if (previous && previousLine?.role === "item" && previousEntry && currentEntry &&
+		if (previous && previousLine?.role === "item" && isNextRow(lines, previous, point) && previousEntry && currentEntry &&
 			previousEntry.index + 1 === currentEntry.index &&
 			samePath(previousEntry.parentPath, currentEntry.parentPath)) {
 			return { kind: "merge-paragraph-into-list", listId: previous.nodeId,
@@ -129,7 +129,7 @@ export function resolveDeleteForward(
 	const line = lines[point.row];
 	if (!line) return { kind: "none" };
 
-	if (line.role === "item" && next.nodeId === point.nodeId) {
+	if (line.role === "item" && next.nodeId === point.nodeId && isNextRow(lines, point, next)) {
 		return {
 			kind: "merge-items",
 			listId: point.nodeId,
@@ -147,6 +147,11 @@ export function resolveDeleteForward(
 		};
 	}
 	return { kind: "none" };
+}
+
+/** True when only blank separators sit between the rows of `a` (above) and `b` (below). */
+function isNextRow(lines: readonly XmlLine[], a: EditPoint, b: EditPoint): boolean {
+	return lines.slice(a.row + 1, b.row).every((line) => line.role === "gap");
 }
 
 /**

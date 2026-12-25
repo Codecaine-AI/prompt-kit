@@ -3,7 +3,7 @@
 import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 
-import { DEFAULT_INDENT } from "../../../index";
+import { DEFAULT_INDENT, type PromptBlockNode } from "../../../index";
 import { promptEditorIndentForSpaces } from "../../surface/editor-surface";
 import type { XmlLine } from "../../../document/render/line-model";
 import { RowMetric } from "../domain";
@@ -24,7 +24,10 @@ export interface NodeRange {
 	end: number;
 }
 
-/** First and last row index (in `lines`) owned by each node id. */
+/**
+ * First and last row index (in `lines`) of each node id: its own rows and the
+ * rows of the blocks inside it.
+ */
 export function computeNodeRanges(lines: readonly XmlLine[]): Map<string, NodeRange> {
 	const ranges = new Map<string, NodeRange>();
 	lines.forEach((line, index) => {
@@ -33,7 +36,27 @@ export function computeNodeRanges(lines: readonly XmlLine[]): Map<string, NodeRa
 		if (!existing) ranges.set(line.nodeId, { start: index, end: index });
 		else existing.end = index;
 	});
+	// A container's close row ends its range. A list and a field have none, so
+	// blocks inside their last row come after their own rows.
+	const extended = new Set<string>();
+	const extend = (node: PromptBlockNode): number => {
+		const id = node.id ?? "";
+		const range = ranges.get(id);
+		if (!range) return -1;
+		if (!extended.has(id)) {
+			extended.add(id);
+			for (const child of blocksInside(node)) range.end = Math.max(range.end, extend(child));
+		}
+		return range.end;
+	};
+	for (const line of lines) extend(line.node);
 	return ranges;
+}
+
+function blocksInside(node: PromptBlockNode): readonly PromptBlockNode[] {
+	if (node.type === "field") return node.children ?? [];
+	if (node.type === "bulletList" || node.type === "orderedList") return node.items.flatMap((item) => item.children ?? []);
+	return [];
 }
 
 /**

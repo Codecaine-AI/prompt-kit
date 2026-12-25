@@ -27,6 +27,7 @@ import {
 	ensurePromptNodeIds,
 	getPromptBlockNodeById,
 	inlineToEditableText,
+	keepInlineDetails,
 	updatePromptBlockNodeById,
 } from "../model";
 import {
@@ -371,7 +372,9 @@ export function convertParagraphToStep(
 	const entry = getPromptBlockNodeById(prompt, paragraphNodeId);
 	if (!entry || entry.node.type !== "paragraph") return null;
 
-	const content = coalesceInline(options.content ?? entry.node.content);
+	const content = coalesceInline(
+		options.content ? keepInlineDetails(entry.node.content, [[...options.content]])[0]! : entry.node.content,
+	);
 	const caretOffset = inlineToEditableText(content).length;
 	const replacement = buildConverted(paragraphNodeId, target, content, options);
 	const result = replaceBlockWithStep(prompt, paragraphNodeId, replacement);

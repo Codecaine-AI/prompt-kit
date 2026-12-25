@@ -112,6 +112,13 @@ describe("BlockMenu scene", () => {
 		}),
 	);
 
+	it.effect("a draft with no character a tag can hold is blank", () =>
+		Effect.gen(function* () {
+			const s = yield* openOnSection();
+			s.type(tagInput, "<>").blur(tagInput);
+		}),
+	);
+
 	it.effect("Enter commits the draft and closes; Escape closes without a commit", () =>
 		Effect.gen(function* () {
 			const s = yield* openOnSection();

@@ -11,6 +11,8 @@ import {
 	editableTextToInline,
 	ensurePromptNodeIds,
 	inlineToEditableText,
+	keepInlineDetails,
+	reparseInline,
 } from "../model";
 import {
 	assignListItemIds,
@@ -190,7 +192,7 @@ export function setListItemContentStep(
 	const result = updateListByIdWithStep(prompt, listId, (node) => {
 		const items = node.items.map((item, index) =>
 			index === itemIndex
-				? { ...item, content: editableTextToInline(text) }
+				? { ...item, content: reparseInline(item.content, text) }
 				: item,
 		);
 		return withItems(node, items);
@@ -609,10 +611,11 @@ export function splitListItemStep(
 		const items = [...node.items];
 		const current = items[itemIndex];
 		if (!current) return node;
-		const newItem: ListItemNode = {
-			type: "listItem",
-			content: editableTextToInline(afterText),
-		};
+		const [before, after] = keepInlineDetails(current.content, [
+			editableTextToInline(beforeText),
+			editableTextToInline(afterText),
+		]) as [PromptInline[], PromptInline[]];
+		const newItem: ListItemNode = { type: "listItem", content: after };
 		if (childList) {
 			// Prepend the new item to the FIRST child list, leaving the child
 			// blocks (and every later sibling) exactly where they are.
@@ -626,14 +629,14 @@ export function splitListItemStep(
 			);
 			items[itemIndex] = {
 				...current,
-				content: editableTextToInline(beforeText),
+				content: before,
 				children,
 			};
 			return withItems(node, items);
 		}
 		items[itemIndex] = {
 			...current,
-			content: editableTextToInline(beforeText),
+			content: before,
 		};
 		items.splice(itemIndex + 1, 0, newItem);
 		return withItems(node, items);
@@ -986,13 +989,16 @@ export function pasteListItemsStep(
 		const root = withItems(list, []);
 		const baseIndent = pastedListMarker(lines[0]!)?.indent ?? 0;
 		const stack: PastedListStack = [{indent: baseIndent, list: root}];
-		lines.forEach((line, index) => {
-			const marker = pastedListMarker(line);
+		const markers = lines.map(pastedListMarker);
+		const texts = lines.map((line, index) => (index === 0 ? before : "") + line.slice(markers[index]?.length ?? 0));
+		const contents = keepInlineDetails(source.content, texts.map((text, index) =>
+			editableTextToInline(text + (index === lines.length - 1 ? after : ""))));
+		texts.forEach((text, index) => {
+			const marker = markers[index];
 			if (!marker) stack.splice(1);
-			const text = (index === 0 ? before : "") + line.slice(marker?.length ?? 0);
 			const target = appendPastedListItem([], stack, marker ?? {
 				indent: baseIndent, length: 0, type: list.type, start: undefined,
-			}, editableTextToInline(text + (index === lines.length - 1 ? after : "")), used, true);
+			}, contents[index]!, used, true);
 			if (index === 0) {
 				target.list.items[target.itemIndex] = {...source, children: source.children ? [...source.children] : undefined, content: target.list.items[target.itemIndex]!.content};
 			}
