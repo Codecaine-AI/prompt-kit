@@ -184,3 +184,17 @@ describe("resolveDeleteForward", () => {
 		);
 	});
 });
+
+describe("paragraphs with an uneditable block between them", () => {
+	it.each<[string, PromptBlockNode]>([
+		["context usage", { type: "contextUsage", contextId: "c", instructions: [] }],
+		["example", { type: "example", children: [] }],
+		["section with attributes", { type: "section", tag: "notes", attrs: { kind: "x" }, children: [] }],
+	])("never merge across an empty %s", (_name, between) => {
+		const input = doc(paragraph("one"), between, paragraph("two"));
+		expect(backspaceAt(input, 1).kind).toBe("focus-previous");
+		const { lines, entriesById, points } = build(input);
+		expect(points).toHaveLength(2);
+		expect(resolveDeleteForward(lines, points, 0, entriesById).kind).toBe("none");
+	});
+});

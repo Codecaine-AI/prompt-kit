@@ -150,8 +150,9 @@ export function resolveDeleteForward(
 }
 
 /**
- * True when `a` (above) and `b` (below) are BOTH paragraphs sharing the same
- * parent container — the only case where paragraph merging is safe.
+ * True when `a` (above) and `b` (below) are BOTH paragraphs and `b` is the next
+ * sibling of `a` — the only case where paragraph merging is safe. A block with
+ * no editable row (an empty example) can sit between two caret targets.
  */
 function isSiblingParagraph(
 	lines: readonly XmlLine[],
@@ -168,5 +169,5 @@ function isSiblingParagraph(
 	const entryA = entriesById.get(a.nodeId);
 	const entryB = entriesById.get(b.nodeId);
 	if (!entryA || !entryB) return false;
-	return samePath(entryA.parentPath, entryB.parentPath);
+	return entryA.index + 1 === entryB.index && samePath(entryA.parentPath, entryB.parentPath);
 }
