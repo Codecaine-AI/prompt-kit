@@ -229,6 +229,36 @@ describe("buildXmlLineModel", () => {
 		);
 	});
 
+	it("a list nested in an item or a field is part of its container's extent", () => {
+		const nested = (id: string) => ({
+			type: "bulletList" as const,
+			id,
+			items: [{ type: "listItem" as const, id: `${id}-item`, content: ["Inner"] }],
+		});
+		const { lines } = buildXmlLineModel(
+			doc([
+				{
+					type: "bulletList",
+					id: "outer",
+					items: [
+						{
+							type: "listItem",
+							id: "last",
+							content: ["Last"],
+							children: [nested("in-item"), { type: "paragraph", id: "tail", content: ["Tail."] }],
+						},
+					],
+				},
+				{ type: "field", id: "field", label: "F", value: ["v"], children: [nested("in-field")] },
+			]),
+		);
+
+		expect(nodeRenderedText(lines, "last")).toBe("- Last\n    - Inner\n    Tail.");
+		expect(nodeRenderedText(lines, "outer")).toBe("- Last\n    - Inner\n    Tail.");
+		expect(nodeRenderedText(lines, "field")).toBe("F: v\n    - Inner");
+		expect(nodeRenderedText(lines, "in-item")).toBe("    - Inner");
+	});
+
 	it("keeps an attributed open tag structural", () => {
 		const prompt = ensurePromptNodeIds(
 			doc([

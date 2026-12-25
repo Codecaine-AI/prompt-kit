@@ -82,6 +82,18 @@ describe("prompt annotation store", () => {
     expect(invalid.status).toBe(422);
   });
 
+  test("the thread route refuses a falsy value that is not null, and keeps the binding", async () => {
+    const server = serve(await fixture());
+    const { annotation } = (await (await server.fetch(api(), json("POST", request))).json()) as { annotation: { id: string } };
+    await server.fetch(api(`/${annotation.id}/thread`), json("PUT", { thread: { id: "thread-1" } }));
+    for (const thread of ["", false, 0]) {
+      const refused = await server.fetch(api(`/${annotation.id}/thread`), json("PUT", { thread }));
+      expect({ thread, status: refused.status }).toEqual({ thread, status: 422 });
+    }
+    const listed = await server.store.list(PROMPT_PATH);
+    expect(listed.ok && listed.annotations[0]!.thread).toEqual({ id: "thread-1" });
+  });
+
   test("writes reject a stale expected_hash, an unknown prompt, and an unknown annotation", async () => {
     const root = await fixture();
     const server = serve(root);

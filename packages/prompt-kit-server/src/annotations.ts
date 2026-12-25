@@ -268,7 +268,7 @@ export function createPromptAnnotationFileStore(
     setThread: (path, annotationId, input) =>
       mutate(path, input, (annotations) => {
         const next = update(annotations, annotationId, ({ thread: _previous, ...annotation }) =>
-          input.thread ? { ...annotation, thread: input.thread } : annotation);
+          input.thread === null ? annotation : { ...annotation, thread: input.thread });
         return "ok" in next ? next : { ...next, event: "thread", actor: input.actor ?? "unknown" };
       }),
   };

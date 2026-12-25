@@ -130,36 +130,40 @@ function computeXmlTokens(line: string): ReadonlyArray<HighlightToken> {
 		const tagName = match[1] ?? "";
 		const attributes = match[2] ?? "";
 		const isClosing = fullMatch.startsWith("</");
-		const isSelfClosing = fullMatch.endsWith("/>");
+		const open = isClosing ? "</" : "<";
+		// What follows the attributes: spaces and the slash of a self-closing tag.
+		const tail = fullMatch.slice(open.length + tagName.length + attributes.length, -1);
 		const formattedAttributes: Array<HighlightToken> = [];
 
 		if (attributes.trim()) {
 			const attrRegex = new RegExp(ATTR_REGEX.source, ATTR_REGEX.flags);
 			let attrMatch: RegExpExecArray | null;
+			let attrEnd = 0;
 			while ((attrMatch = attrRegex.exec(attributes)) !== null) {
 				const attrName = attrMatch[1] ?? "";
 				const attrValue = attrMatch[2];
+				const gap = attributes.slice(attrEnd, attrMatch.index);
+				attrEnd = attrMatch.index + attrMatch[0].length;
 				formattedAttributes.push(
 					span("attribute", [
-						" ",
+						...(gap ? [gap] : []),
 						colored("attribute-name", EDITOR_COLORS.syntaxAttribute, [attrName]),
-						...(attrValue
-							? [
-									colored("punctuation", EDITOR_COLORS.syntaxPunctuation, ["="]),
-									colored("attribute-value", EDITOR_COLORS.syntaxValue, [attrValue]),
-								]
-							: []),
+						...(attrValue === undefined
+							? []
+							: [colored("punctuation", EDITOR_COLORS.syntaxPunctuation, ["="])]),
+						...(attrValue ? [colored("attribute-value", EDITOR_COLORS.syntaxValue, [attrValue])] : []),
 					]),
 				);
 			}
+			if (attrEnd < attributes.length) formattedAttributes.push(attributes.slice(attrEnd));
 		}
 
 		result.push(
 			colored("punctuation", EDITOR_COLORS.syntaxPunctuation, [
-				isClosing ? "</" : "<",
+				open,
 				span("tag-name", [tagName], TAG_NAME_STYLE),
 				...formattedAttributes,
-				...(isSelfClosing ? [" /"] : []),
+				...(tail ? [tail] : []),
 				">",
 			]),
 		);

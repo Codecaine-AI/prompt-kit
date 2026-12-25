@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "@effect/vitest"
 import type { PromptDocument } from "../../../index";
 import {
 	buildXmlLineModel,
+	decodeXmlEntities,
 	nodeRenderedText,
 	type XmlLine,
 } from "../../../document/render/line-model";
+import { highlightTokensText } from "../../surface/highlight-tokens";
+import { tokenizeXmlLine } from "../../surface/xml-highlight";
 import { appendStampedRows } from "./stamped-rows";
 import {
 	annotationRowElements,
@@ -147,6 +150,56 @@ describe("annotationRowElements", () => {
 				row.getAttribute("data-prompt-node-id"),
 			),
 		).toEqual(["item-2"]);
+	});
+});
+
+describe("a list nested in the last list item", () => {
+	const nestedPrompt: PromptDocument = {
+		kind: "prompt",
+		schemaVersion: "prompt-kit/v1",
+		id: "nested-doc",
+		nodes: [
+			{
+				type: "bulletList",
+				id: "outer",
+				items: [
+					{
+						type: "listItem",
+						id: "a",
+						content: ["Alpha"],
+						children: [
+							{ type: "bulletList", id: "inner", items: [{ type: "listItem", id: "x", content: ["Nested"] }] },
+						],
+					},
+				],
+			},
+		],
+	};
+
+	it("is inside the ring of the item and of the outer list", () => {
+		const { container, lines } = renderRows(nestedPrompt);
+		for (const id of ["a", "outer"]) {
+			expect(
+				annotationRowElements(container, id, lines).map((row) => row.getAttribute("data-prompt-node-id")),
+			).toEqual(["a", "x"]);
+		}
+	});
+
+	it("keeps its text in the quote of a drag from the item into it", () => {
+		const { container, lines } = renderRows(nestedPrompt);
+		const range = document.createRange();
+		range.setStart(findTextNode(container, "a", "Alpha"), "- ".length);
+		range.setEnd(findTextNode(container, "x", "Nested"), "- Nest".length);
+
+		expect(
+			mapDomRangeToPromptRange({
+				container,
+				range,
+				lines,
+				docId: "nested-doc",
+				parents: buildAnnotationParentMap(nestedPrompt),
+			}),
+		).toMatchObject({ nodeId: "a", quote: "Alpha\n    - Nest" });
 	});
 });
 
@@ -664,5 +717,22 @@ describe("mapDomRangeToPromptRange over entity + backtick rows", () => {
 		expect(target!.nodeId).toBe("esc-code");
 		expect(target!.quote).toBe("&lt;");
 		expect(codeText.slice(target!.start, target!.end)).toBe("&lt;");
+	});
+
+	it("a drag after a self-closing tag maps to the selected text on a highlighted row", () => {
+		const { container, lines } = renderRows({
+			kind: "prompt",
+			schemaVersion: "prompt-kit/v1",
+			id: "br-doc",
+			nodes: [{ type: "paragraph", id: "br", content: ["Use <br/> here and there"] }],
+		});
+		const region = container.querySelector("[data-prompt-row-text]")!;
+		const text = document.createTextNode(highlightTokensText(tokenizeXmlLine(decodeXmlEntities(lines[0]!.text))));
+		region.replaceChildren(text);
+		const range = document.createRange();
+		range.setStart(text, text.data.indexOf("here"));
+		range.setEnd(text, text.data.indexOf("here") + "here".length);
+
+		expect(mapDomRangeToPromptRange({ container, range, lines, docId: "br-doc" })?.quote).toBe("here");
 	});
 });

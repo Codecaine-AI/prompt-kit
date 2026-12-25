@@ -76,7 +76,6 @@ import { RightMarginRail } from "./annotate/RightMarginRail";
 import {
 	AUTOSAVE_DELAY_MS,
 	autosavePending,
-	autosaveSettled,
 	autosaveWaited,
 	cancelAutosave,
 	finishAutosave,
@@ -102,8 +101,10 @@ import {
 	commitDraftMeta,
 	commitDraftSteps,
 	isDraftDirty,
+	isSavedBaseline,
 	markDraftSaved,
 	redoDraft,
+	sameDraft,
 	startDraftHistory,
 	undoDraft,
 } from "./session/draft-history";
@@ -112,6 +113,7 @@ import {
 	nodeRowRange,
 	rejectDisabledReason,
 	requestRunId,
+	type PromptEditRequest,
 } from "./session/prompt-edit-session";
 import { requestDisposition } from "./session/request-queue";
 import { LabShortcut, TrackLab, type LabSignal } from "./TrackLab";
@@ -436,7 +438,10 @@ class Turn {
 		this.set({ autosave: step.state });
 		const { revision, generation } = step.state;
 		if (step.work === "Wait") this.run(WaitBeforeSave.make({ revision, generation }));
-		if (step.work === "Save") this.run(SaveDraft.make({ prompt: this.model.history.present, revision, generation }));
+		if (step.work === "Save") {
+			const prompt = this.model.history.present;
+			this.set({ sentDraft: prompt }).run(SaveDraft.make({ prompt, revision, generation }));
+		}
 		return this;
 	}
 }
@@ -449,17 +454,28 @@ const nodeSurvives = (prompt: PromptDocumentType, nodeId: string): boolean => {
 	return found;
 };
 
+/**
+ * Pins a target for a new note, or for the queued note `editing`. Each new pin
+ * goes through here, so an edited note's id never reaches another target.
+ */
+const pinTarget = (turn: Turn, target: PromptLabModel["annotationTarget"], editing: PromptEditRequest | null = null) =>
+	turn.set({
+		annotationTarget: target,
+		editingRequestAlias: editing === null ? null : editing.alias,
+		editingRunId: editing === null ? null : requestRunId(editing),
+	});
+
 /** In annotate mode a selection picks the annotation target; in edit mode it only mounts DETAILS. */
 const selectNode = (turn: Turn, nodeId: string | undefined) => {
 	turn.set({ selectedNodeId: nodeId ?? null });
 	if (turn.model.mode === "annotate") {
-		turn.set({ annotationTarget: nodeId === undefined ? null : targetForNode(turn.lab.editor.prompt, nodeId) });
+		pinTarget(turn, nodeId === undefined ? null : targetForNode(turn.lab.editor.prompt, nodeId));
 	}
 };
 
 const clearAnnotationSelection = (turn: Turn) =>
 	// Cancelling an edit of a queued note leaves the note as it was.
-	turn.set({ annotationTarget: null, selectedNodeId: null, editingRequestAlias: null, editingRunId: null });
+	pinTarget(turn, null).set({ selectedNodeId: null });
 
 const showView = (turn: Turn, view: LabView) => turn.set({ view }).emit(Events.RequestedView({ view }));
 
@@ -470,11 +486,11 @@ const enterMode = (turn: Turn, mode: PromptLabModel["mode"]) => {
 		mode,
 		// Annotate owns the glass: a parked History view would resurface, stale, on the way back.
 		...(mode === "annotate" ? { panelHistory: false } : {}),
-		// Entering adopts the selected node as the pending target; leaving drops the target.
-		annotationTarget: mode === "annotate" && selected !== null ? targetForNode(turn.lab.editor.prompt, selected) : null,
 		// Leaving ends the narration too: there is nothing to watch from outside the mode.
 		...(mode === "edit" ? { applyingQueue: false } : {}),
 	});
+	// Entering adopts the selected node as the pending target; leaving drops the target.
+	pinTarget(turn, mode === "annotate" && selected !== null ? targetForNode(turn.lab.editor.prompt, selected) : null);
 };
 
 /** AI annotates the system prompt. Leaving it restores the view that was active before AI opened. */
@@ -562,8 +578,13 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			const prompt = turn.props.prompt;
 			const before = turn.model;
 			// Hosts refetch the document after saves and accepts and hand back a
-			// new object with the same content: that is no change.
-			if (promptFingerprint(before.source) === promptFingerprint(prompt)) {
+			// new object with the same content: that is no change. The same goes
+			// for the draft the lab saved, also while that save is in flight.
+			if (
+				promptFingerprint(before.source) === promptFingerprint(prompt) ||
+				isSavedBaseline(before.history, prompt) ||
+				(before.autosave.saving && before.sentDraft !== null && sameDraft(before.sentDraft, prompt))
+			) {
 				turn.set({ source: prompt });
 				return;
 			}
@@ -589,7 +610,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		LeftSystemView: () => {
 			const { mode, annotationTarget, applyingQueue } = turn.model;
 			if (mode !== "edit" || annotationTarget !== null || applyingQueue) {
-				turn.set({ mode: "edit", annotationTarget: null, applyingQueue: false });
+				pinTarget(turn, null).set({ mode: "edit", applyingQueue: false });
 			}
 		},
 		LostRevisions: () => {
@@ -649,11 +670,12 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		CompletedWaitBeforeSave: ({ revision, generation }) => {
 			if (generation === turn.model.autosave.generation) turn.autosave(autosaveWaited(turn.model.autosave, revision));
 		},
-		SucceededSaveDraft: ({ revision, generation }) => {
+		SucceededSaveDraft: ({ generation }) => {
 			if (generation !== turn.model.autosave.generation) return;
 			turn.set({ saveErrors: [] });
-			// The saved draft is still the draft: it becomes the baseline. Undo history survives.
-			if (autosaveSettled(turn.model.autosave, revision).isLatest) turn.set({ history: markDraftSaved(turn.model.history) });
+			// The host holds the draft that was sent, also when the lab's draft moved on since.
+			turn.set({ history: markDraftSaved(turn.model.history, turn.model.sentDraft ?? undefined) });
+			if (!isDraftDirty(turn.model.history)) turn.autosave(cancelAutosave(turn.model.autosave));
 			turn.autosave(finishAutosave(turn.model.autosave));
 		},
 		FailedSaveDraft: ({ generation, errors }) => {
@@ -670,15 +692,22 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			const manifest = turn.props.manifest;
 			if (turn.props.canSaveManifest !== true || turn.model.manifestSaving) return;
 			const model = lab.manifestModel;
-			const edit = { manifestKey: lab.manifestKey ?? "", model, description, error: lab.manifestEdit?.error ?? null };
-			if (manifest !== undefined && model === manifest.model && description === manifest.description) {
+			const saved = lab.manifestEdit?.saved ?? null;
+			const edit = { manifestKey: lab.manifestKey ?? "", model, description, error: lab.manifestEdit?.error ?? null, saved };
+			// The host's manifest prop stays old until the host refreshes it.
+			const held = saved ?? manifest;
+			if (held !== undefined && model === held.model && description === held.description) {
 				turn.set({ manifestEdit: edit });
 				return;
 			}
 			turn.set({ manifestEdit: { ...edit, error: null }, manifestSaving: true }).run(SaveManifest.make({ model, description }));
 		},
 		SucceededSaveManifest: () => {
-			turn.set({ manifestSaving: false });
+			const edit = turn.model.manifestEdit;
+			turn.set({
+				manifestSaving: false,
+				manifestEdit: edit === null ? null : { ...edit, saved: { model: edit.model, description: edit.description } },
+			});
 		},
 		FailedSaveManifest: ({ reason }) => {
 			const edit = turn.model.manifestEdit;
@@ -724,9 +753,11 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		},
 		PickedNodeTargeting: ({ nodeId }) => selectNode(turn, nodeId),
 		PickedRangeTargeting: ({ target }) => {
+			// The open edit of a queued note stays on its block: only Cancel or a save closes it.
+			if (turn.model.editingRunId !== null && turn.model.annotationTarget !== null) return;
 			// The node stays selected for the ring flows while the range feeds
 			// the composer. A range anchored on the document selects no node.
-			turn.set({ selectedNodeId: target.nodeId === target.docId ? null : target.nodeId, annotationTarget: target });
+			pinTarget(turn, target).set({ selectedNodeId: target.nodeId === target.docId ? null : target.nodeId });
 		},
 		RequestedClearPinTargeting: () => {
 			clearAnnotationSelection(turn);
@@ -745,7 +776,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			turn.set({ selectedNodeId: nodeId });
 			const request = turn.lab.requests.find((candidate) => requestRunId(candidate) === threadKey);
 			if (request !== undefined && request.target !== null) {
-				turn.set({ annotationTarget: request.target, editingRequestAlias: request.alias, editingRunId: requestRunId(request) });
+				pinTarget(turn, request.target, request);
 			}
 		},
 		RequestedHighlightMarginRail: ({ nodeId }) => {
@@ -810,15 +841,19 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 /**
  * Autosave follows the draft: a dirty, valid draft saves shortly after the
  * last edit, and an invalid or clean draft cancels queued work (validation
- * gates every save).
+ * gates every save). A clean draft has no save to report an error of.
  */
 const followDraft = (turn: Turn) => {
 	const before = turn.before.history;
 	const after = turn.model.history;
+	if (turn.model.saveErrors.length > 0 && !isDraftDirty(after)) turn.set({ saveErrors: [] });
 	if (turn.props.canSave !== true) return;
-	if (after.present === before.present && after.savedCanonical === before.savedCanonical) return;
-	const eligible = isDraftDirty(after) && turn.lab.errorCount === 0;
-	turn.autosave(eligible ? scheduleAutosave(turn.model.autosave) : cancelAutosave(turn.model.autosave));
+	const { autosave } = turn.model;
+	const edited = after.present !== before.present;
+	if (!edited && after.savedCanonical === before.savedCanonical) return;
+	if (!isDraftDirty(after) || turn.lab.errorCount > 0) turn.autosave(cancelAutosave(autosave));
+	// A save that ended moved only the baseline: the work queued for this draft goes on.
+	else if (edited || !(autosave.saving || autosavePending(autosave))) turn.autosave(scheduleAutosave(autosave));
 };
 
 // ---------------------------------------------------------------------------

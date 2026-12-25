@@ -24,7 +24,7 @@ interface TaskState {
   inFlight: number;
   /** Each topic part the task read, as "topic#part". */
   topicsRead: Set<string>;
-  changed: Map<string, { project: string; prompt_id: string; hash: string }>;
+  changed: Map<string, { project: string; prompt_id: string; hash: string | undefined }>;
   checked: Map<string, { hash: string; ok: boolean }>;
 }
 

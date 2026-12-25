@@ -66,6 +66,42 @@ test("runs discover, begin, read, apply and check, and the check with task_id re
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("the task report lists an edit and an undo that committed before their render failed", async () => {
+  const root = await fixture();
+  const prompt = join(root, "catalog", "fixture", "prompt");
+  const other = join(root, "catalog", "other", "prompt");
+  try {
+    await mkdir(other, { recursive: true });
+    await writeFile(join(root, "catalog", "other", "agent.json"), JSON.stringify({ variables: {} }));
+    await writeFile(join(other, "prompt.json"), JSON.stringify({ ...document(), id: "other" }));
+    const service = createInteractionService({ runtimeFingerprint: () => "runtime-1", guidance: guidance as never });
+    const project = ((await service.call(root, "prompts_discover", {})).structuredContent.projects as Array<{ id: string }>)[0]!.id;
+    const call = async (name: string, args: Record<string, unknown>) => (await service.call(root, name, { project, ...args })).structuredContent;
+    const edit = async (task_id: string, text: string) => call("prompts_apply_ops", {
+      prompt_id: "fixture", task_id, expected_hash: (await call("prompts_read", { prompt_id: "fixture" })).hash,
+      ops: [{ op: "update_node", nodeId: "body", patch: { content: [text] } }],
+    });
+    /** Runs a write whose render cannot land, then checks the other prompt under a task that made only that write. */
+    const reportAfterFailedRender = async (write: (task: string) => Promise<Record<string, unknown>>) => {
+      const task = await begin(service, root, { project });
+      await rm(join(prompt, "system.md"), { recursive: true, force: true });
+      await mkdir(join(prompt, "system.md"));
+      expect(await write(task)).toMatchObject({ ok: false, status: 500, committed: true });
+      await rm(join(prompt, "system.md"), { recursive: true });
+      const hash = (await call("prompts_read", { prompt_id: "fixture" })).hash;
+      const report = await call("prompts_check", { prompt_id: "other", task_id: task });
+      expect(report.changed).toEqual([{ project, prompt_id: "fixture", hash, current_hash: hash, checked: false, check_ok: false }]);
+      expect(report.all_current_revisions_checked).toBe(false);
+    };
+
+    await reportAfterFailedRender((task) => edit(task, "after"));
+    const saved = await edit(await begin(service, root, { project }), "again");
+    await reportAfterFailedRender((task) => call("prompts_undo", {
+      prompt_id: "fixture", task_id: task, change_id: saved.changeId, expected_hash: saved.hash,
+    }));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("rejects stale hashes, cross-workspace tasks, and changed runtime contracts", async () => {
   const first = await fixture();
   const second = await fixture();

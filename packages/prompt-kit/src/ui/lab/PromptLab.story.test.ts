@@ -61,6 +61,25 @@ const edit = (from: PromptDocument, id: string, text: string) => {
 	return Message.RequestedPromptChangeEditor({ prompt: result.prompt, steps: [result.step] });
 };
 
+/** A lab whose save of the edit "First." is in flight. */
+const savingFirst = Effect.gen(function* () {
+	const s = yield* Story.make(PromptLabNoDeps, saving);
+	const original = s.model.history.present;
+	s.send(edit(original, "intro", "First."));
+	const sent = s.model.history.present;
+	s.emitted(Events.ChangedDraft({ prompt: sent }));
+	const { revision, generation } = s.model.autosave;
+	s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).keepPending(SaveDraft);
+	const press = (shortcut: "Undo" | "Redo") => {
+		s.send(Message.PressedShortcut({ shortcut })).emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+	};
+	const waited = () => {
+		const now = s.model.autosave;
+		s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision: now.revision, generation: now.generation }));
+	};
+	return { s, original, sent, press, waited, succeeded: Message.SucceededSaveDraft({ revision, generation }), revision, generation };
+});
+
 const textOf = (document: PromptDocument, id: string): string => JSON.stringify(document).split(`"id":"${id}"`)[1] ?? "";
 
 const nodeTarget = (nodeId: string): PromptAnnotationTarget => ({ kind: "prompt-node", docId: prompt.id, nodeId });
@@ -177,6 +196,63 @@ describe("PromptLab: the draft and autosave", () => {
 			assert.isFalse(labOf(s.model, saving).dirty);
 		}));
 
+	it.effect("an undo during a save leaves the draft dirty against what was sent, and the undone draft saves next", () =>
+		Effect.gen(function* () {
+			const { s, original, press, waited, succeeded } = yield* savingFirst;
+			press("Undo");
+			s.resolve(SaveDraft, succeeded);
+			assert.isTrue(labOf(s.model, saving).dirty);
+			s.expectExact(WaitBeforeSave);
+			waited();
+			s.expectExact(SaveDraft);
+			assert.deepStrictEqual((s.pending[0]?.command.args as { prompt: PromptDocument }).prompt, original);
+			const { revision, generation } = s.model.autosave;
+			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation })).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+		}));
+
+	it.effect("an undo and a redo during a save end on the draft that was sent: nothing more saves", () =>
+		Effect.gen(function* () {
+			const { s, press, waited, succeeded } = yield* savingFirst;
+			press("Undo");
+			press("Redo");
+			waited();
+			assert.isTrue(s.model.autosave.trailing);
+			s.resolve(SaveDraft, succeeded).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.isUndefined(labOf(s.model, saving).promptStatus);
+		}));
+
+	it.effect("a save that ends while a newer edit waits keeps that one wait", () =>
+		Effect.gen(function* () {
+			const { s, succeeded } = yield* savingFirst;
+			s.send(edit(s.model.history.present, "intro", "Second."));
+			s.emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+			const { revision, generation } = s.model.autosave;
+			s.keepPending(WaitBeforeSave).resolve(SaveDraft, succeeded).expectExact(WaitBeforeSave);
+			s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectExact(SaveDraft);
+			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation })).expectNone();
+		}));
+
+	it.effect("an undo to the saved baseline clears the errors of a failed save", () =>
+		Effect.gen(function* () {
+			const { s, press, revision, generation } = yield* savingFirst;
+			s.resolve(SaveDraft, Message.FailedSaveDraft({ revision, generation, errors: ["Disk full"] }));
+			press("Undo");
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.deepStrictEqual(s.model.saveErrors, []);
+			assert.isUndefined(labOf(s.model, saving).promptStatus);
+		}));
+
+	it.effect("a save that fails after its edit was undone shows no error", () =>
+		Effect.gen(function* () {
+			const { s, press, revision, generation } = yield* savingFirst;
+			press("Undo");
+			s.resolve(SaveDraft, Message.FailedSaveDraft({ revision, generation, errors: ["Disk full"] })).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.deepStrictEqual(s.model.saveErrors, []);
+		}));
+
 	it.effect("a draft with a validation error is not saved until it is valid again", () =>
 		Effect.gen(function* () {
 			const strict: PromptLabProps = { ...saving, declaredVariables: [] };
@@ -276,6 +352,37 @@ describe("PromptLab: the host's document", () => {
 			s.props({ ...base, prompt: echo }).subscription("prompt", Message.ChangedPrompt());
 			assert.strictEqual(s.model.history, history);
 			assert.strictEqual(s.model.source, echo);
+		}));
+
+	it.effect.each([{ when: "after the save ends" }, { when: "before the save ends" }])(
+		"the draft the lab saved, handed back $when, is no change: undo and a later edit stay",
+		({ when }) =>
+			Effect.gen(function* () {
+				const { s, sent, press, succeeded, revision, generation } = yield* savingFirst;
+				if (when === "after the save ends") s.resolve(SaveDraft, succeeded);
+				s.send(edit(s.model.history.present, "outro", "Later."));
+				s.emitted(Events.ChangedDraft({ prompt: s.model.history.present })).keepPending(WaitBeforeSave);
+				const { history } = s.model;
+				const echo: PromptDocument = JSON.parse(JSON.stringify(sent));
+				s.props({ ...saving, prompt: echo }).subscription("prompt", Message.ChangedPrompt());
+				assert.strictEqual(s.model.history, history);
+				assert.notInclude(s.subscriptions, "prompt");
+				press("Undo");
+				press("Undo");
+				assert.include(textOf(s.model.history.present, "intro"), "Read the scene.");
+				if (when === "before the save ends") s.resolve(SaveDraft, succeeded);
+				s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectNone();
+			}),
+	);
+
+	it.effect("the draft of a save that a new document ended is an outside change when the host hands it back", () =>
+		Effect.gen(function* () {
+			const { s, sent, succeeded } = yield* savingFirst;
+			s.props({ ...saving, prompt: other }).subscription("prompt", Message.ChangedPrompt());
+			s.resolve(SaveDraft, succeeded).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			s.props({ ...saving, prompt: sent }).subscription("prompt", Message.ChangedPrompt());
+			assert.deepStrictEqual(s.model.history.present, sent);
 		}));
 
 	it.effect("a new document restarts the draft, keeps the selection and the pin whose node survived, and drops a running save", () =>
@@ -450,6 +557,20 @@ describe("PromptLab: the page header", () => {
 			assert.strictEqual(labOf(s.model, saved).manifestDescription, "Reads rooms, well.");
 		}));
 
+	it.effect("the original description saves again after another one was saved, before the host's manifest changes", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(PromptLabNoDeps, props);
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads rooms." })).resolve(SaveManifest, Message.SucceededSaveManifest());
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectExact(SaveManifest);
+			assert.deepStrictEqual(s.pending[0]?.command.args, { model: "sonnet", description: "Reads scenes." });
+			// A failed save leaves the last saved description as the one to compare with.
+			s.resolve(SaveManifest, Message.FailedSaveManifest({ reason: "Disk full" }));
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectExact(SaveManifest);
+			s.resolve(SaveManifest, Message.SucceededSaveManifest());
+			// What the host holds now is not saved twice.
+			s.send(Message.RequestedSaveDescriptionHeader({ description: "Reads scenes." })).expectNone();
+		}));
+
 	it.effect("a failed manifest save shows why, until the host's manifest changes", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(PromptLabNoDeps, props);
@@ -583,6 +704,43 @@ describe("PromptLab: annotate mode and the queue", () => {
 			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-2", filing, dismiss: "annotation-R1" }))
 				.emitted(Events.RequestedFileRequest({ annotationId: "minted-2", ...filing }))
 				.emitted(Events.RequestedDismissRequest({ annotationId: "annotation-R1" }));
+		}));
+
+	it.effect("a drag over another block leaves the open edit of a queued note on its own block", () =>
+		Effect.gen(function* () {
+			const queued = request("R1", { target: nodeTarget("outro"), disposition: "batch" });
+			const s = yield* annotating({ ...base, session: session([queued], { canFileRequest: true }) });
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			const before = s.model;
+			s.send(
+				Message.PickedRangeTargeting({
+					target: { kind: "prompt-range", docId: prompt.id, nodeId: "intro", start: 0, end: 4, quote: "Read" },
+				}),
+			);
+			assert.deepStrictEqual(s.model, before);
+		}));
+
+	it.effect.each([{ way: "the AI tab closes" }, { way: "the host leaves the system view" }])("the edit of a queued note ends when $way: the next note is a new one on its own block", ({ way }) =>
+		Effect.gen(function* () {
+			const queued = request("R1", { target: nodeTarget("outro"), disposition: "batch" });
+			const props: PromptLabProps = { ...base, view: "system", session: session([queued], { canFileRequest: true }) };
+			const s = yield* annotating(props);
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			if (way === "the AI tab closes") {
+				s.send(Message.RequestedTabPanel({ tab: "edit" })).emitted(Events.RequestedView({ view: "system" }));
+			} else {
+				s.props({ ...props, view: "context" }).subscription("system-view:false", Message.LeftSystemView()).props(props);
+			}
+			s.send(Message.RequestedSelectNodeEditor({ nodeId: "intro" })).send(Message.RequestedTabPanel({ tab: "ai" }));
+			assert.strictEqual(s.model.annotationTarget?.nodeId, "intro");
+			const composer = labOf(s.model, props).inline.content[0];
+			assert.isTrue(composer?.kind === "composer" && composer.initialValue === undefined);
+			s.send(Message.RequestedFileComposer({ body: "Shorter.", disposition: "batch" })).expectExact(MintAnnotationId);
+			const args = s.pending[0]?.command.args as { filing: { target: PromptAnnotationTarget; body: string; disposition: "batch" }; dismiss: string | null };
+			assert.strictEqual(args.filing.target.nodeId, "intro");
+			assert.isNull(args.dismiss);
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-4", ...args }))
+				.emitted(Events.RequestedFileRequest({ annotationId: "minted-4", ...args.filing }));
 		}));
 
 	it.effect("Apply launches the queued notes without a staged proposal, in order, until the queue drains", () =>
