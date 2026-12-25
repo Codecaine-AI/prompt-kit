@@ -161,11 +161,6 @@ export const stopDaemonEffect = Effect.gen(function* () {
   return yield* io(() => response.json() as Promise<unknown>);
 });
 
-/** Promise facade of stopDaemonEffect. */
-function stopDaemon(): Promise<unknown> {
-  return Effect.runPromise(stopDaemonEffect);
-}
-
 /** The hash of the runtime packages' sources. snapshot.ts imports this module, so it loads on first use. */
 export const implementationFingerprintEffect = Effect.tryPromise({
   try: () => import("./snapshot"),

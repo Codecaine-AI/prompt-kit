@@ -3,3 +3,6 @@ export const messageOf = (cause: unknown): string => cause instanceof Error ? ca
 
 /** True for a filesystem error that says the path does not exist. */
 export const isMissing = (cause: unknown): boolean => (cause as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+
+/** True for an object that is not an array. */
+export const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);

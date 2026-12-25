@@ -33,7 +33,6 @@ import type {
   PromptStore,
   PromptStoreFailure,
   PromptTarget,
-  PromptValidationOutcome,
   SavePromptFileOptions,
   ReadLatestPromptChangeOptions,
   SavePromptInput,
@@ -50,7 +49,6 @@ interface ResolvedTarget {
   promptPath: string;
   renderedPath: string;
   journalDir: string;
-  journalRelativeDir: string;
 }
 
 interface ChangeRecord {
@@ -483,7 +481,6 @@ async function resolveTarget(
     promptPath: target.promptPath,
     renderedPath: renderedRelative,
     journalDir,
-    journalRelativeDir,
   };
 }
 

@@ -97,11 +97,6 @@ export const handleRpcEffect = Effect.fn("daemon.handleRpc")(function* (service:
   return result;
 });
 
-/** Promise facade of handleRpcEffect: Config comes from the process environment. */
-function handleRpc(service: InteractionService, body: RpcBody) {
-  return Effect.runPromise(handleRpcEffect(service, body));
-}
-
 /** The annotation request's root query parameter is missing or relative. */
 class AnnotationRootInvalid extends Data.TaggedError("AnnotationRootInvalid")<{}> {
   override get message(): string { return "root query parameter must be an absolute project root"; }
