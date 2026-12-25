@@ -53,12 +53,16 @@ const base: PromptLabProps = { prompt, ...styled };
 const saving: PromptLabProps = { ...base, canSave: true };
 
 /** An edit of one paragraph, as the editor reports it. */
-const edit = (from: PromptDocument, id: string, text: string) => {
+const edit = (from: PromptDocument, id: string, text: string, documentVersion?: number) => {
 	const result = updatePromptBlockNodeByIdWithStep(from, id, (node) =>
 		node.type === "paragraph" ? { ...node, content: [text] } : node,
 	);
 	if (result.step === undefined) throw new Error("the edit changed nothing");
-	return Message.RequestedPromptChangeEditor({ prompt: result.prompt, steps: [result.step] });
+	return Message.RequestedPromptChangeEditor({
+		prompt: result.prompt,
+		steps: [result.step],
+		...(documentVersion === undefined ? {} : { documentVersion }),
+	});
 };
 
 /** A lab whose save of the edit "First." is in flight. */
@@ -414,6 +418,102 @@ describe("PromptLab: the host's document", () => {
 		}));
 });
 
+/** Every order of `items`. */
+const orders = <A>(items: ReadonlyArray<A>): ReadonlyArray<ReadonlyArray<A>> =>
+	items.length < 2
+		? [items]
+		: items.flatMap((item, at) => orders(items.filter((_, index) => index !== at)).map((rest): ReadonlyArray<A> => [item, ...rest]));
+
+/** Acknowledges what a step emitted and leaves its work pending, so that the next message can come at once. */
+const goOn = (s: Story.Steps<typeof PromptLabNoDeps>) => {
+	const [first, ...rest] = s.current.emitted;
+	if (first !== undefined) s.emitted(first, ...rest);
+	if (s.pending.some(({ command }) => command.name === "WaitBeforeSave")) s.keepPending(WaitBeforeSave);
+	if (savesOf(s) > 0) s.keepPending(SaveDraft);
+};
+
+/** How many saves are on their way to the host. */
+const savesOf = (s: Story.Steps<typeof PromptLabNoDeps>): number =>
+	s.pending.filter(({ command }) => command.name === "lab/SaveDraft").length;
+
+/** Ends the work that is left with answers for the document before the version. */
+const endWork = (s: Story.Steps<typeof PromptLabNoDeps>, { revision, generation }: { readonly revision: number; readonly generation: number }) => {
+	if (s.pending.some(({ command }) => command.name === "WaitBeforeSave")) {
+		s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation }));
+		goOn(s);
+	}
+	if (savesOf(s) > 0) s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation }));
+	goOn(s);
+};
+
+describe("PromptLab: a new version that the lab has not taken yet", () => {
+	const next: PromptDocument = { ...prompt, nodes: [{ type: "paragraph", id: "intro", content: ["A new version."] }] };
+
+	// The host's hash moves with the prop, and the lab hears of the prop a moment later.
+	it.effect.each(orders(["the version", "a key", "Undo", "Cmd+S", "the end of the wait"]).map((order) => ({ order, name: order.join(", ") })))(
+		"$name: no save sends the old document after the version came",
+		({ order }) =>
+			Effect.gen(function* () {
+				const s = yield* Story.make(PromptLabNoDeps, saving);
+				s.send(edit(s.model.history.present, "intro", "First."));
+				goOn(s);
+				s.send(edit(s.model.history.present, "outro", "Second."));
+				goOn(s);
+				const old = s.model;
+				const { revision, generation } = old.autosave;
+				const steps = {
+					"the version": () => s.props({ ...saving, prompt: next }),
+					// The editor still shows the old document until the lab renders the new one.
+					"a key": () => s.send(edit(old.history.present, "outro", "Third.", old.documentVersion)),
+					Undo: () => s.send(Message.PressedShortcut({ shortcut: "Undo" })),
+					"Cmd+S": () => s.send(Message.PressedShortcut({ shortcut: "Save" })),
+					"the end of the wait": () => s.send(Message.CompletedWaitBeforeSave({ revision, generation })),
+				};
+				let came = false;
+				let before = 0;
+				for (const step of order) {
+					steps[step as keyof typeof steps]();
+					goOn(s);
+					if (step === "the version") {
+						came = true;
+						before = savesOf(s);
+					}
+					if (came) assert.strictEqual(savesOf(s), before);
+				}
+				if (s.subscriptions.includes("prompt")) s.subscription("prompt", Message.ChangedPrompt());
+				assert.strictEqual(s.model.history.present.nodes.length, 1);
+				assert.include(textOf(s.model.history.present, "intro"), "A new version.");
+				assert.isFalse(labOf(s.model, { ...saving, prompt: next }).dirty);
+				goOn(s);
+				endWork(s, { revision, generation });
+				assert.strictEqual(savesOf(s), 0);
+			}),
+	);
+
+	it.effect("a key on the old document changes nothing for a host with no save", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(PromptLabNoDeps, base);
+			const key = edit(s.model.history.present, "outro", "Third.", s.model.documentVersion);
+			s.props({ ...base, prompt: next }).send(key);
+			assert.include(textOf(s.model.history.present, "intro"), "A new version.");
+			assert.strictEqual(s.model.history.undo.length, 0);
+		}));
+
+	it.effect("a save that ends then starts no trailing save of the old document", () =>
+		Effect.gen(function* () {
+			const { s, sent, succeeded } = yield* savingFirst;
+			s.send(edit(sent, "outro", "Second."));
+			goOn(s);
+			s.send(Message.PressedShortcut({ shortcut: "Save" }));
+			goOn(s);
+			assert.isTrue(s.model.autosave.trailing);
+			s.props({ ...saving, prompt: next }).resolve(SaveDraft, succeeded);
+			assert.strictEqual(savesOf(s), 0);
+			assert.include(textOf(s.model.history.present, "intro"), "A new version.");
+			endWork(s, s.model.autosave);
+		}));
+});
+
 describe("PromptLab: views and the AI tab", () => {
 	const views: PromptLabProps = {
 		...base,
@@ -741,6 +841,20 @@ describe("PromptLab: annotate mode and the queue", () => {
 			assert.isNull(args.dismiss);
 			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-4", ...args }))
 				.emitted(Events.RequestedFileRequest({ annotationId: "minted-4", ...args.filing }));
+		}));
+
+	it.effect("a note filed before the lab takes a new version goes to the block it was written on", () =>
+		Effect.gen(function* () {
+			const props: PromptLabProps = { ...base, session: session([], { canFileRequest: true }) };
+			const s = yield* annotating(props);
+			s.send(Message.PickedNodeTargeting({ nodeId: "outro" }));
+			s.props({ ...props, prompt: { ...prompt, nodes: [{ type: "paragraph", id: "intro", content: ["A new version."] }] } }).send(Message.RequestedFileComposer({ body: "Shorter.", disposition: "batch" }));
+			const args = s.pending.at(-1)?.command.args as { filing: { target: PromptAnnotationTarget | null; body: string } };
+			assert.strictEqual(args.filing.body, "Shorter.");
+			assert.strictEqual(args.filing.target?.nodeId, "outro");
+			const filing = args.filing as { target: PromptAnnotationTarget; body: string; disposition: "batch" };
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-5", filing, dismiss: null }))
+				.emitted(Events.RequestedFileRequest({ annotationId: "minted-5", ...filing }));
 		}));
 
 	it.effect("Apply launches the queued notes without a staged proposal, in order, until the queue drains", () =>

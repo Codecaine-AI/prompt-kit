@@ -787,6 +787,10 @@ const transition = ($: Dollar, f: (t: Transition) => void) => {
 	return commands.length === 0 ? step : step.run(...commands.map(toCommand));
 };
 
+/** Input of the open editor. Once the parent replaced the document it belongs to the old text: the edit session ends instead. */
+const typed = ($: Dollar, f: (t: Transition) => void) =>
+	transition($, $.props.documentVersion === $.model.documentVersion ? f : replacedDocument);
+
 /** A click that a live gesture's release swallows, and that the host owns while it is targeting. */
 const click = ($: Dollar, f: (t: Transition) => void) =>
 	transition($, (t) => {
@@ -1268,22 +1272,22 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 			click($, (t) => clickedRowEdge(t, row, edge, shift)),
 		ClickedItemRow: ($, { row, shift }) => click($, (t) => clickedItemRow(t, row, shift)),
 		UpdatedEditorText: ($, { value, selectionStart }) =>
-			transition($, (t) => updatedEditorText(t, value, selectionStart)),
+			typed($, (t) => updatedEditorText(t, value, selectionStart)),
 		PressedEditorKey: ($, facts) =>
-			transition($, (t) => {
+			typed($, (t) => {
 				pressEditorKey(t, { ...facts, composing: false });
 			}),
 		BlurredEditor: ($, { seq }) => transition($, (t) => blurredEditor(t, seq)),
 		PastedIntoEditor: ($, { text }) =>
 			transition($, (t) => t.run({ _tag: "ReadEditorSelection", text })),
 		CompletedReadEditorSelection: ($, { text, editor }) =>
-			transition($, (t) => {
+			typed($, (t) => {
 				if (editor !== null) pasteIntoEditor(t, editor.value, editor.start, editor.end, text);
 			}),
 		LostEditTarget: ($) => transition($, recoverEditTarget),
 		ReplacedDocument: ($) => transition($, replacedDocument),
 		PickedSlashCommand: ($, { commandId }) =>
-			transition($, (t) => pickedSlashCommand(t, commandId)),
+			typed($, (t) => pickedSlashCommand(t, commandId)),
 		RequestedSlashIndex: ($, { index }) => {
 			const slash = surfaceOf($.model, $.props).slash;
 			return slash === null || slash.selectedIndex === index ? $.model : $.evolve({ slash: { ...slash, selectedIndex: index } });
