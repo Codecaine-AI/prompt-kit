@@ -47,7 +47,8 @@ export interface PromptTool {
 
 export interface PromptToolContext {
   resolvePrompt(projectId: string, promptId: string): Effect.Effect<{ project: PromptProject; prompt: DiscoveredPrompt }, ToolRefused>;
-  onMutation?(event: { taskId?: string | undefined; projectId: string; promptId: string; hash: string }): void;
+  /** A write reached the prompt file. hash is undefined when the file could not be read back after a failed render. */
+  onMutation?(event: { taskId?: string | undefined; projectId: string; promptId: string; hash: string | undefined }): void;
   onCheck?(event: { taskId?: string | undefined; projectId: string; promptId: string; hash: string; ok: boolean }): void;
   profileForTask?(taskId: string | undefined, fallback: PromptLintProfile): PromptLintProfile;
 }
@@ -175,6 +176,15 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
     ).pipe(Effect.mapError((error) => new ToolRefused({ detail: error.message })));
   });
 
+  /** The error answer of a failed write. A write that committed before it failed still counts as a change of the task. */
+  const writeFailure = Effect.fn("tools.writeFailure")(function* (failed: PromptStoreFailure, choice: Choice, taskId: string) {
+    if (failed.committed) {
+      const read = yield* attempt(() => choice.store.read(choice.prompt.target));
+      context.onMutation?.({ taskId, projectId: choice.projectId, promptId: choice.promptId, hash: read.ok ? read.hash : undefined });
+    }
+    return storeFailure(failed);
+  });
+
   /** The store calls this validator with the store lock held. It is the store's callback, so it runs its own Effect. */
   function mutationValidator(choice: Choice): PromptStoreValidator {
     return ({ document }) => Effect.runPromise(currentDeclarations(choice).pipe(Effect.map((declarations) => {
@@ -207,7 +217,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
         ops: parsed.ops as PromptEditOp[], expectedHash: args.expected_hash as string, source: "prompt-kit-mcp",
         validate: mutationValidator(choice),
       }));
-      if (!changed.ok) return storeFailure(changed);
+      if (!changed.ok) return yield* writeFailure(changed, choice, args.task_id as string);
       context.onMutation?.({ taskId: args.task_id as string, projectId: choice.projectId, promptId: choice.promptId, hash: changed.hash });
       return { ...changed, expected_hash: changed.hash, profile, findings: lintPrompt(changed.document, profile),
         validation: validatePrompt(changed.document, declared(choice.prompt.target.declaredVariables)),
@@ -221,7 +231,7 @@ export function createPromptTools(context: PromptToolContext): PromptTool[] {
         changeId: args.change_id as string, expectedHash: args.expected_hash as string, source: "prompt-kit-mcp",
         validate: mutationValidator(choice),
       }));
-      if (!undone.ok) return storeFailure(undone);
+      if (!undone.ok) return yield* writeFailure(undone, choice, args.task_id as string);
       context.onMutation?.({ taskId: args.task_id as string, projectId: choice.projectId, promptId: choice.promptId, hash: undone.hash });
       return { ...undone, expected_hash: undone.hash, profile,
         findings: lintPrompt(undone.document, profile), next: "Undo is saved. Run prompts_check for this revision." };
