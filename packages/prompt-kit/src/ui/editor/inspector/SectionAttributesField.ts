@@ -21,6 +21,8 @@ type UiRow = typeof UiRow.Type;
 
 const SectionAttributesFieldProps = Schema.Struct({
 	attrs: Schema.optional(PromptAttrsSchema),
+	/** Changes when the parent replaces the document with another version of it. */
+	documentVersion: Schema.optional(Schema.Number),
 });
 
 export const SectionAttributesFieldModel = Schema.Struct({
@@ -41,10 +43,13 @@ export const SectionAttributesFieldModel = Schema.Struct({
 });
 export type SectionAttributesFieldModel = typeof SectionAttributesFieldModel.Type;
 
+/** The document version that the rows showed when the user acted. Row ids can repeat in the next one. */
+const shownVersion = { documentVersion: Schema.optional(Schema.Number) };
+
 export const SectionAttributesFieldMessage = UiSchema.TaggedEnum({
-	UpdatedRowKey: { id: Schema.Number, value: Schema.String },
-	UpdatedRowValue: { id: Schema.Number, value: Schema.String },
-	ClickedRemove: { id: Schema.Number },
+	UpdatedRowKey: { id: Schema.Number, value: Schema.String, ...shownVersion },
+	UpdatedRowValue: { id: Schema.Number, value: Schema.String, ...shownVersion },
+	ClickedRemove: { id: Schema.Number, ...shownVersion },
 	ClickedAdd: {},
 });
 
@@ -125,17 +130,20 @@ const RowInput = <M>(
 export const SectionAttributesField = SectionAttributesFieldDef.make({
 	init: ($) => seeded($.props.attrs, 0),
 	update: {
-		UpdatedRowKey: ($, { id, value }) => {
+		UpdatedRowKey: ($, { id, value, documentVersion }) => {
+			if (documentVersion !== $.props.documentVersion) return $.model;
 			const model = current($.model, $.props.attrs);
 			const next = commit(model, replaceRow(model.rows, id, { key: sanitizeAttributeKey(value) }), model.nextId);
 			return $.set(next.model).emit(next.event);
 		},
-		UpdatedRowValue: ($, { id, value }) => {
+		UpdatedRowValue: ($, { id, value, documentVersion }) => {
+			if (documentVersion !== $.props.documentVersion) return $.model;
 			const model = current($.model, $.props.attrs);
 			const next = commit(model, replaceRow(model.rows, id, { value }), model.nextId);
 			return $.set(next.model).emit(next.event);
 		},
-		ClickedRemove: ($, { id }) => {
+		ClickedRemove: ($, { id, documentVersion }) => {
+			if (documentVersion !== $.props.documentVersion) return $.model;
 			const model = current($.model, $.props.attrs);
 			const next = commit(model, model.rows.filter((row) => row.id !== id), model.nextId);
 			return $.set(next.model).emit(next.event);
@@ -147,7 +155,8 @@ export const SectionAttributesField = SectionAttributesFieldDef.make({
 		},
 	},
 	view: (h, stored) => {
-		const model = current(stored, h.props.attrs);
+		const { attrs, documentVersion } = h.props;
+		const model = current(stored, attrs);
 		const duplicates = new Set(buildAttrs(model.rows, model.originals).duplicateRows);
 		return h.div.class("flex flex-col gap-1.5").children(
 			h.span
@@ -162,19 +171,19 @@ export const SectionAttributesField = SectionAttributesFieldDef.make({
 								placeholder: "name",
 								invalid: duplicates.has(index),
 								className: "shrink-0",
-								onChange: (value) => SectionAttributesFieldMessage.UpdatedRowKey({ id: row.id, value }),
+								onChange: (value) => SectionAttributesFieldMessage.UpdatedRowKey({ id: row.id, value, documentVersion }),
 							}).style({ width: "38%" }),
 							RowInput(h, {
 								value: row.value,
 								placeholder: "value",
 								invalid: false,
 								className: "min-w-0 flex-1",
-								onChange: (value) => SectionAttributesFieldMessage.UpdatedRowValue({ id: row.id, value }),
+								onChange: (value) => SectionAttributesFieldMessage.UpdatedRowValue({ id: row.id, value, documentVersion }),
 							}),
 							h.button
 								.attr("type", "button")
 								.attr("aria-label", "Remove attribute")
-								.on("click", SectionAttributesFieldMessage.ClickedRemove({ id: row.id }))
+								.on("click", SectionAttributesFieldMessage.ClickedRemove({ id: row.id, documentVersion }))
 								.class("flex h-7 w-6 shrink-0 items-center justify-center text-muted-foreground/60 outline-none hover:text-foreground focus-visible:text-foreground")
 								.children(Icon(h, "X", { className: "h-3 w-3" })),
 						),

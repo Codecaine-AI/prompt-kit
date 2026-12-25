@@ -117,6 +117,7 @@ export const PromptFlowInspector = PromptFlowInspectorDef.make({
 				h.div.class("flex flex-col gap-4").children(
 					NodeDetails(h, {
 						entry: selectedEntry,
+						documentVersion,
 						onField: (field, value) => PromptFlowInspectorMessage.UpdatedNodeField({ field, value, documentVersion }),
 						onAttrs: (attrs) => PromptFlowInspectorMessage.RequestedAttrsSectionAttributes({ attrs }),
 					}),

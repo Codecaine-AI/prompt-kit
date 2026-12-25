@@ -69,6 +69,7 @@ export const NodeDetails = <M>(
 	h: Html.H<M>,
 	options: {
 		readonly entry: PromptEditorTreeEntry;
+		readonly documentVersion: number | undefined;
 		readonly onField: (field: NodeField, value: string) => M;
 		readonly onAttrs: (attrs: PromptAttrs | undefined) => M;
 	},
@@ -89,7 +90,7 @@ export const NodeDetails = <M>(
 					text("name", "sectionName", node.tag),
 					SectionAttributesField(h, {
 						key: entry.id,
-						props: { attrs: node.attrs },
+						props: { attrs: node.attrs, documentVersion: options.documentVersion },
 						onEmit: { RequestedAttrs: ({ attrs }) => options.onAttrs(attrs) },
 					}),
 				],

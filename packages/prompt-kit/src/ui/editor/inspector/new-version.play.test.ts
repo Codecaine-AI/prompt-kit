@@ -85,6 +85,39 @@ it.layer(TestHost.layer(), { buildPerTest: true })("the details panel, when a ne
 			}),
 	);
 
+	it.effect.each([
+		{ control: "an attribute name", at: nameField, typed: "older" },
+		{ control: "an attribute value", at: valueField, typed: "older" },
+		{ control: "a removed attribute", at: Locator.attr("aria-label", "Remove attribute"), typed: undefined },
+	])("$control, used after a second new version, before the panel shows it, changes nothing", ({ at, typed }) =>
+		Effect.gen(function* () {
+			const play = yield* HtmlPlay.make(PromptFlowInspector, panel(section("s", { a: "one" }), 0));
+			play.root.setProps(panel(section("s", { a: "two" }), 1));
+			yield* play.expect(valueField).toHaveValue("two");
+			const node = play.root.get(at);
+			play.root.setProps(panel(section("s", { a: "three" }), 2));
+			if (typed === undefined) Locator.fire(node, "click", { x: 0, y: 0, shift: false });
+			else Locator.fire(node, "input", { value: typed });
+			yield* play.expect(valueField).toHaveValue("three");
+			assert.deepStrictEqual(play.root.emitted, []);
+			// The next key lands on the version that is shown.
+			yield* play.type(valueField, "mine");
+			assert.lengthOf(play.root.emitted, 1);
+			assert.deepStrictEqual(play.root.emitted[0]?.prompt.nodes, [section("s", { a: "mine" })]);
+		}),
+	);
+
+	it.effect("a row with no name yet stays when a new version leaves the attributes alone", () =>
+		Effect.gen(function* () {
+			const play = yield* HtmlPlay.make(PromptFlowInspector, panel(section("old", { a: "one" }), 0));
+			yield* play.click(Locator.text("Add attribute"));
+			yield* play.expect(nameField).toHaveCount(2);
+			play.root.setProps(panel(section("new", { a: "one" }), 1));
+			yield* play.expect(nth(input, 0)).toHaveValue("new");
+			yield* play.expect(nameField).toHaveCount(2);
+		}),
+	);
+
 	it.effect("a refused key leaves the field, and the next key lands", () =>
 		Effect.gen(function* () {
 			const node = (value: string): PromptBlockNode => ({ type: "field", id: "it", label: "Goal", value: [value] });
