@@ -21,8 +21,8 @@
 //      read `--ds-*` from @codecaine-ai/design-system's tokens.css, and
 //      colours resolve through its host-contract.css, so the editor follows
 //      the surrounding app's theme. A host loads both sheets.
-//   3. The `.prompt-editor-surface` rules — row zebra/rule striping and caret
-//      behaviour — which ship with the host's stylesheet.
+//   3. The `.prompt-editor-surface` rules — caret behaviour — which ship with
+//      the host's stylesheet.
 //
 // Values a host may want to drive at runtime (font size, line height, gutter
 // width, row shading) are read from `--prompt-editor-*` custom properties;
@@ -893,7 +893,6 @@ const SaveWhisper = PromptLabDef.fragment((h, lab: Lab) =>
 		pending: autosavePending(lab.model.autosave),
 		saving: lab.model.autosave.saving,
 		saveErrors: lab.model.saveErrors,
-		retryDisabled: lab.errorCount > 0,
 		onRetry: Message.ClickedRetrySave(),
 	}),
 );
@@ -973,7 +972,6 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 						...(model.selectedNodeId === null ? {} : { selectedNodeId: model.selectedNodeId }),
 						...(session !== undefined && staged.regions.length > 0 ? { stagedRegions: staged.regions } : {}),
 						...(inline.inserts.length > 0 ? { inlineInserts: inline.inserts } : {}),
-						centerContent: model.dockInMargin,
 						targeting: annotateActive,
 						hasLead: manifest !== undefined,
 					},
