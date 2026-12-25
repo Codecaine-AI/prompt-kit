@@ -1,5 +1,5 @@
 import type { PromptBlockNode, PromptDocument } from "../../../index";
-import { editableTextToInline, getPromptBlockNodeById } from "../model";
+import { editableTextToInline, getPromptBlockNodeById, keepInlineDetails } from "../model";
 import { insertPromptBlockNodeWithStep, type PromptStep } from "../transactions";
 import { matchAutoformatMarker } from "../buffer/autoformat";
 import { collectPromptIds } from "../../../document/nodes/ids";
@@ -37,7 +37,8 @@ export function autoformatParagraphLine(
 export function pasteParagraphLines(
 	prompt: PromptDocument, nodeId: string, value: string, caret: number,
 ): StructureStepResult | null {
-	if (getPromptBlockNodeById(prompt, nodeId)?.node.type !== "paragraph") return null;
+	const source = getPromptBlockNodeById(prompt, nodeId)?.node;
+	if (source?.type !== "paragraph") return null;
 	const blocks: PromptBlockNode[] = [];
 	let offset = 0;
 	let focusBlock = 0;
@@ -46,9 +47,13 @@ export function pasteParagraphLines(
 	let nestedFocusId: string | undefined;
 	const used = collectPromptIds(prompt);
 	const stack: PastedListStack = [];
-	for (const text of value.split("\n")) {
-		const marker = pastedListMarker(text);
-		const content = editableTextToInline(text.slice(marker?.length ?? 0));
+	const lines = value.split("\n");
+	const markers = lines.map(pastedListMarker);
+	const contents = keepInlineDetails(source.content, lines.map((text, index) =>
+		editableTextToInline(text.slice(markers[index]?.length ?? 0))));
+	for (const [index, text] of lines.entries()) {
+		const marker = markers[index];
+		const content = contents[index]!;
 		let itemIndex: number | undefined;
 		let listId: string | undefined;
 		if (marker) {

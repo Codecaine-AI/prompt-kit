@@ -276,6 +276,89 @@ export function editableTextToInline(text: string): PromptInline[] {
   return parts.length > 0 ? parts : [""];
 }
 
+/** The inline content of a row's edited `text`, which replaces `previous`. */
+export function reparseInline(previous: readonly PromptInline[], text: string): PromptInline[] {
+  return keepInlineDetails(previous, [editableTextToInline(text)])[0]!;
+}
+
+/**
+ * Gives freshly parsed variables and references what their `{{name}}` form does
+ * not show: the fallback, id and metadata of the token they had in `previous`.
+ * `runs` are the consecutive pieces the edited text was cut into. A token in
+ * the text the edit left alone (the common start and end) keeps its own node,
+ * so two of the same name never swap. Any other token takes the first unused
+ * one of the same type and name. Each old node is used at most once.
+ */
+export function keepInlineDetails(
+  previous: readonly PromptInline[],
+  runs: readonly PromptInline[][],
+): PromptInline[][] {
+  if (!previous.some(hasInlineDetails)) return [...runs];
+  const before = inlineToEditableText(previous);
+  const after = runs.map(inlineToEditableText).join("");
+  const shorter = Math.min(before.length, after.length);
+  let prefix = 0;
+  while (prefix < shorter && before[prefix] === after[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < shorter - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+
+  const unused = inlineTokens(previous);
+  const kept = new Map<PromptInline, PromptInline>();
+  const take = (token: InlineToken, matches: (old: InlineToken) => boolean) => {
+    const index = unused.findIndex((old) => old.key === token.key && matches(old));
+    if (index < 0) return false;
+    kept.set(token.part, unused.splice(index, 1)[0]!.part);
+    return true;
+  };
+  inlineTokens(runs.flat())
+    .filter((token) => !hasInlineDetails(token.part))
+    .filter((token) => {
+      const start =
+        token.end <= prefix
+          ? token.start
+          : token.start >= after.length - suffix
+            ? token.start + before.length - after.length
+            : undefined;
+      return !take(token, (old) => old.start === start);
+    })
+    .forEach((token) => take(token, () => true));
+  return runs.map((run) => run.map((part) => kept.get(part) ?? part));
+}
+
+interface InlineToken {
+  part: Exclude<PromptInline, string>;
+  key: string;
+  start: number;
+  end: number;
+}
+
+/** The variables and references of `content`, with their place in its editable text. */
+function inlineTokens(content: readonly PromptInline[]): InlineToken[] {
+  const tokens: InlineToken[] = [];
+  let start = 0;
+  for (const part of content) {
+    const text = inlineToEditableText([part]);
+    const end = start + text.length;
+    if (typeof part !== "string") tokens.push({ part, key: `${part.type} ${text}`, start, end });
+    start = end;
+  }
+  return tokens;
+}
+
+function hasInlineDetails(part: PromptInline): boolean {
+  if (typeof part === "string") return false;
+  return (
+    part.id !== undefined ||
+    part.metadata !== undefined ||
+    (part.type === "variable" && part.fallback !== undefined)
+  );
+}
+
 export function renamePromptNodeId(
   prompt: PromptDocument,
   id: string,
