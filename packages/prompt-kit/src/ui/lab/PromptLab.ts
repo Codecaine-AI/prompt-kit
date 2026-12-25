@@ -153,10 +153,16 @@ export const PromptLabMessage = UiSchema.TaggedEnum({
 		prompt: PromptDocument,
 		selectedNodeId: Schema.optional(Schema.String),
 		steps: Schema.optional(PromptSteps),
+		documentVersion: Schema.optional(Schema.Number),
 	},
 	RequestedSelectNodeEditor: { nodeId: Schema.optional(Schema.String) },
 	ChangedEditTargetEditor: { nodeId: Schema.optional(Schema.String) },
-	RequestedPromptChangeInspector: { prompt: PromptDocument, selectedNodeId: Schema.String, steps: PromptSteps },
+	RequestedPromptChangeInspector: {
+		prompt: PromptDocument,
+		selectedNodeId: Schema.String,
+		steps: PromptSteps,
+		documentVersion: Schema.optional(Schema.Number),
+	},
 	// Autosave.
 	CompletedWaitBeforeSave: { revision: Schema.Number, generation: Schema.Number },
 	SucceededSaveDraft: { revision: Schema.Number, generation: Schema.Number },
@@ -511,8 +517,15 @@ const draftChanged = (turn: Turn) => turn.emit(Events.ChangedDraft({ prompt: tur
 
 const commitChange = (
 	turn: Turn,
-	change: { readonly prompt: PromptDocumentType; readonly selectedNodeId?: string | undefined; readonly steps?: Steps | undefined },
+	change: {
+		readonly prompt: PromptDocumentType;
+		readonly selectedNodeId?: string | undefined;
+		readonly steps?: Steps | undefined;
+		readonly documentVersion?: number | undefined;
+	},
 ) => {
+	// An edit carries its whole document. One made on a replaced version would bring that version back.
+	if (change.documentVersion !== undefined && change.documentVersion !== turn.model.documentVersion) return;
 	const before = turn.model.history;
 	const history =
 		change.steps === undefined
@@ -1017,7 +1030,7 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 						hasLead: manifest !== undefined,
 					},
 					onEmit: {
-						RequestedPromptChange: (change) => Message.RequestedPromptChangeEditor(change),
+						RequestedPromptChange: (change) => Message.RequestedPromptChangeEditor({ ...change, documentVersion: model.documentVersion }),
 						RequestedSelectNode: ({ nodeId }) => Message.RequestedSelectNodeEditor({ nodeId }),
 						ChangedEditTarget: ({ nodeId }) => Message.ChangedEditTargetEditor({ nodeId }),
 					},
@@ -1213,7 +1226,10 @@ const NavigationZones = PromptLabDef.fragment((h, lab: Lab) => {
 				children: [
 					PromptFlowInspector(h, {
 						props: { prompt: lab.editor.prompt, model: lab.editor, selectedEntry: details },
-						onEmit: { RequestedPromptChange: (change) => Message.RequestedPromptChangeInspector(change) },
+						onEmit: {
+							RequestedPromptChange: (change) =>
+								Message.RequestedPromptChangeInspector({ ...change, documentVersion: lab.model.documentVersion }),
+						},
 					}),
 				],
 			}).key("details"),
@@ -1374,9 +1390,18 @@ export const PromptLabNoDeps = PromptLabDef.make({
 		return $.props.styleSettings === undefined ? $.set(model).run(ReadStyleSettings.make({})) : $.set(model);
 	},
 	update: ($, message) => {
-		const turn = new Turn($.model, $.props);
-		transition(turn, message);
-		followDraft(turn);
+		const play = (...messages: ReadonlyArray<PromptLabMessage>) => {
+			const turn = new Turn($.model, $.props);
+			for (const each of messages) transition(turn, each);
+			followDraft(turn);
+			return turn;
+		};
+		let turn = play(message);
+		// The host's hash can already be the new version's while the lab still holds
+		// the old text. What changes or saves the draft takes the new version first.
+		if ($.props.prompt !== $.model.source && (turn.model.history !== $.model.history || turn.model.autosave !== $.model.autosave)) {
+			turn = play(Message.ChangedPrompt(), message);
+		}
 		return (turn.model === $.model ? $ : $.set(turn.model)).run(...turn.commands).emit(...turn.events);
 	},
 	subscriptions: ({ model, props }) => {
