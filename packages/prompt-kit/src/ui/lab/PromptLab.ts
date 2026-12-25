@@ -90,7 +90,7 @@ import { FadeInView } from "./glass/FadeInView";
 import { DOCK_DEFAULT_WIDTH, GlassPanel, LabPanelTab } from "./glass/GlassPanel";
 import { RailButton } from "./glass/RailButton";
 import { LabView, PanelFixtureList, PanelOutlineList, PanelZone } from "./glass/zones";
-import { initialLabModel, labOf, promptFingerprint, PromptLabModel, PromptLabProps, type Lab } from "./lab-model";
+import { initialLabModel, labOf, promptFingerprint, PromptLabModel, PromptLabProps, sessionEpochOf, type Lab } from "./lab-model";
 import { ConfigSurface } from "./page/ConfigSurface";
 import { ContextSurface } from "./page/ContextSurface";
 import { FixtureSelect } from "./page/FixtureSelect";
@@ -138,6 +138,7 @@ export const PromptLabMessage = UiSchema.TaggedEnum({
 	LeftSystemView: {},
 	LostRevisions: {},
 	DrainedQueue: {},
+	EndedSession: {},
 	ChangedAnnotations: { annotations: PromptAnnotationsDocument },
 	ChangedMotionPreference: { reduced: Schema.Boolean },
 	CompletedReadStyleSettings: { settings: PromptStyleSettingsSchema },
@@ -458,7 +459,7 @@ const selectNode = (turn: Turn, nodeId: string | undefined) => {
 
 const clearAnnotationSelection = (turn: Turn) =>
 	// Cancelling an edit of a queued note leaves the note as it was.
-	turn.set({ annotationTarget: null, selectedNodeId: null, editingRequestAlias: null });
+	turn.set({ annotationTarget: null, selectedNodeId: null, editingRequestAlias: null, editingRunId: null });
 
 const showView = (turn: Turn, view: LabView) => turn.set({ view }).emit(Events.RequestedView({ view }));
 
@@ -509,11 +510,11 @@ type Steps = typeof PromptSteps.Type;
 /** Files one note. With a session it goes to the host; without one it lands in the annotation store. */
 const fileNote = (turn: Turn, body: string, disposition: typeof RequestDisposition.Type) => {
 	const session = turn.props.session;
-	const editing = turn.model.editingRequestAlias;
+	const editing = turn.model.editingRunId;
 	if (editing !== null) {
 		// Editing a queued note: refile it with the original's target and
 		// disposition, then dismiss the original. The host sees a replace.
-		const original = session?.requests.find((request) => request.alias === editing);
+		const original = session?.requests.find((request) => requestRunId(request) === editing);
 		if (session !== undefined && original !== undefined) {
 			const dismiss = requestRunId(original);
 			if (session.canFileRequest === true) {
@@ -588,6 +589,10 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		// Every queued request has a staged proposal, or left the queue: the run is over.
 		DrainedQueue: () => {
 			turn.set({ applyingQueue: false });
+		},
+		// The session ended, or never started, with notes still open: nothing runs them now.
+		EndedSession: () => {
+			turn.set({ applyingQueue: false, sessionEpoch: sessionEpochOf(turn.props) });
 		},
 		ChangedAnnotations: ({ annotations }) => {
 			turn.set({ annotations });
@@ -731,7 +736,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			turn.set({ selectedNodeId: nodeId });
 			const request = turn.lab.requests.find((candidate) => requestRunId(candidate) === threadKey);
 			if (request !== undefined && request.target !== null) {
-				turn.set({ annotationTarget: request.target, editingRequestAlias: request.alias });
+				turn.set({ annotationTarget: request.target, editingRequestAlias: request.alias, editingRunId: requestRunId(request) });
 			}
 		},
 		RequestedHighlightMarginRail: ({ nodeId }) => {
@@ -905,7 +910,7 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 		editorSlots[insert.slot] =
 			insert.kind === "thread"
 				? InlineThreadBar(h, {
-						key: insert.request.alias,
+						key: `${model.sessionEpoch}:${insert.request.alias}`,
 						props: { alias: insert.request.alias, author: insert.request.author, message: insert.message },
 						onEmit: {
 							RequestedReply: ({ body }) => Message.RequestedReplyThreadBar({ alias: insert.request.alias, body }),
@@ -913,7 +918,7 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 					})
 				: InlineComposer(h, {
 						// A new composer per edited note, so its prefill lands.
-						key: model.editingRequestAlias ?? "new",
+						key: model.editingRunId ?? "new",
 						props: {
 							documentTarget: insert.documentTarget,
 							...(insert.initialValue === undefined ? {} : { initialValue: insert.initialValue }),
@@ -1032,6 +1037,7 @@ const AnnotateWorkspace = PromptLabDef.fragment((h, lab: Lab) => {
 					props: {
 						queue: lab.requestQueue,
 						applying: model.applyingQueue,
+						sessionEpoch: sessionEpochOf(props),
 						...(session.undoableAlias === undefined ? {} : { undoableAlias: session.undoableAlias }),
 						canFileGlobal: true,
 						canDismiss: session.canDismissRequest === true,
@@ -1342,6 +1348,7 @@ export const PromptLabNoDeps = PromptLabDef.make({
 			model.applyingQueue &&
 				lab.requestQueue.activeAlias === null &&
 				Subscription.make("drained-queue", Stream.succeed(Message.DrainedQueue())),
+			sessionEpochOf(props) !== model.sessionEpoch && Subscription.make("ended-session", Stream.succeed(Message.EndedSession())),
 			Subscription.make("annotations", props.annotationsEpoch ?? 0, () => annotationChanges),
 			HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
 				Message.ChangedMotionPreference({ reduced }),

@@ -147,4 +147,17 @@ describe("PanelQueue", () => {
 				.expect(Locator.attr("data-prompt-session-record", "R2")).toHaveAttribute("id", "annotation:ann-R2");
 			assert.deepStrictEqual(checkPlaceIds(s.root as PlaceTestElement), []);
 		}));
+
+	it.effect("a reply typed for a request of one session does not show at the same alias of the next", () =>
+		Effect.gen(function* () {
+			const waiting = { queue: queueOf([request("R1", { status: "waiting" })]), applying: false, canReply: true, canFileGlobal: true };
+			const reply = Locator.attr("aria-label", "Reply to unblock R1");
+			const note = Locator.attr("aria-label", "Message the whole prompt");
+			const s = yield* HtmlScene.make(PanelQueue, { ...waiting, sessionEpoch: 0 });
+			s.type(reply, "For the first session").type(note, "A note for the document");
+			s.props({ ...waiting, sessionEpoch: 1 });
+			s.expect(reply).toHaveValue("").expect(note).toHaveValue("A note for the document");
+			s.type(reply, "For the second").keydown(reply, "Enter");
+			s.emitted(PanelQueueEvents.RequestedReply({ alias: "R1", body: "For the second" }));
+		}));
 });

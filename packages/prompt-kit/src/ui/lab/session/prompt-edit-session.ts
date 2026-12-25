@@ -128,6 +128,8 @@ export interface PromptEditSession {
 	onAccept?: ((alias: string) => void | Promise<void>) | undefined;
 	onReject?: ((alias: string, note?: string) => void | Promise<void>) | undefined;
 	onUndo?: ((alias: string) => void | Promise<void>) | undefined;
+	/** Changes when a session ends or fails to start (PromptLabSession.sessionEpoch). */
+	sessionEpoch?: number | undefined;
 	onAcceptAll?: (() => void | Promise<void>) | undefined;
 	onDiscardDraft?: (() => void | Promise<void>) | undefined;
 	onReplyToRequest?: ((alias: string, body: string) => void | Promise<void>) | undefined;

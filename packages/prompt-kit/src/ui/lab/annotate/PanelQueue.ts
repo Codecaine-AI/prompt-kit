@@ -52,12 +52,14 @@ const PanelQueueProps = Schema.Struct({
 	canUndo: Schema.optionalKey(Schema.Boolean),
 	/** Human-readable label per target node id (outline section name); the raw id is the fallback. */
 	targetLabels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+	/** The host's session epoch: the next session uses the same aliases for other requests. */
+	sessionEpoch: Schema.optionalKey(Schema.Number),
 });
 
 export const PanelQueueModel = Schema.Struct({
 	/** The document-note input's text. */
 	docDraft: Schema.String,
-	/** Each waiting card's reply input text, by alias. */
+	/** Each waiting card's reply input text, by session epoch and alias (replyKey). */
 	replyDrafts: Schema.Record(Schema.String, Schema.String),
 });
 export type PanelQueueModel = typeof PanelQueueModel.Type;
@@ -139,18 +141,18 @@ export const PanelQueue = PanelQueueDef.make({
 		ClickedRow: ($, { nodeId }) => $.emit(PanelQueueEvents.RequestedFocusTarget({ nodeId })),
 		ClickedRecord: ($, { nodeId }) => $.emit(PanelQueueEvents.RequestedFocusTarget({ nodeId })),
 		ClickedDismiss: ($, { runId }) => $.emit(PanelQueueEvents.RequestedDismiss({ runId })),
-		UpdatedReply: ($, { alias, body }) => $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [alias]: body }) }),
+		UpdatedReply: ($, { alias, body }) => $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [replyKey($.props, alias)]: body }) }),
 		PressedEnterInReply: ($, { alias }) => {
 			const body = replyBody($.model, $.props, alias);
 			return body === undefined
 				? $.model
-				: $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [alias]: "" }) }).emit(PanelQueueEvents.RequestedReply({ alias, body }));
+				: $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [replyKey($.props, alias)]: "" }) }).emit(PanelQueueEvents.RequestedReply({ alias, body }));
 		},
 		ClickedReply: ($, { alias }) => {
 			const body = replyBody($.model, $.props, alias);
 			return body === undefined
 				? $.model
-				: $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [alias]: "" }) }).emit(PanelQueueEvents.RequestedReply({ alias, body }));
+				: $.evolve({ replyDrafts: (drafts) => ({ ...drafts, [replyKey($.props, alias)]: "" }) }).emit(PanelQueueEvents.RequestedReply({ alias, body }));
 		},
 		ClickedUndo: ($, { alias }) => $.emit(PanelQueueEvents.RequestedUndo({ alias })),
 	},
@@ -231,9 +233,12 @@ export const PanelQueue = PanelQueueDef.make({
 
 type Props = typeof PanelQueueProps.Type;
 
+/** Where a card's typed reply is kept. */
+const replyKey = (props: Props, alias: string): string => `${props.sessionEpoch ?? 0}:${alias}`;
+
 /** The trimmed reply a waiting card would send, or nothing. */
 const replyBody = (model: PanelQueueModel, props: Props, alias: string) => {
-	const body = (model.replyDrafts[alias] ?? "").trim();
+	const body = (model.replyDrafts[replyKey(props, alias)] ?? "").trim();
 	return body.length === 0 || props.canReply !== true ? undefined : body;
 };
 
@@ -359,7 +364,7 @@ const QueueRow = (
 						.class(
 							"min-w-0 flex-1 rounded-[var(--ds-radius-base)] border border-border bg-background px-2 py-1 text-[length:var(--ds-font-size-ui-xs)] outline-none focus:border-[color:var(--ds-color-status-warning-line)]",
 						)
-						.value(model.replyDrafts[request.alias] ?? "")
+						.value(model.replyDrafts[replyKey(props, request.alias)] ?? "")
 						.on("input", ({ value }) => PanelQueueMessage.UpdatedReply({ alias: request.alias, body: value }))
 						.on(
 							"keydown",
