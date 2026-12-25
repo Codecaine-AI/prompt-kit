@@ -53,7 +53,8 @@ export interface XmlLine {
 	 * Whether clicking the line's text region should open an inline text editor
 	 * for this node: the primary content line of a leaf node, and a section's
 	 * open tag (whose editable value is the bare tag name). Close tags, fences
-	 * and gaps are structural.
+	 * and gaps are structural. A block nested in a list item has no inline
+	 * editor, so its rows are never editable. Only the items of nested lists are.
 	 */
 	editable: boolean;
 	/** For list nodes: which item this line renders (0-based). */
@@ -80,6 +81,8 @@ export interface XmlLine {
 interface Cursor {
 	depth: number;
 	listDepth?: number | undefined;
+	/** Inside a non-list block of a list item. */
+	readOnly?: boolean | undefined;
 	ctx: XmlMarkdownRenderContext;
 	lines: XmlLine[];
 }
@@ -246,7 +249,11 @@ function emitNodes(
 	let first = true;
 	for (const node of nodes) {
 		const before = cursor.lines.length;
+		const readOnly = cursor.readOnly;
+		const isList = node.type === "bulletList" || node.type === "orderedList";
+		cursor.readOnly = readOnly || ((cursor.listDepth ?? 0) > 0 && !isList);
 		emitNode(node, level, cursor, parentNodeId);
+		cursor.readOnly = readOnly;
 		const produced = cursor.lines.length > before;
 		if (!produced) continue; // renderNodes filters empty renders
 		if (!first) {
@@ -516,7 +523,11 @@ function pushLine(
 	cursor: Cursor,
 	line: Omit<XmlLine, "nodeId">,
 ): void {
-	cursor.lines.push({ ...line, nodeId: requireId(line.node) });
+	cursor.lines.push({
+		...line,
+		editable: line.editable && !cursor.readOnly,
+		nodeId: requireId(line.node),
+	});
 }
 
 function requireId(node: PromptBlockNode): string {
