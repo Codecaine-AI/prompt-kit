@@ -507,14 +507,18 @@ const commitChange = (
 };
 type Steps = typeof PromptSteps.Type;
 
+/** One composer per edited note, and one for new notes. */
+const composerKey = (model: PromptLabModel): string => model.editingRunId ?? "new";
+
 /** Files one note. With a session it goes to the host; without one it lands in the annotation store. */
 const fileNote = (turn: Turn, body: string, disposition: typeof RequestDisposition.Type) => {
 	const session = turn.props.session;
 	const editing = turn.model.editingRunId;
-	if (editing !== null) {
+	const original = editing === null ? undefined : session?.requests.find((request) => requestRunId(request) === editing);
+	// An edited note whose request is gone is filed below as a new note: its text is never dropped.
+	if (editing !== null && (session === undefined || original !== undefined)) {
 		// Editing a queued note: refile it with the original's target and
 		// disposition, then dismiss the original. The host sees a replace.
-		const original = session?.requests.find((request) => requestRunId(request) === editing);
 		if (session !== undefined && original !== undefined) {
 			const dismiss = requestRunId(original);
 			if (session.canFileRequest === true) {
@@ -638,7 +642,9 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			turn.set({ caretNodeId: nodeId ?? null });
 		},
 		CompletedWaitBeforeSave: ({ revision, generation }) => {
-			if (generation === turn.model.autosave.generation) turn.autosave(autosaveWaited(turn.model.autosave, revision));
+			if (generation !== turn.model.autosave.generation) return;
+			// The host can stop saving while an edit waits.
+			turn.autosave(turn.props.canSave === true ? autosaveWaited(turn.model.autosave, revision) : cancelAutosave(turn.model.autosave));
 		},
 		SucceededSaveDraft: ({ revision, generation }) => {
 			if (generation !== turn.model.autosave.generation) return;
@@ -916,18 +922,23 @@ const SystemSurface = PromptLabDef.fragment((h, lab: Lab) => {
 							RequestedReply: ({ body }) => Message.RequestedReplyThreadBar({ alias: insert.request.alias, body }),
 						},
 					})
-				: InlineComposer(h, {
-						// A new composer per edited note, so its prefill lands.
-						key: model.editingRunId ?? "new",
-						props: {
-							documentTarget: insert.documentTarget,
-							...(insert.initialValue === undefined ? {} : { initialValue: insert.initialValue }),
-						},
-						onEmit: {
-							RequestedFile: ({ body, disposition }) => Message.RequestedFileComposer({ body, disposition }),
-							RequestedCancel: () => Message.RequestedCancelComposer(),
-						},
-					});
+				: // Kept while its note is open: a waiting row above it moves the composer to another slot.
+					h.keepAlive(
+						({ key, model: lab }) => lab.annotationTarget !== null && key === composerKey(lab),
+						(s) =>
+							InlineComposer(s, {
+								// A new composer per edited note, so its prefill lands.
+								key: composerKey(model),
+								props: {
+									documentTarget: insert.documentTarget,
+									...(insert.initialValue === undefined ? {} : { initialValue: insert.initialValue }),
+								},
+								onEmit: {
+									RequestedFile: ({ body, disposition }) => Message.RequestedFileComposer({ body, disposition }),
+									RequestedCancel: () => Message.RequestedCancelComposer(),
+								},
+							}),
+					);
 	}
 	for (const { slot, proposal, author } of staged.bars) {
 		editorSlots[slot] = ProposalActionBar(h, {

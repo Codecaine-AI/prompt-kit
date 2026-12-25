@@ -94,7 +94,8 @@ export const PromptLabSession = Schema.Struct({
 	/**
 	 * Changes when a session of the host ends, or fails to start: the lab then
 	 * drops what belonged to it, a running queue and the typed replies. A host
-	 * that keeps the lab mounted across sessions gives it.
+	 * that keeps the lab mounted across sessions gives it, and never gives the
+	 * same number twice.
 	 */
 	sessionEpoch: Schema.optionalKey(Schema.Number),
 });

@@ -256,6 +256,16 @@ describe("PromptLab: the host's document", () => {
 		nodes: [{ type: "paragraph", id: "intro", content: ["A new document."] }],
 	};
 
+	it.effect("an edit that waits for its save is not saved once the host stops saving", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(PromptLabNoDeps, saving);
+			s.send(edit(s.model.history.present, "outro", "Changed."));
+			s.emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+			const { revision, generation } = s.model.autosave;
+			s.keepPending(WaitBeforeSave).props({ ...saving, canSave: false });
+			s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectNone();
+		}));
+
 	it.effect("the prompt Subscription is listed only while the host's document is not the one the draft started from", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(PromptLabNoDeps, base);
@@ -657,6 +667,21 @@ describe("PromptLab: annotate mode and the queue", () => {
 			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-2", filing, dismiss: "annotation-R2" }))
 				.emitted(Events.RequestedFileRequest({ annotationId: "minted-2", ...filing }))
 				.emitted(Events.RequestedDismissRequest({ annotationId: "annotation-R2" }));
+		}));
+
+	it.effect("an edited note whose request is gone is filed as a new note, never dropped", () =>
+		Effect.gen(function* () {
+			const note = request("R1", { target: nodeTarget("outro") });
+			const s = yield* annotating({ ...base, session: session([note], { canFileRequest: true }) });
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			s.props({ ...base, session: session([], { canFileRequest: true }) });
+			s.send(Message.RequestedFileComposer({ body: "note R1, reworded", disposition: "batch" })).expectExact(MintAnnotationId);
+			const args = s.pending[0]?.command.args as { filing: { body: string; target: { nodeId: string } }; dismiss: string | null };
+			assert.strictEqual(args.filing.body, "note R1, reworded");
+			assert.strictEqual(args.filing.target.nodeId, "outro");
+			assert.isNull(args.dismiss);
+			assert.isNull(s.model.annotationTarget);
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-3", filing: { disposition: "batch", target: args.filing.target as PromptAnnotationTarget, body: "note R1, reworded" }, dismiss: null })).emitted(Events.RequestedFileRequest({ annotationId: "minted-3", disposition: "batch", target: args.filing.target as PromptAnnotationTarget, body: "note R1, reworded" }));
 		}));
 
 	it.effect("a queue card selects its node, scrolls to its first row and lights its block; session actions go to the host", () =>
