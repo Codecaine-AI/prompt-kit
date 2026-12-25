@@ -140,6 +140,8 @@ export const PromptLabModel = Schema.Struct({
 	 */
 	caretNodeId: Schema.NullOr(Schema.String),
 	autosave: AutosaveState,
+	/** The draft of the last save sent. It is in flight while `autosave.saving`. */
+	sentDraft: Schema.NullOr(PromptDocument),
 	saveErrors: Schema.Array(Schema.String),
 	/** The lab's own view, used while the host controls none. */
 	view: LabView,
@@ -186,6 +188,7 @@ export const initialLabModel = (props: PromptLabProps): PromptLabModel => ({
 	selectedNodeId: null,
 	caretNodeId: null,
 	autosave: idleAutosave(0),
+	sentDraft: null,
 	saveErrors: [],
 	view: "system",
 	mode: "edit",

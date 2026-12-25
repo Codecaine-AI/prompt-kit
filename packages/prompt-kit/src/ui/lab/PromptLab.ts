@@ -76,7 +76,6 @@ import { RightMarginRail } from "./annotate/RightMarginRail";
 import {
 	AUTOSAVE_DELAY_MS,
 	autosavePending,
-	autosaveSettled,
 	autosaveWaited,
 	cancelAutosave,
 	finishAutosave,
@@ -436,7 +435,10 @@ class Turn {
 		this.set({ autosave: step.state });
 		const { revision, generation } = step.state;
 		if (step.work === "Wait") this.run(WaitBeforeSave.make({ revision, generation }));
-		if (step.work === "Save") this.run(SaveDraft.make({ prompt: this.model.history.present, revision, generation }));
+		if (step.work === "Save") {
+			const prompt = this.model.history.present;
+			this.set({ sentDraft: prompt }).run(SaveDraft.make({ prompt, revision, generation }));
+		}
 		return this;
 	}
 }
@@ -644,11 +646,12 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 		CompletedWaitBeforeSave: ({ revision, generation }) => {
 			if (generation === turn.model.autosave.generation) turn.autosave(autosaveWaited(turn.model.autosave, revision));
 		},
-		SucceededSaveDraft: ({ revision, generation }) => {
+		SucceededSaveDraft: ({ generation }) => {
 			if (generation !== turn.model.autosave.generation) return;
 			turn.set({ saveErrors: [] });
-			// The saved draft is still the draft: it becomes the baseline. Undo history survives.
-			if (autosaveSettled(turn.model.autosave, revision).isLatest) turn.set({ history: markDraftSaved(turn.model.history) });
+			// The host holds the draft that was sent, also when the lab's draft moved on since.
+			turn.set({ history: markDraftSaved(turn.model.history, turn.model.sentDraft ?? undefined) });
+			if (!isDraftDirty(turn.model.history)) turn.autosave(cancelAutosave(turn.model.autosave));
 			turn.autosave(finishAutosave(turn.model.autosave));
 		},
 		FailedSaveDraft: ({ generation, errors }) => {
@@ -811,9 +814,12 @@ const followDraft = (turn: Turn) => {
 	const before = turn.before.history;
 	const after = turn.model.history;
 	if (turn.props.canSave !== true) return;
-	if (after.present === before.present && after.savedCanonical === before.savedCanonical) return;
-	const eligible = isDraftDirty(after) && turn.lab.errorCount === 0;
-	turn.autosave(eligible ? scheduleAutosave(turn.model.autosave) : cancelAutosave(turn.model.autosave));
+	const { autosave } = turn.model;
+	const edited = after.present !== before.present;
+	if (!edited && after.savedCanonical === before.savedCanonical) return;
+	if (!isDraftDirty(after) || turn.lab.errorCount > 0) turn.autosave(cancelAutosave(autosave));
+	// A save that ended moved only the baseline: the work queued for this draft goes on.
+	else if (edited || !(autosave.saving || autosavePending(autosave))) turn.autosave(scheduleAutosave(autosave));
 };
 
 // ---------------------------------------------------------------------------

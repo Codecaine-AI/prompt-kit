@@ -61,6 +61,25 @@ const edit = (from: PromptDocument, id: string, text: string) => {
 	return Message.RequestedPromptChangeEditor({ prompt: result.prompt, steps: [result.step] });
 };
 
+/** A lab whose save of the edit "First." is in flight. */
+const savingFirst = Effect.gen(function* () {
+	const s = yield* Story.make(PromptLabNoDeps, saving);
+	const original = s.model.history.present;
+	s.send(edit(original, "intro", "First."));
+	const sent = s.model.history.present;
+	s.emitted(Events.ChangedDraft({ prompt: sent }));
+	const { revision, generation } = s.model.autosave;
+	s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).keepPending(SaveDraft);
+	const press = (shortcut: "Undo" | "Redo") => {
+		s.send(Message.PressedShortcut({ shortcut })).emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+	};
+	const waited = () => {
+		const now = s.model.autosave;
+		s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision: now.revision, generation: now.generation }));
+	};
+	return { s, original, sent, press, waited, succeeded: Message.SucceededSaveDraft({ revision, generation }), revision, generation };
+});
+
 const textOf = (document: PromptDocument, id: string): string => JSON.stringify(document).split(`"id":"${id}"`)[1] ?? "";
 
 const nodeTarget = (nodeId: string): PromptAnnotationTarget => ({ kind: "prompt-node", docId: prompt.id, nodeId });
@@ -175,6 +194,44 @@ describe("PromptLab: the draft and autosave", () => {
 			assert.strictEqual((s.pending[0]?.command.args as { prompt: PromptDocument }).prompt, second);
 			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision: later.revision, generation: later.generation }));
 			assert.isFalse(labOf(s.model, saving).dirty);
+		}));
+
+	it.effect("an undo during a save leaves the draft dirty against what was sent, and the undone draft saves next", () =>
+		Effect.gen(function* () {
+			const { s, original, press, waited, succeeded } = yield* savingFirst;
+			press("Undo");
+			s.resolve(SaveDraft, succeeded);
+			assert.isTrue(labOf(s.model, saving).dirty);
+			s.expectExact(WaitBeforeSave);
+			waited();
+			s.expectExact(SaveDraft);
+			assert.deepStrictEqual((s.pending[0]?.command.args as { prompt: PromptDocument }).prompt, original);
+			const { revision, generation } = s.model.autosave;
+			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation })).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+		}));
+
+	it.effect("an undo and a redo during a save end on the draft that was sent: nothing more saves", () =>
+		Effect.gen(function* () {
+			const { s, press, waited, succeeded } = yield* savingFirst;
+			press("Undo");
+			press("Redo");
+			waited();
+			assert.isTrue(s.model.autosave.trailing);
+			s.resolve(SaveDraft, succeeded).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.isUndefined(labOf(s.model, saving).promptStatus);
+		}));
+
+	it.effect("a save that ends while a newer edit waits keeps that one wait", () =>
+		Effect.gen(function* () {
+			const { s, succeeded } = yield* savingFirst;
+			s.send(edit(s.model.history.present, "intro", "Second."));
+			s.emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+			const { revision, generation } = s.model.autosave;
+			s.keepPending(WaitBeforeSave).resolve(SaveDraft, succeeded).expectExact(WaitBeforeSave);
+			s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectExact(SaveDraft);
+			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation })).expectNone();
 		}));
 
 	it.effect("a draft with a validation error is not saved until it is valid again", () =>

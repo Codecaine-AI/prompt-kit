@@ -137,8 +137,8 @@ export const redoDraft = (history: DraftHistory): DraftHistory => {
 /** True when the draft differs from the saved baseline. */
 export const isDraftDirty = (history: DraftHistory): boolean => canonicalOf(history.present) !== history.savedCanonical;
 
-/** Moves the saved baseline to the current draft. Undo history survives. */
-export const markDraftSaved = (history: DraftHistory): DraftHistory => {
-	const savedCanonical = canonicalOf(history.present);
+/** Moves the saved baseline to `saved`, by default the current draft. Undo history survives. */
+export const markDraftSaved = (history: DraftHistory, saved: PromptDocumentType = history.present): DraftHistory => {
+	const savedCanonical = canonicalOf(saved);
 	return savedCanonical === history.savedCanonical ? history : { ...history, savedCanonical };
 };
