@@ -72,6 +72,7 @@ import {
 	pressedItemHandle,
 	pressedSurface,
 	recoverEditTarget,
+	replacedDocument,
 	releasedPress,
 	swallowedClick,
 	Transition,
@@ -162,6 +163,12 @@ export const PromptFlowXmlProps = Schema.Struct({
 	targeting: Schema.optional(Schema.Boolean),
 	/** True when the parent fills the `lead` slot: the surface then draws the lead wrapper. */
 	hasLead: Schema.optional(Schema.Boolean),
+	/**
+	 * Changes when the parent replaces the document with another version of it.
+	 * That ends the edit session: its row may be gone, or be another item's now.
+	 * An undo is no replacement: it keeps the number, and the caret recovers.
+	 */
+	documentVersion: Schema.optional(Schema.Number),
 });
 export type PromptFlowXmlProps = typeof PromptFlowXmlProps.Type;
 
@@ -173,6 +180,14 @@ const EditTargetState = Schema.Struct({
 	/** Grows with every placement: it keys the editor, so each move re-seats the caret once. */
 	seq: Schema.Number,
 });
+
+/** The line a press hit. Its row number can be out of date when the press is handled: the blur that came with it can drop rows. */
+export const PressedLine = Schema.Struct({
+	nodeId: Schema.String,
+	itemId: Schema.optional(Schema.String),
+	role: Schema.String,
+});
+export type PressedLine = typeof PressedLine.Type;
 
 /** The plain press on the rows: an object-selection drag, or a move of the structural selection. */
 const PressGesture = Schema.Union([
@@ -187,6 +202,8 @@ const PressGesture = Schema.Union([
 ]);
 
 export const PromptFlowXmlModel = Schema.Struct({
+	/** The parent's document version (`documentVersion`) that the edit session belongs to. */
+	documentVersion: Schema.optional(Schema.Number),
 	editTarget: Schema.NullOr(EditTargetState),
 	editSeq: Schema.Number,
 	/** The live caret as the last `input` or claimed key reported it: what caret recovery remembers. */
@@ -216,6 +233,8 @@ export const PromptFlowXmlModel = Schema.Struct({
 		}),
 	),
 	structuralSelection: Schema.NullOr(StructuralSelection),
+	/** The ids of the units that `structuralSelection` holds: they find the run again when the document changes. */
+	structuralUnitIds: Schema.Array(Schema.String),
 	/** The item a future shift-click extends from. */
 	itemAnchor: Schema.NullOr(Schema.Struct({ listId: Schema.String, index: Schema.Number })),
 	/** A clicked writing position: local until its first edit. */
@@ -296,6 +315,7 @@ export const PromptFlowXmlMessage = UiSchema.TaggedEnum({
 		editor: Schema.NullOr(Schema.Struct({ value: Schema.String, start: Schema.Number, end: Schema.Number })),
 	},
 	LostEditTarget: {},
+	ReplacedDocument: {},
 	// The slash menu.
 	PickedSlashCommand: { commandId: Schema.Literals(["text", "section", "bullets", "steps", "code"]) },
 	RequestedSlashIndex: { index: Schema.Number },
@@ -326,7 +346,7 @@ export const PromptFlowXmlMessage = UiSchema.TaggedEnum({
 		editable: Schema.Boolean,
 	},
 	// TrackPress.
-	PressedSurface: { row: Schema.NullOr(Schema.Number), ...Point },
+	PressedSurface: { row: Schema.NullOr(Schema.Number), line: Schema.optional(PressedLine), ...Point },
 	MovedPress: { row: Schema.Number, clampedRow: Schema.Number, ...Point },
 	ReleasedPress: {
 		selection: Schema.NullOr(Schema.Struct({ row: Schema.Number, from: Schema.Number, to: Schema.Number })),
@@ -455,7 +475,7 @@ const toCommand = (request: CommandRequest) => {
 /** What `TrackPress` reports. */
 export const PressFact = UiSchema.TaggedEnum({
 	/** A press inside the rows. `row` null: it arms nothing (a modifier, chrome, host targeting, no row). */
-	Pressed: { row: Schema.NullOr(Schema.Number), x: Schema.Number, y: Schema.Number },
+	Pressed: { row: Schema.NullOr(Schema.Number), line: Schema.optional(PressedLine), x: Schema.Number, y: Schema.Number },
 	/** The pointer moved while the press is down: the row under it, and the row clamped into the document. */
 	Moved: { row: Schema.Number, clampedRow: Schema.Number, x: Schema.Number, y: Schema.Number },
 	/**
@@ -653,7 +673,15 @@ export const TrackPress = Mount.makeStream(
 						send(PressFact.Pressed({ row: null, x: event.clientX, y: event.clientY }));
 						return;
 					}
-					send(PressFact.Pressed({ row, x: event.clientX, y: event.clientY }));
+					const line = derivePrompt(args.prompt).lines[row];
+					send(
+						PressFact.Pressed({
+							row,
+							line: line && { nodeId: line.nodeId, itemId: line.itemId, role: line.role },
+							x: event.clientX,
+							y: event.clientY,
+						}),
+					);
 					track();
 				};
 				yield* Effect.acquireRelease(
@@ -676,7 +704,7 @@ export const TrackPress = Mount.makeStream(
 const pressMessage = (fact: PressFact): PromptFlowXmlMessage => {
 	switch (fact._tag) {
 		case "Pressed":
-			return Message.PressedSurface({ row: fact.row, x: fact.x, y: fact.y });
+			return Message.PressedSurface({ row: fact.row, line: fact.line, x: fact.x, y: fact.y });
 		case "Moved":
 			return Message.MovedPress({ row: fact.row, clampedRow: fact.clampedRow, x: fact.x, y: fact.y });
 		case "Released":
@@ -714,7 +742,8 @@ const PromptFlowXmlDef = Html.component({
 	restore: false,
 });
 
-const init = (): PromptFlowXmlModel => ({
+const init = ({ props }: { readonly props: PromptFlowXmlProps }): PromptFlowXmlModel => ({
+	documentVersion: props.documentVersion,
 	editTarget: null,
 	editSeq: 0,
 	lastCaret: null,
@@ -727,6 +756,7 @@ const init = (): PromptFlowXmlModel => ({
 	itemMenu: null,
 	slash: null,
 	structuralSelection: null,
+	structuralUnitIds: [],
 	itemAnchor: null,
 	pendingInsertion: null,
 	undoMarker: null,
@@ -909,7 +939,7 @@ const Rows = PromptFlowXmlDef.fragment((h, model: PromptFlowXmlModel, surface: S
 	const dragRange = model.drag?.rowRange;
 	const flashRange = flashRangeOf(surface);
 	const editTarget = model.editTarget;
-	const slash = model.slash;
+	const slash = surface.slash;
 	const slashCommand = slash === null ? undefined : selectedSlashCommand(slash);
 	const pressBar = surface.pending !== null ? Message.PressedStagedBar() : undefined;
 	return lines.flatMap((line, index) => {
@@ -1055,7 +1085,7 @@ const promptFlowXmlView = PromptFlowXmlDef.view((h, model) => {
 	const gutterWidth = promptEditorGutterWidth(PROMPT_EDITOR_COLLAPSED_GUTTER_WIDTH);
 	const outlineShown = props.showOutline === true && derived.sections.length > 0;
 	const structural = model.press?._tag === "Select" && model.press.active;
-	const slash = model.slash;
+	const slash = surface.slash;
 
 	const rows = h.div
 		.key("rows")
@@ -1255,10 +1285,11 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 				if (editor !== null) pasteIntoEditor(t, editor.value, editor.start, editor.end, text);
 			}),
 		LostEditTarget: ($) => transition($, recoverEditTarget),
+		ReplacedDocument: ($) => transition($, replacedDocument),
 		PickedSlashCommand: ($, { commandId }) =>
 			transition($, (t) => pickedSlashCommand(t, commandId)),
 		RequestedSlashIndex: ($, { index }) => {
-			const slash = $.model.slash;
+			const slash = surfaceOf($.model, $.props).slash;
 			return slash === null || slash.selectedIndex === index ? $.model : $.evolve({ slash: { ...slash, selectedIndex: index } });
 		},
 		RequestedDismissSlash: ($) => ($.model.slash === null ? $.model : $.evolve({ slash: null })),
@@ -1300,8 +1331,8 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 		ClickedRemoveItem: ($, { row }) => click($, (t) => itemMenuAction(t, row, "remove")),
 		PressedDocumentKey: ($, facts) =>
 			transition($, (t) => pressedDocumentKey(t, facts)),
-		PressedSurface: ($, { row, x, y }) =>
-			transition($, (t) => pressedSurface(t, row, x, y)),
+		PressedSurface: ($, { row, line, x, y }) =>
+			transition($, (t) => pressedSurface(t, row, x, y, line)),
 		MovedPress: ($, { row, clampedRow, x, y }) =>
 			$.model.press === null ? $.model : transition($, (t) => movedPress(t, row, clampedRow, x, y)),
 		ReleasedPress: ($, { selection }) =>
@@ -1332,8 +1363,11 @@ export const PromptFlowXml = PromptFlowXmlDef.make({
 					},
 					{ preventDefault: true },
 				),
-			// Undo or a host update removed the row holding the caret.
-			lostEditTarget(surface) &&
+			props.documentVersion !== model.documentVersion &&
+				Subscription.make("replaced-document", Stream.succeed(Message.ReplacedDocument())),
+			// Undo removed the row holding the caret.
+			props.documentVersion === model.documentVersion &&
+				lostEditTarget(surface) &&
 				Subscription.make("recover-edit", model.editSeq, () => Stream.succeed(Message.LostEditTarget())),
 		];
 	},

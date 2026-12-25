@@ -320,7 +320,9 @@ export function stagedRowPlan(
 		.map((line) => line.text);
 	const before = proposal.renderedBefore.split("\n");
 	const after = proposal.renderedAfter.split("\n");
-	const run = findLineRun(before, delLines);
+	// On the text the proposal was made from, the rows are known: a search could stop at an equal text above them.
+	const sameText = lines.length === before.length && lines.every((line, index) => line.text === before[index]);
+	const run = sameText ? rowStart : findLineRun(before, delLines);
 	const addLines =
 		run >= 0
 			? afterRegionForRun(before, after, run, run + delLines.length - 1)

@@ -286,6 +286,34 @@ export function structuralSelectionRun(
 }
 
 /**
+ * Where the selected units (`unitIds`, in order) are in `prompt`. The document
+ * can change under a selection: the run follows its units to a new place, and
+ * shrinks when some of them are gone. Null when none is left, or when the rest
+ * is no longer one contiguous run under one parent.
+ */
+export function followSelection(
+	prompt: PromptDocument,
+	selection: StructuralSelection,
+	unitIds: readonly string[],
+): StructuralSelection | null {
+	const inPlace = structuralSelectionRun(prompt, selection);
+	if (inPlace && sameIds(inPlace.unitIds, unitIds)) return selection;
+
+	const index = buildStructuralIndex(prompt);
+	const left = unitIds.filter((id) => index.parentOf.has(id));
+	const parentId = left[0] === undefined ? undefined : index.parentOf.get(left[0]);
+	if (parentId === undefined) return null;
+	const positions = left.map((id) => index.indexOf.get(id) ?? -1);
+	const moved = { parentId, kind: selection.kind, start: Math.min(...positions), end: Math.max(...positions) };
+	const run = structuralSelectionRun(prompt, moved);
+	// The span holds exactly the units that are left: no other unit, and none under another parent.
+	return run && run.count === left.length && run.unitIds.every((id) => left.includes(id)) ? moved : null;
+}
+
+export const sameIds = (a: readonly string[], b: readonly string[]): boolean =>
+	a.length === b.length && a.every((id, position) => id === b[position]);
+
+/**
  * The unit-id array at a run level: item ids for a list parent, child block
  * ids for a container parent, top-level block ids for the root. Units missing
  * ids surface as undefined entries; a parent that does not exist (or whose

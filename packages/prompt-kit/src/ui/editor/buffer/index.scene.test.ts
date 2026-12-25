@@ -115,6 +115,24 @@ describe("PromptFlowXml", () => {
 			assert.strictEqual(editorValue(s), "");
 		}));
 
+	it.effect("scene: an undo that takes the `/` back closes the slash menu, and Enter keeps the restored text", () =>
+		Effect.gen(function* () {
+			const s = yield* editorScene(promptOf(paragraph("p0", "Hello")));
+			const { props } = s.current;
+			clickRow(s, "p0");
+			typeText(s, "");
+			const cleared = s.current.props;
+			typeText(s, "/");
+			assert.strictEqual(Scene.children(s.view, SlashMenu).length, 1);
+			for (const undone of [cleared, props]) {
+				s.props(undone);
+				acknowledgeMounts(s);
+				assert.strictEqual(Scene.children(s.view, SlashMenu).length, 0);
+			}
+			pressKey(s, "Enter");
+			assert.deepStrictEqual(paragraphTexts(s), ["Hello", ""]);
+		}));
+
 	it.effect("scene: a grip click opens the block menu, and its actions edit the document", () =>
 		Effect.gen(function* () {
 			const s = yield* editorScene(twoParagraphs());

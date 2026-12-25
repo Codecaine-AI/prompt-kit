@@ -32,7 +32,7 @@ import {
 	type StructureStepResult,
 } from "../steps/structure-steps";
 import { autoformatParagraphLine, pasteParagraphLines } from "../steps/writing-steps";
-import { resolveMarqueeSelection, structuralSelectionRun } from "../structural-selection";
+import { resolveMarqueeSelection, sameIds, structuralSelectionRun } from "../structural-selection";
 import { insertPromptBlockNodeWithStep, type PromptStep } from "../transactions";
 import { resolveAutoformat, resolveLineAutoformat } from "./autoformat";
 import { caretForLineClick, lineIndentLength } from "./click-caret";
@@ -41,7 +41,7 @@ import { handleEditorKey, type EditorKeyContext, type EditorKeyEvent } from "./e
 import { SLASH_COMMANDS, type SlashCommand, type SlashCommandId } from "./slash-commands";
 import { advanceSlashSession, moveSlashSelection, selectedSlashCommand, shouldOpenSlash } from "./slash-session";
 import { Surface, unitKeyOf, type PendingInsertion } from "./surface";
-import type { PromptFlowXmlEvents, PromptFlowXmlModel, PromptFlowXmlProps } from "./index";
+import type { PressedLine, PromptFlowXmlEvents, PromptFlowXmlModel, PromptFlowXmlProps } from "./index";
 
 /** Pointer travel (px) past which a press on the structural selection becomes a body move. */
 const CLICK_DRAG_THRESHOLD_PX = 4;
@@ -197,6 +197,13 @@ export class Transition {
 		this.model.editTarget = null;
 	}
 
+	/** The ids of the selected units, in the document the selection was made in. The same array while they stay the same. */
+	#selectedUnitIds(): ReadonlyArray<string> {
+		const selection = this.model.structuralSelection;
+		const ids = selection === null ? [] : (structuralSelectionRun(this.prompt, selection)?.unitIds ?? []);
+		return sameIds(ids, this.model.structuralUnitIds) ? this.model.structuralUnitIds : ids;
+	}
+
 	/**
 	 * Finishes the call: a pending insertion the caret left is dropped (it never
 	 * became an edit), and a change of the node holding the caret is reported.
@@ -206,6 +213,12 @@ export class Transition {
 		const target = this.model.editTarget;
 		this.model.pendingInsertion =
 			pending !== null && target?.nodeId === pending.step.node.id ? pending : null;
+		const { press } = this.model;
+		if (pending !== null && this.model.pendingInsertion === null && press?._tag === "Select") {
+			// The rows of the dropped insertion go away: the anchor keeps its line.
+			this.model.press = { ...press, anchorRow: this.surface.savedRowAt(press.anchorRow) };
+		}
+		this.model.structuralUnitIds = this.#selectedUnitIds();
 		const before = this.start.editTarget?.nodeId;
 		const after = target?.nodeId;
 		if (before !== after) this.events.push({ _tag: "ChangedEditTarget", nodeId: after });
@@ -316,7 +329,8 @@ function convertBlock(t: Transition, nodeId: string, target: ConvertParagraphTar
 
 function applyWritingResult(t: Transition, result: StructureStepResult | null): boolean {
 	if (!result?.steps.length || !result.focusNodeId) return false;
-	t.commit(result.prompt, result.focusNodeId, result.steps);
+	// The caret goes into the block: the commit never selects it.
+	t.commit(result.prompt, undefined, result.steps);
 	t.focusEdit({ nodeId: result.focusNodeId, itemIndex: result.focusItemIndex, caret: result.caretOffset ?? 0 });
 	return true;
 }
@@ -341,17 +355,12 @@ export function insertAndEdit(
 			const boundary = target.index + (position === "after" ? 1 : 0);
 			const siblings = surface.derived.tree.filter((entry) => samePath(entry.parentPath, target.parentPath));
 			const candidates = [boundary, boundary - 1].map((index) => siblings.find((entry) => entry.index === index));
-			const replaced = surface.regions.replacedRows;
-			const savedIndices = surface.savedRowIndices;
 			const empty = candidates.find(
 				(entry) =>
 					entry !== undefined &&
 					entry.node.type === "paragraph" &&
 					entry.node.content.every((part) => typeof part === "string" && part.length === 0) &&
-					surface.lines.some(
-						(line, index) =>
-							line.nodeId === entry.id && line.editable && !replaced.has(savedIndices?.[index] ?? index),
-					),
+					surface.lines.some((line, row) => line.nodeId === entry.id && line.editable && !surface.isReplacedRow(row)),
 			);
 			if (empty) {
 				t.focusEdit({ nodeId: empty.id, caret: 0 });
@@ -446,7 +455,7 @@ export function updatedEditorText(t: Transition, value: string, selectionStart: 
  * `/query` text is dropped and the caret lands inside what the command made.
  */
 function chooseSlashCommand(t: Transition, command: SlashCommand): void {
-	const session = t.start.slash;
+	const session = t.surface.slash;
 	if (session === null) return;
 	t.model.slash = null;
 	const line = t.lines.find((candidate) => candidate.editable && candidate.nodeId === session.nodeId);
@@ -472,7 +481,7 @@ export function pickedSlashCommand(t: Transition, commandId: SlashCommandId): vo
  * splitting the line.
  */
 function slashKey(t: Transition, event: EditorKeyEvent, line: XmlLine): boolean {
-	const slash = t.start.slash;
+	const slash = t.surface.slash;
 	if (slash === null || slash.nodeId !== line.nodeId) return false;
 	if (slash.itemIndex !== line.itemIndex) return false;
 	if (event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -564,6 +573,7 @@ export function pressEditorKey(t: Transition, facts: EditorKeyFacts): boolean {
 		entriesById: t.surface.entriesById,
 		prompt: t.prompt,
 		onPromptChange: t.onPromptChange,
+		isReplacedRow: (row) => t.surface.isReplacedRow(row),
 		moveEdit: (target) => t.focusEdit(target),
 		endEdit: () => t.endEdit(),
 	};
@@ -711,14 +721,30 @@ export function clickedGap(t: Transition, row: number): void {
 // Pointer: the press gesture (TrackPress facts)
 // ---------------------------------------------------------------------------
 
+/** The row that shows the pressed line now: `row` itself, unless rows above it went away since the press. */
+function rowOfPressedLine(lines: ReadonlyArray<XmlLine>, row: number | null, hit: PressedLine): number | null {
+	const isHit = (line: XmlLine | undefined) =>
+		line !== undefined && line.nodeId === hit.nodeId && line.itemId === hit.itemId && line.role === hit.role;
+	if (row === null || isHit(lines[row])) return row;
+	const now = lines.findIndex(isHit);
+	return now === -1 ? null : now;
+}
+
 /**
  * A plain press on the rows. On the structural selection's own rows it arms
  * the body move; anywhere else it arms the plain-drag object selection, which
  * stays inert until the pointer crosses a unit boundary.
  */
-export function pressedSurface(t: Transition, row: number | null, x: number, y: number): void {
+export function pressedSurface(
+	t: Transition,
+	shownRow: number | null,
+	x: number,
+	y: number,
+	hit?: PressedLine | undefined,
+): void {
 	// A fresh press disarms a stale release-click swallow.
 	t.model.suppressClick = false;
+	const row = hit === undefined ? shownRow : rowOfPressedLine(t.lines, shownRow, hit);
 	if (row === null || t.props.targeting === true) {
 		t.model.press = null;
 		return;
@@ -1142,6 +1168,9 @@ export function pressedDocumentKey(t: Transition, facts: DocumentKeyFacts): void
 // Edit-target recovery
 // ---------------------------------------------------------------------------
 
+/** The rows a recovered caret can go to: a row behind a staged proposal draws no editor. */
+const drawnLines = (surface: Surface): ReadonlyArray<XmlLine> => surface.lines.filter((_, row) => !surface.isReplacedRow(row));
+
 /** Whether a caret target names an editable row of `lines`. */
 function targetExists(lines: ReadonlyArray<XmlLine>, target: { readonly nodeId: string; readonly itemIndex?: number | undefined }): boolean {
 	return lines.some(
@@ -1152,10 +1181,19 @@ function targetExists(lines: ReadonlyArray<XmlLine>, target: { readonly nodeId: 
 	);
 }
 
-/** Whether the edit target names no editable row: undo or a host update removed it. */
+/** Whether the edit target names no editable row: undo or a new document removed it. */
 export function lostEditTarget(surface: Surface): boolean {
 	const target = surface.model.editTarget;
 	return target !== null && !targetExists(surface.lines, target);
+}
+
+/** The parent replaced the document: the edit session ends, and no caret of the old document is remembered. */
+export function replacedDocument(t: Transition): void {
+	t.model.documentVersion = t.props.documentVersion;
+	t.endEdit();
+	t.model.caretRecovery = [];
+	t.model.slash = null;
+	t.model.undoMarker = null;
 }
 
 /**
@@ -1164,12 +1202,13 @@ export function lostEditTarget(surface: Surface): boolean {
  */
 export function recoverEditTarget(t: Transition): void {
 	if (!lostEditTarget(t.surface)) return;
-	const recovered = [...t.model.caretRecovery].reverse().find((target) => targetExists(t.lines, target));
+	const lines = drawnLines(t.surface);
+	const recovered = [...t.model.caretRecovery].reverse().find((target) => targetExists(lines, target));
 	if (recovered) {
 		t.focusEdit(recovered);
 		return;
 	}
-	const first = t.lines.find((line) => line.editable);
+	const first = lines.find((line) => line.editable);
 	if (first) t.focusEdit({ nodeId: first.nodeId, itemIndex: first.itemIndex, caret: 0 });
 	else t.model.editTarget = null;
 }

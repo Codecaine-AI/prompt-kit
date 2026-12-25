@@ -317,6 +317,20 @@ const dropCommitOf = (target: DropTargetState, source: DragState, derived: Promp
 const flashIdsOf = (drag: DragState): ReadonlyArray<string> =>
 	drag.groupItemIds ?? drag.blockRun?.blockIds ?? [drag.nodeId];
 
+/** Whether two documents render the same units in the same rows; their texts can differ. */
+const sameRows = (a: PromptDocument, b: PromptDocument): boolean => {
+	if (a === b) return true;
+	const before = derivePrompt(a).lines;
+	const after = derivePrompt(b).lines;
+	return (
+		before.length === after.length &&
+		before.every((line, row) => {
+			const other = after[row];
+			return other !== undefined && line.nodeId === other.nodeId && line.itemId === other.itemId && line.role === other.role;
+		})
+	);
+};
+
 const sameItemTarget = (a: ItemDropCommand | undefined, b: ItemDropCommand | undefined): boolean => {
 	if (a === undefined || b === undefined) return a === b;
 	if (a.type === "slot") return b.type === "slot" && a.listId === b.listId && a.slot === b.slot;
@@ -671,7 +685,19 @@ const followDrag = (node: HTMLElement, emit: (fact: DragFact) => void): DragLoop
 
 	return {
 		receive: (args) => {
+			const before = prompt;
 			prompt = args.prompt;
+			// A lifted run is addressed by the indexes of its lift. Once other rows
+			// stand in the document, they name other units: nothing may move.
+			if (
+				gesture?.phase === "lifted" &&
+				(gesture.drag.kind === "item" || gesture.drag.blockRun !== undefined) &&
+				before !== undefined &&
+				!sameRows(before, prompt)
+			) {
+				end();
+				emit(DragFact.Cancelled());
+			}
 			const id = args.request?.id ?? null;
 			// The first args only record the request: a press that came before the
 			// Mount started is not a live press.

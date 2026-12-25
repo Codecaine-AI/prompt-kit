@@ -8,11 +8,13 @@ import type { XmlLine } from "../../../document/render/line-model";
 import { LINE_HEIGHT_PX } from "../../surface/editor-surface";
 import type { PromptFlowInlineInsert, PromptFlowStagedRegion, RowMetric } from "../domain";
 import type { PromptEditorTreeEntry } from "../model";
-import { structuralSelectionRun, type StructuralSelection } from "../structural-selection";
+import { followSelection, structuralSelectionRun, type StructuralSelection } from "../structural-selection";
+import { editorValueForLine } from "../steps/node-mutations";
 import type { PromptInsertStep } from "../transactions";
 import { derivePrompt, type PromptDerived } from "./derive";
 import { blockHandleUnit, itemHandleUnit, resolveDragHandleUnit, type DragHandleUnit } from "./drag-handle";
 import { trimPaintedNodeRange, type NodeRange } from "./node-geometry";
+import { advanceSlashSession, type SlashSession } from "./slash-session";
 import type { PromptFlowXmlModel, PromptFlowXmlProps } from "./index";
 
 /** The insertion a click on a writing position stages: local until its first edit. */
@@ -195,8 +197,20 @@ export class Surface {
 		return this.pending === null ? undefined : savedRowIndices(this.pending);
 	}
 
+	/** The saved row of a shown row; for a row that a pending insertion adds, the next saved one. */
+	savedRowAt(row: number): number {
+		const indices = this.savedRowIndices;
+		if (indices === undefined) return row;
+		return indices.slice(row).find((index) => index >= 0) ?? this.savedLines.length - 1;
+	}
+
 	get regions(): RegionGeometry {
 		return regionGeometry(this.props.stagedRegions);
+	}
+
+	/** Whether a staged proposal is drawn in place of this row: it takes no caret and no edit. */
+	isReplacedRow(row: number): boolean {
+		return this.regions.replacedRows.has(this.savedRowIndices?.[row] ?? row);
 	}
 
 	get insertsByRow(): ReadonlyMap<number, ReadonlyArray<PromptFlowInlineInsert>> {
@@ -206,14 +220,14 @@ export class Surface {
 	/**
 	 * The structural selection while the document still materializes its run.
 	 * Hosts rebuild the document every render, so the surface validates rather
-	 * than clears: the selection retires only when the document no longer
-	 * supports it.
+	 * than clears. A document that changed under the selection moves it with its
+	 * units; it retires only when they no longer form one run.
 	 */
 	get structuralSelection(): StructuralSelection | null {
 		if (this.#structuralSelection === undefined) {
 			const selection = this.model.structuralSelection;
 			this.#structuralSelection =
-				selection !== null && structuralSelectionRun(this.prompt, selection) !== null ? selection : null;
+				selection === null ? null : followSelection(this.prompt, selection, this.model.structuralUnitIds);
 		}
 		return this.#structuralSelection;
 	}
@@ -330,6 +344,18 @@ export class Surface {
 		const activeId = this.props.selectedNodeId;
 		if (activeId !== undefined && canDragBlock(activeId)) return blockHandleUnit(lines, derived.nodeRanges, activeId);
 		return null;
+	}
+
+	/**
+	 * The open slash menu, as the text of its row has it. An undo can change
+	 * that text with no keystroke: the menu then follows the `/query` that is
+	 * left, and is gone when the text holds none.
+	 */
+	get slash(): SlashSession | null {
+		const slash = this.model.slash;
+		if (slash === null) return null;
+		const line = this.lines.find((candidate) => candidate.editable && candidate.nodeId === slash.nodeId);
+		return line === undefined ? null : advanceSlashSession(slash, editorValueForLine(line.node, line));
 	}
 
 	/** The row and line that hold the caret, when an editor is open on a row that renders. */

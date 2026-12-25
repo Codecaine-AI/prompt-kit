@@ -132,6 +132,8 @@ const ManifestEdit = Schema.Struct({
 export const PromptLabModel = Schema.Struct({
 	/** The host's document the draft started from. */
 	source: PromptDocument,
+	/** Grows when the host's new document replaces the draft with other content. */
+	documentVersion: Schema.Number,
 	history: DraftHistory,
 	selectedNodeId: Schema.NullOr(Schema.String),
 	/**
@@ -182,6 +184,7 @@ export const sessionEpochOf = (props: PromptLabProps): number => props.session?.
 
 export const initialLabModel = (props: PromptLabProps): PromptLabModel => ({
 	source: props.prompt,
+	documentVersion: 0,
 	history: startDraftHistory(props.prompt),
 	selectedNodeId: null,
 	caretNodeId: null,
