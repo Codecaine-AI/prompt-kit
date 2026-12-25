@@ -101,8 +101,10 @@ import {
 	commitDraftMeta,
 	commitDraftSteps,
 	isDraftDirty,
+	isSavedBaseline,
 	markDraftSaved,
 	redoDraft,
+	sameDraft,
 	startDraftHistory,
 	undoDraft,
 } from "./session/draft-history";
@@ -564,8 +566,13 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			const prompt = turn.props.prompt;
 			const before = turn.model;
 			// Hosts refetch the document after saves and accepts and hand back a
-			// new object with the same content: that is no change.
-			if (promptFingerprint(before.source) === promptFingerprint(prompt)) {
+			// new object with the same content: that is no change. The same goes
+			// for the draft the lab saved, also while that save is in flight.
+			if (
+				promptFingerprint(before.source) === promptFingerprint(prompt) ||
+				isSavedBaseline(before.history, prompt) ||
+				(before.autosave.saving && before.sentDraft !== null && sameDraft(before.sentDraft, prompt))
+			) {
 				turn.set({ source: prompt });
 				return;
 			}

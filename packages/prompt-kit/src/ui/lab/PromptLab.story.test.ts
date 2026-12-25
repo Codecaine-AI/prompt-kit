@@ -354,6 +354,37 @@ describe("PromptLab: the host's document", () => {
 			assert.strictEqual(s.model.source, echo);
 		}));
 
+	it.effect.each([{ when: "after the save ends" }, { when: "before the save ends" }])(
+		"the draft the lab saved, handed back $when, is no change: undo and a later edit stay",
+		({ when }) =>
+			Effect.gen(function* () {
+				const { s, sent, press, succeeded, revision, generation } = yield* savingFirst;
+				if (when === "after the save ends") s.resolve(SaveDraft, succeeded);
+				s.send(edit(s.model.history.present, "outro", "Later."));
+				s.emitted(Events.ChangedDraft({ prompt: s.model.history.present })).keepPending(WaitBeforeSave);
+				const { history } = s.model;
+				const echo: PromptDocument = JSON.parse(JSON.stringify(sent));
+				s.props({ ...saving, prompt: echo }).subscription("prompt", Message.ChangedPrompt());
+				assert.strictEqual(s.model.history, history);
+				assert.notInclude(s.subscriptions, "prompt");
+				press("Undo");
+				press("Undo");
+				assert.include(textOf(s.model.history.present, "intro"), "Read the scene.");
+				if (when === "before the save ends") s.resolve(SaveDraft, succeeded);
+				s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectNone();
+			}),
+	);
+
+	it.effect("the draft of a save that a new document ended is an outside change when the host hands it back", () =>
+		Effect.gen(function* () {
+			const { s, sent, succeeded } = yield* savingFirst;
+			s.props({ ...saving, prompt: other }).subscription("prompt", Message.ChangedPrompt());
+			s.resolve(SaveDraft, succeeded).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			s.props({ ...saving, prompt: sent }).subscription("prompt", Message.ChangedPrompt());
+			assert.deepStrictEqual(s.model.history.present, sent);
+		}));
+
 	it.effect("a new document restarts the draft, keeps the selection and the pin whose node survived, and drops a running save", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(PromptLabNoDeps, saving);
