@@ -129,8 +129,9 @@ export const undoDraft = (history: DraftHistory): DraftHistory => {
 export const redoDraft = (history: DraftHistory): DraftHistory => {
 	const entry = history.redo[history.redo.length - 1];
 	if (entry === undefined) return history;
+	// The steps hold the edit before ids were given out: the same document gets the same ids again.
 	const present =
-		entry._tag === "Steps" ? applySteps(history.present, [...entry.steps]) : withMeta(history.present, entry.after);
+		entry._tag === "Steps" ? withNodeIds(applySteps(history.present, [...entry.steps])) : withMeta(history.present, entry.after);
 	return { ...history, present, undo: [...history.undo, entry], redo: history.redo.slice(0, -1) };
 };
 

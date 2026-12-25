@@ -1,6 +1,7 @@
 // The lab's draft history as data holds to createPromptLabHistory, the object it replaces in the lab's Model.
 import { describe, expect, it } from "@effect/vitest";
 import { canonicalizePrompt, type PromptDocument } from "../../../../src/index";
+import { nestListItemStep, splitListItemStep } from "../../../../src/ui/editor/steps/list-item-steps";
 import { updatePromptBlockNodeByIdWithStep } from "../../../../src/ui/editor/transactions";
 import {
 	commitDraftMeta,
@@ -91,6 +92,18 @@ describe("draft history", () => {
 		expect(commitDraftSteps(data, [step!], prompt).present).toBe(prompt);
 		// Without the editor's document the steps are applied here, to the same content.
 		expect(canonicalizePrompt(commitDraftSteps(data, [step!]).present)).toBe(canonicalizePrompt(prompt));
+	});
+
+	it.each([
+		["nest", (present: PromptDocument, listId: string) => nestListItemStep(present, listId, 1)],
+		["split", (present: PromptDocument, listId: string) => splitListItemStep(present, listId, 0, "o", "ne")],
+	] as const)("redo of a list %s brings back the ids of the first run", (_name, edit) => {
+		const start = startDraftHistory(base);
+		const { prompt, step } = edit(start.present, start.present.nodes[1]!.id!);
+		const committed = commitDraftSteps(start, [step!], prompt);
+		const redone = redoDraft(undoDraft(committed));
+		expect(redone.present).toEqual(committed.present);
+		expect(withNodeIds(redone.present)).toBe(redone.present);
 	});
 
 	it("a change that changes nothing returns the same history", () => {
