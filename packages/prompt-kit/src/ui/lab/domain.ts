@@ -91,5 +91,12 @@ export const PromptLabSession = Schema.Struct({
 	canReplyToRequest: Schema.optionalKey(Schema.Boolean),
 	/** `onUndo`: applied records show Undo. */
 	canUndo: Schema.optionalKey(Schema.Boolean),
+	/**
+	 * Changes when a session of the host ends, or fails to start: the lab then
+	 * drops what belonged to it, a running queue and the typed replies. A host
+	 * that keeps the lab mounted across sessions gives it, and never gives the
+	 * same number twice.
+	 */
+	sessionEpoch: Schema.optionalKey(Schema.Number),
 });
 export type PromptLabSession = typeof PromptLabSession.Type;

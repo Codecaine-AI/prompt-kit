@@ -167,11 +167,18 @@ export const PromptLabModel = Schema.Struct({
 	litCommentNodeId: Schema.NullOr(Schema.String),
 	/** The queued note being edited in the composer, by alias. */
 	editingRequestAlias: Schema.NullOr(Schema.String),
+	/** The same note by its run id: a session that starts or ends renumbers the aliases. */
+	editingRunId: Schema.NullOr(Schema.String),
+	/** The host's session epoch the queue ran in (PromptLabSession.sessionEpoch). */
+	sessionEpoch: Schema.Number,
 	/** The host store's annotations, as last heard. */
 	annotations: PromptAnnotationsDocument,
 	reducedMotion: Schema.Boolean,
 });
 export type PromptLabModel = typeof PromptLabModel.Type;
+
+/** The host's session epoch: 0 for a host that gives none. */
+export const sessionEpochOf = (props: PromptLabProps): number => props.session?.sessionEpoch ?? 0;
 
 export const initialLabModel = (props: PromptLabProps): PromptLabModel => ({
 	source: props.prompt,
@@ -196,6 +203,8 @@ export const initialLabModel = (props: PromptLabProps): PromptLabModel => ({
 	scroll: null,
 	litCommentNodeId: null,
 	editingRequestAlias: null,
+	editingRunId: null,
+	sessionEpoch: sessionEpochOf(props),
 	annotations: { schemaVersion: 1, annotations: [] },
 	reducedMotion: false,
 });
@@ -669,7 +678,7 @@ export class Lab {
 			this.lines,
 			this.props.session === undefined ? null : this.requests,
 			this.annotateActive ? this.model.annotationTarget : null,
-			this.model.editingRequestAlias,
+			this.model.editingRunId,
 		);
 	}
 }
@@ -726,7 +735,7 @@ const inlineOf = lastBy(
 		requests: ReadonlyArray<PromptEditRequest> | null,
 		/** The pinned target while annotate mode is on. */
 		target: PromptAnnotationTarget | null,
-		editingAlias: string | null,
+		editingRunId: string | null,
 	): LabInline => {
 		const inserts: Array<PromptFlowInlineInsert> = [];
 		const content: Array<LabInsert> = [];
@@ -743,7 +752,7 @@ const inlineOf = lastBy(
 		}
 		const slot = INLINE_INSERT_SLOTS[content.length];
 		if (target !== null && slot !== undefined) {
-			const edited = editingAlias === null ? undefined : (requests ?? []).find((request) => request.alias === editingAlias);
+			const edited = editingRunId === null ? undefined : (requests ?? []).find((request) => requestRunId(request) === editingRunId);
 			// Ring-aligned: the box's edges match the dotted targeting ring under it.
 			inserts.push({ key: "composer", row: targetAnchorRow(lines, target) ?? 0, slot, align: "ring" });
 			content.push({ kind: "composer", slot, documentTarget: target.nodeId === target.docId, initialValue: edited?.body });

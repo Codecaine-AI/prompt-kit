@@ -606,6 +606,74 @@ describe("PromptLab: annotate mode and the queue", () => {
 			assert.isFalse(s.model.applyingQueue);
 		}));
 
+	it.effect.each([
+		{ end: "ends", staged: [proposal("R1")] },
+		{ end: "fails to start", staged: [] },
+	])("a queue that runs when its session $end goes back to rest, and Apply works again", ({ staged }) =>
+		Effect.gen(function* () {
+			const requests = [request("R1"), request("R2", { target: nodeTarget("outro") })];
+			const running: PromptLabProps = { ...base, session: session(requests, { proposals: staged, sessionEpoch: 0 }) };
+			const s = yield* annotating(running);
+			s.send(Message.RequestedApplyQueue()).emitted(Events.RequestedApplyQueue({ annotationIds: staged.length > 0 ? ["annotation-R2"] : ["annotation-R1", "annotation-R2"] }));
+			assert.notInclude(s.subscriptions, "ended-session");
+			const ended: PromptLabProps = { ...base, session: session(requests, { sessionEpoch: 1 }) };
+			s.props(ended);
+			assert.include(s.subscriptions, "ended-session");
+			s.subscription("ended-session", Message.EndedSession());
+			assert.notInclude(s.subscriptions, "ended-session");
+			assert.isTrue(labOf(s.model, ended).requestQueue.canApply);
+			s.send(Message.RequestedApplyQueue()).emitted(Events.RequestedApplyQueue({ annotationIds: ["annotation-R1", "annotation-R2"] }));
+			assert.isTrue(s.model.applyingQueue);
+		}));
+
+	it.effect("the end of a session keeps the open tab, the pinned target and an unsaved edit", () =>
+		Effect.gen(function* () {
+			const live: PromptLabProps = { ...base, session: session([request("R1")], { sessionEpoch: 0 }) };
+			const s = yield* annotating(live);
+			s.send(edit(s.model.history.present, "outro", "Changed.")).emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
+			s.send(Message.PickedNodeTargeting({ nodeId: "intro" }));
+			const before = s.model;
+			s.props({ ...base, session: session([request("R1")], { sessionEpoch: 1 }) }).subscription("ended-session", Message.EndedSession());
+			assert.deepStrictEqual({ ...s.model, sessionEpoch: 0 }, { ...before, sessionEpoch: 0 });
+		}));
+
+	it.effect("a note being edited stays the same note when a session renumbers the aliases", () =>
+		Effect.gen(function* () {
+			const first = request("R1");
+			const second = request("R2", { target: nodeTarget("outro") });
+			const s = yield* annotating({ ...base, session: session([first, second], { canFileRequest: true }) });
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R2" }));
+			// The first note is gone, so the note being edited is R1 now, and R2 is another one.
+			const renumbered: PromptLabProps = {
+				...base,
+				session: session([{ ...second, alias: "R1" }, request("R2", { annotationId: "annotation-new" })], { canFileRequest: true }),
+			};
+			s.props(renumbered);
+			const composer = labOf(s.model, renumbered).inline.content[0];
+			assert.strictEqual(composer?.kind === "composer" ? composer.initialValue : undefined, "note R2");
+			s.send(Message.RequestedFileComposer({ body: "note R2, reworded", disposition: "batch" })).expectExact(MintAnnotationId);
+			const filing = { disposition: "batch" as const, target: second.target, body: "note R2, reworded" };
+			assert.deepStrictEqual(s.pending[0]?.command.args, { filing, dismiss: "annotation-R2" });
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-2", filing, dismiss: "annotation-R2" }))
+				.emitted(Events.RequestedFileRequest({ annotationId: "minted-2", ...filing }))
+				.emitted(Events.RequestedDismissRequest({ annotationId: "annotation-R2" }));
+		}));
+
+	it.effect("an edited note whose request is gone is filed as a new note, never dropped", () =>
+		Effect.gen(function* () {
+			const note = request("R1", { target: nodeTarget("outro") });
+			const s = yield* annotating({ ...base, session: session([note], { canFileRequest: true }) });
+			s.send(Message.RequestedSelectMarginRail({ nodeId: "outro", threadKey: "annotation-R1" }));
+			s.props({ ...base, session: session([], { canFileRequest: true }) });
+			s.send(Message.RequestedFileComposer({ body: "note R1, reworded", disposition: "batch" })).expectExact(MintAnnotationId);
+			const args = s.pending[0]?.command.args as { filing: { body: string; target: { nodeId: string } }; dismiss: string | null };
+			assert.strictEqual(args.filing.body, "note R1, reworded");
+			assert.strictEqual(args.filing.target.nodeId, "outro");
+			assert.isNull(args.dismiss);
+			assert.isNull(s.model.annotationTarget);
+			s.resolve(MintAnnotationId, Message.CompletedMintAnnotationId({ annotationId: "minted-3", filing: { disposition: "batch", target: args.filing.target as PromptAnnotationTarget, body: "note R1, reworded" }, dismiss: null })).emitted(Events.RequestedFileRequest({ annotationId: "minted-3", disposition: "batch", target: args.filing.target as PromptAnnotationTarget, body: "note R1, reworded" }));
+		}));
+
 	it.effect("a queue card selects its node, scrolls to its first row and lights its block; session actions go to the host", () =>
 		Effect.gen(function* () {
 			const props: PromptLabProps = { ...base, session: session([request("R1", { target: nodeTarget("outro") })]) };
