@@ -146,7 +146,7 @@ const ITEM_LINE = /^\s*(?:[-*]\s|\d+\.)/;
  */
 export function classifyRenderedLines(content: string): RenderedLineInfo[] {
 	const lines = content.split("\n");
-	const stack: string[] = [];
+	let depth = 0;
 	let inFence = false;
 	let inMultilineSelfClosingTag = false;
 	const result: RenderedLineInfo[] = [];
@@ -155,65 +155,63 @@ export function classifyRenderedLines(content: string): RenderedLineInfo[] {
 		if (inFence) {
 			// Fence body and its closing delimiter both read as plain content.
 			if (FENCE_LINE.test(line)) inFence = false;
-			result.push({ role: "content", depth: stack.length });
+			result.push({ role: "content", depth });
 			continue;
 		}
 
 		if (FENCE_LINE.test(line)) {
 			inFence = true;
-			result.push({ role: "content", depth: stack.length });
+			result.push({ role: "content", depth });
 			continue;
 		}
 
 		if (inMultilineSelfClosingTag) {
 			if (MULTILINE_SELF_CLOSING_CLOSE_LINE.test(line)) {
-				if (stack.length > 0) stack.pop();
+				if (depth > 0) depth--;
 				inMultilineSelfClosingTag = false;
-				result.push({ role: "close", depth: stack.length });
+				result.push({ role: "close", depth });
 			} else {
-				result.push({ role: "content", depth: stack.length });
+				result.push({ role: "content", depth });
 			}
 			continue;
 		}
 
 		if (line.trim().length === 0) {
-			result.push({ role: "gap", depth: stack.length });
+			result.push({ role: "gap", depth });
 			continue;
 		}
 
 		if (SELF_CLOSING_TAG_LINE.test(line)) {
-			// Self-closing tags never change the stack; they read as content.
-			result.push({ role: "content", depth: stack.length });
+			// Self-closing tags never change the depth; they read as content.
+			result.push({ role: "content", depth });
 			continue;
 		}
 
 		if (MULTILINE_SELF_CLOSING_OPEN_LINE.test(line)) {
-			result.push({ role: "open", depth: stack.length });
-			const name = line.match(/^\s*<([A-Za-z][\w-]*)/)?.[1] ?? "";
-			stack.push(name);
+			result.push({ role: "open", depth });
+			depth++;
 			inMultilineSelfClosingTag = true;
 			continue;
 		}
 
 		if (CLOSE_TAG_LINE.test(line)) {
-			if (stack.length > 0) stack.pop();
-			result.push({ role: "close", depth: stack.length });
+			if (depth > 0) depth--;
+			result.push({ role: "close", depth });
 			continue;
 		}
 
 		if (OPEN_TAG_LINE.test(line)) {
-			result.push({ role: "open", depth: stack.length });
-			const name = line.match(/^\s*<([A-Za-z][\w-]*)/)?.[1] ?? "";
-			stack.push(name);
+			result.push({ role: "open", depth });
+			depth++;
 			continue;
 		}
 
 		if (ITEM_LINE.test(line)) {
-			result.push({ role: "item", depth: stack.length });
+			result.push({ role: "item", depth });
 			continue;
 		}
 
-		result.push({ role: "content", depth: stack.length });
+		result.push({ role: "content", depth });
 	}
 
 	// Look-ahead pass: tag every gap that directly precedes an open-tag line

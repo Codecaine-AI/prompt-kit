@@ -28,13 +28,6 @@ const devServer = async (): Promise<ViteDevServer> => {
 export interface Probe {
 	/** Listeners on window, document and connected nodes. */
 	readonly listeners: number;
-	/** Listeners on any target, detached nodes included. */
-	readonly allListeners: number;
-	/** Live fibers of the mounts that report to the probe's fiberMetrics. */
-	readonly fibers: number;
-	readonly timers: number;
-	readonly frames: number;
-	readonly domNodes: number;
 }
 
 /** The page's leak probe counts (browser/probes.ts). */
