@@ -67,7 +67,10 @@ export async function withFixture(
 		await run(page);
 		expect(errors, "page errors").toEqual([]);
 	} finally {
-		await browser.close();
+		// The server closes first. On dev-daddy-01, a connection that the client
+		// closes first stays in LAST-ACK on the server's side for a while. A later
+		// page that connects from the same client port then hangs in `goto`.
 		await server.close();
+		await browser.close();
 	}
 }

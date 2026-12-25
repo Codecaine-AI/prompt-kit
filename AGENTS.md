@@ -64,7 +64,7 @@ Diff base for the changed-files gate: `origin/main`.
 
 | Check | Command |
 | --- | --- |
-| Full suite | `bun run typecheck && bun run test` (the four package suites in order) |
+| Full suite | `bun run typecheck && bun run test` (each runs the four packages in parallel) |
 | All keeper suites, with quarantined tests | None yet |
 | Screenshot comparisons | None yet |
 
