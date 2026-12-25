@@ -246,9 +246,9 @@ export function startTargeting(
 		if (!row) return null;
 		const nodeId = row.getAttribute("data-prompt-node-id");
 		if (!nodeId) return null;
-		const rows = annotationRowElements(container, nodeId);
+		const { labels, lines } = targetingDerived(input.prompt);
+		const rows = annotationRowElements(container, nodeId, lines);
 		if (rows.length === 0) return null;
-		const { labels } = targetingDerived(input.prompt);
 		return { nodeId, elements: rowDisplayRegions(rows), label: labels.get(nodeId) ?? `Node ${nodeId}` };
 	};
 
@@ -259,7 +259,7 @@ export function startTargeting(
 			const rows =
 				pinned.kind === "prompt-range"
 					? promptRangeRowElements(container, targetingDerived(input.prompt).lines, pinned)
-					: annotationRowElements(container, pinned.nodeId);
+					: annotationRowElements(container, pinned.nodeId, targetingDerived(input.prompt).lines);
 			next = rows.length > 0 ? rowDisplayRegions(rows) : null;
 		}
 		if (!sameElementList(selectedElements, next)) selectedElements = next;

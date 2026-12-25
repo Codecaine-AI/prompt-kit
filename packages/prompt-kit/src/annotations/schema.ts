@@ -400,6 +400,9 @@ function hashText(text: string): string {
  *
  * Range targets fingerprint their OWNING NODE, not the quote: the quote is
  * frozen at file time by definition, so only the node around it can drift.
+ *
+ * The hashed text leaves out a list nested in an item or a field. Filed notes
+ * store that hash, so a longer text would report every one of them as changed.
  */
 export function promptTargetFingerprint(
   doc: PromptDocument,
@@ -407,7 +410,7 @@ export function promptTargetFingerprint(
 ): string | undefined {
   if (target.nodeId === target.docId) return undefined;
   if (doc.id !== target.docId) return undefined;
-  const text = nodeRenderedText(cachedLines(doc), target.nodeId);
+  const text = nodeRenderedText(cachedLines(doc), target.nodeId, { nestedLists: false });
   return text.length > 0 ? hashText(text) : undefined;
 }
 

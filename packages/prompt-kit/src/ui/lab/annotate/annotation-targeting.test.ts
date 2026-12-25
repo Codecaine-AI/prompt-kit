@@ -150,6 +150,56 @@ describe("annotationRowElements", () => {
 	});
 });
 
+describe("a list nested in the last list item", () => {
+	const nestedPrompt: PromptDocument = {
+		kind: "prompt",
+		schemaVersion: "prompt-kit/v1",
+		id: "nested-doc",
+		nodes: [
+			{
+				type: "bulletList",
+				id: "outer",
+				items: [
+					{
+						type: "listItem",
+						id: "a",
+						content: ["Alpha"],
+						children: [
+							{ type: "bulletList", id: "inner", items: [{ type: "listItem", id: "x", content: ["Nested"] }] },
+						],
+					},
+				],
+			},
+		],
+	};
+
+	it("is inside the ring of the item and of the outer list", () => {
+		const { container, lines } = renderRows(nestedPrompt);
+		for (const id of ["a", "outer"]) {
+			expect(
+				annotationRowElements(container, id, lines).map((row) => row.getAttribute("data-prompt-node-id")),
+			).toEqual(["a", "x"]);
+		}
+	});
+
+	it("keeps its text in the quote of a drag from the item into it", () => {
+		const { container, lines } = renderRows(nestedPrompt);
+		const range = document.createRange();
+		range.setStart(findTextNode(container, "a", "Alpha"), "- ".length);
+		range.setEnd(findTextNode(container, "x", "Nested"), "- Nest".length);
+
+		expect(
+			mapDomRangeToPromptRange({
+				container,
+				range,
+				lines,
+				docId: "nested-doc",
+				parents: buildAnnotationParentMap(nestedPrompt),
+			}),
+		).toMatchObject({ nodeId: "a", quote: "Alpha\n    - Nest" });
+	});
+});
+
 describe("rowDisplayRegions", () => {
 	it("maps each row to its text region, in order", () => {
 		const { container } = renderSurface();

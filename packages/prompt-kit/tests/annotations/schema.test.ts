@@ -465,6 +465,21 @@ describe("target fingerprints", () => {
     expect(targetFingerprintChanged(edited, untouched)).toBe(false);
   });
 
+  it("a list nested in an item does not move the item's stored fingerprint", () => {
+    const withItem = (children: PromptDocument["nodes"]): PromptDocument => ({
+      ...doc,
+      nodes: [{ type: "bulletList", id: "outer", items: [{ type: "listItem", id: "item", content: ["A"], children }] }],
+    });
+    const nested = withItem([
+      { type: "bulletList", id: "inner", items: [{ type: "listItem", id: "x", content: ["X"] }] },
+    ]);
+    for (const id of ["item", "outer"]) {
+      expect(promptTargetFingerprint(nested, targetForNode(nested, id))).toBe(
+        promptTargetFingerprint(withItem([]), targetForNode(nested, id)),
+      );
+    }
+  });
+
   it("an UNSTAMPED target never reports drift (older documents stay quiet)", () => {
     const plain = targetForNode(doc, paragraphId);
     expect(plain.fingerprint).toBeUndefined();

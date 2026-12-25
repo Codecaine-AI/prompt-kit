@@ -72,6 +72,8 @@ export interface XmlLine {
 	 * the top level. Lets targeting expand a leaf to its parent (Alt-hover).
 	 */
 	parentNodeId?: string | undefined;
+	/** For item lines: id of the block or item the LIST itself is nested in. */
+	listParentNodeId?: string | undefined;
 	/** For multi-line leaf content (raw / code): line offset within the node. */
 	contentLineIndex?: number | undefined;
 }
@@ -104,10 +106,14 @@ interface Cursor {
  * first and last OWN lines — extended past the last own line while the
  * following lines still belong to the node's subtree (a list's own lines are
  * its item markers, so blocks nested in the FINAL item render after them).
+ *
+ * `nestedLists: false` ends the extent at a list nested in an item or a field.
+ * Stored target fingerprints hash that shorter text.
  */
 export function nodeRenderedLines(
 	lines: readonly XmlLine[],
 	nodeId: string,
+	options: { nestedLists?: boolean | undefined } = {},
 ): XmlLine[] {
 	let first = -1;
 	let last = -1;
@@ -120,8 +126,7 @@ export function nodeRenderedLines(
 	if (first === -1) return [];
 
 	// Line-derived child → parent links, enough to chase trailing descendants:
-	// blocks nested in an item chain block → item → list without needing the
-	// list's own parent (which the line model does not record).
+	// block → item → list → the list's own parent.
 	const parents = new Map<string, string>();
 	for (const line of lines) {
 		if (line.role === "gap") continue;
@@ -129,6 +134,9 @@ export function nodeRenderedLines(
 		// First write wins — duplicated ids must not corrupt a recorded chain.
 		if (line.parentNodeId && !parents.has(target)) {
 			parents.set(target, line.parentNodeId);
+		}
+		if (options.nestedLists !== false && line.listParentNodeId && !parents.has(line.nodeId)) {
+			parents.set(line.nodeId, line.listParentNodeId);
 		}
 	}
 	const inSubtree = (id: string): boolean => {
@@ -163,8 +171,9 @@ export function nodeRenderedLines(
 export function nodeRenderedText(
 	lines: readonly XmlLine[],
 	nodeId: string,
+	options: { nestedLists?: boolean | undefined } = {},
 ): string {
-	return nodeRenderedLines(lines, nodeId)
+	return nodeRenderedLines(lines, nodeId, options)
 		.map((line) => line.text)
 		.join("\n");
 }
@@ -310,7 +319,7 @@ function emitNode(
 			return;
 		case "bulletList":
 		case "orderedList":
-			emitList(node, level, cursor);
+			emitList(node, level, cursor, parentNodeId);
 			return;
 		case "field":
 			emitField(node, level, cursor, parentNodeId);
@@ -391,7 +400,12 @@ function emitContextUsage(
  * surface list-item children inline, we render them faithfully as content lines
  * so the whole-doc string still matches.
  */
-function emitList(node: PromptListNode, level: number, cursor: Cursor): void {
+function emitList(
+	node: PromptListNode,
+	level: number,
+	cursor: Cursor,
+	parentNodeId?: string,
+): void {
 	const start = node.type === "orderedList" ? (node.start ?? 1) : 0;
 	const pad = indent(level, cursor.ctx.indentText);
 	const listId = requireId(node);
@@ -409,6 +423,7 @@ function emitList(node: PromptListNode, level: number, cursor: Cursor): void {
 			// The item is its own annotation target; the list is its parent.
 			itemId: item.id,
 			parentNodeId: listId,
+			listParentNodeId: parentNodeId,
 		});
 		const children = item.children ?? [];
 		if (children.length > 0) {

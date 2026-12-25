@@ -82,11 +82,19 @@ export function nodeRowElements(
  * (`data-prompt-parent-node-id`). Rings/anchors built from this set span a
  * whole list (item rows carry item ids, so the list has no own rows), an
  * item's nested blocks, or a section's body. Document order.
+ *
+ * With `lines`, a node that has no close row also gets its deeper rows, such
+ * as a list nested in an item. A close row already bounds a section's ring.
  */
 export function annotationRowElements(
 	scope: ParentNode,
 	nodeId: string,
+	lines: readonly XmlLine[] = [],
 ): HTMLElement[] {
+	if (!lines.some((line) => line.role === "close" && line.nodeId === nodeId)) {
+		const aligned = alignedNodeRows(scope, lines, nodeId, null);
+		if (aligned) return aligned.rowElements;
+	}
 	return Array.from(
 		scope.querySelectorAll<HTMLElement>("[data-prompt-node-id]"),
 	).filter(
@@ -116,7 +124,7 @@ export function promptRangeRowElements(
 		null,
 		target.docId,
 	);
-	if (!aligned) return annotationRowElements(container, target.nodeId);
+	if (!aligned) return annotationRowElements(container, target.nodeId, lines);
 	const rows: HTMLElement[] = [];
 	let cursor = 0;
 	for (let index = 0; index < aligned.nodeLines.length; index += 1) {
@@ -275,7 +283,7 @@ function nearestCommonAncestor(
  * matching run exists.
  */
 function alignedNodeRows(
-	container: HTMLElement,
+	container: ParentNode,
 	lines: readonly XmlLine[],
 	nodeId: string,
 	anchorRow: HTMLElement | null,
