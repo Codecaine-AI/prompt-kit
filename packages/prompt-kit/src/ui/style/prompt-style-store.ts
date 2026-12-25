@@ -60,10 +60,21 @@ export function createPromptStyleSettingsStore(
 ): PromptStyleSettingsStore {
 	const listeners = new Set<() => void>();
 	let current: PromptStyleSettings | undefined;
+	/** The settings storage held at the last read or save, as JSON. */
+	let stored: string | undefined;
 	let events: PromptStyleEventSource | null = null;
 
+	/** Reads storage. The current object stays while storage holds the same settings. */
+	const refresh = (): PromptStyleSettings => {
+		const loaded = loadPromptStyleSettings(options.storage);
+		const json = JSON.stringify(loaded);
+		if (current === undefined || json !== stored) current = loaded;
+		stored = json;
+		return current;
+	};
 	const publish = (next: PromptStyleSettings) => {
 		current = next;
+		stored = JSON.stringify(loadPromptStyleSettings(options.storage));
 		for (const listener of [...listeners]) listener();
 	};
 	const onStorage = (event: { readonly key: string | null }) => {
@@ -72,7 +83,8 @@ export function createPromptStyleSettingsStore(
 	};
 
 	return {
-		get: () => (current ??= loadPromptStyleSettings(options.storage)),
+		// With no subscriber, no storage event keeps the current settings fresh.
+		get: () => (current === undefined || listeners.size === 0 ? refresh() : current),
 		update: (next) => {
 			const normalized = normalizePromptStyleSettings(next);
 			savePromptStyleSettings(normalized, options.storage);
@@ -88,6 +100,7 @@ export function createPromptStyleSettingsStore(
 			if (listeners.size === 1) {
 				events = options.events === undefined ? defaultEvents() : options.events;
 				events?.addEventListener("storage", onStorage);
+				if (current !== undefined) refresh();
 			}
 			return () => {
 				if (!listeners.delete(listener) || listeners.size > 0) return;

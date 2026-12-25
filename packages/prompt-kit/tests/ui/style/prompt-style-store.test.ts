@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Stream } from "effect";
 
 import {
+	loadPromptStyleSettings,
 	PROMPT_STYLE_DEFAULTS,
 	PROMPT_STYLE_STORAGE_KEY,
 	savePromptStyleSettings,
@@ -102,6 +103,29 @@ describe("prompt style settings store", () => {
 
 		stop();
 		expect(tabs.listeners.size).toBe(0);
+	});
+
+	it("reads and updates from another tab's save made while nothing was subscribed", () => {
+		const storage = memoryStorage();
+		const store = createPromptStyleSettingsStore({ storage, events: otherTabs() });
+		const stop = store.subscribe(() => {});
+		store.get();
+		stop();
+
+		savePromptStyleSettings({ ...PROMPT_STYLE_DEFAULTS, fontSize: 20 }, storage);
+		expect(store.get().fontSize).toBe(20);
+
+		savePromptStyleSettings({ ...PROMPT_STYLE_DEFAULTS, fontSize: 22 }, storage);
+		store.subscribe(() => {});
+		store.update({ ...store.get(), marginLeft: 60 });
+		expect(loadPromptStyleSettings(storage)).toMatchObject({ fontSize: 22, marginLeft: 60 });
+	});
+
+	it("keeps an update that storage could not save", () => {
+		const blocked: PromptStyleStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+		const store = createPromptStyleSettingsStore({ storage: blocked, events: null });
+		store.update({ ...PROMPT_STYLE_DEFAULTS, fontSize: 18 });
+		expect(store.get().fontSize).toBe(18);
 	});
 
 	it.effect("the stream gives the current settings, then each change, and stops listening when it ends", () =>
