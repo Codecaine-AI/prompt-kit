@@ -97,7 +97,7 @@ export function registerNestedLists(
 	}
 }
 
-/** Renames a section's tag (the "type name as header" menu action). */
+/** Names a section, from the inline tag editor and the block menu. */
 export function retagSection(
 	prompt: PromptDocument,
 	entry: PromptEditorTreeEntry,
@@ -105,7 +105,7 @@ export function retagSection(
 	onPromptChange: PromptFlowChangeHandler,
 ): void {
 	updateNode(prompt, entry, onPromptChange, (current) =>
-		current.type === "section" ? { ...current, tag } : current,
+		current.type === "section" ? { ...current, tag: sanitizeSectionTag(tag) } : current,
 	);
 }
 
@@ -315,13 +315,9 @@ export function commitEdit(
 ): void {
 	const node = entry.node;
 	switch (node.type) {
-		case "section": {
-			const tag = sanitizeSectionTag(nextValue);
-			updateNode(prompt, entry, onPromptChange, (current) =>
-				current.type === "section" ? { ...current, tag } : current,
-			);
+		case "section":
+			retagSection(prompt, entry, nextValue, onPromptChange);
 			return;
-		}
 		case "paragraph":
 			updateNode(prompt, entry, onPromptChange, (current) =>
 				current.type === "paragraph"
