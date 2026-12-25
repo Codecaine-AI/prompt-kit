@@ -283,6 +283,28 @@ describe("PromptFlowXml update", () => {
 			assert.strictEqual(s.model.editTarget?.nodeId, "p0");
 		}));
 
+	it.effect.each([
+		{ input: "text", message: Message.UpdatedEditorText({ value: "Alpha!", selectionStart: 6, selectionEnd: 6 }) },
+		{ input: "Enter", message: Message.PressedEditorKey({ key: "Enter", shift: false, ctrl: false, alt: false, meta: false, selectionStart: 5, selectionEnd: 5 }) },
+		{ input: "a paste", message: Message.CompletedReadEditorSelection({ text: "- One\n- Two", editor: { value: "Alpha", start: 5, end: 5 } }) },
+		{ input: "a slash command", message: Message.PickedSlashCommand({ commandId: "section" }) },
+	])("$input that comes after a new document, before its edit session ends, changes nothing", ({ input, message }) =>
+		Effect.gen(function* () {
+			const prompt = promptOf(paragraph("p0", input === "a slash command" ? "" : "Alpha"));
+			const s = yield* open({ prompt, documentVersion: 0 });
+			s.send(Message.ClickedRowBody({ row: 0, shift: false }));
+			parent(s);
+			if (input === "a slash command") {
+				s.send(Message.UpdatedEditorText({ value: "/", selectionStart: 1, selectionEnd: 1 }));
+				parent(s);
+			}
+			s.props({ prompt: promptOf(paragraph("p0", input === "a slash command" ? "/" : "A new text")), documentVersion: 1 });
+			s.send(message);
+			s.emitted(PromptFlowXmlEvents.ChangedEditTarget({ nodeId: undefined }));
+			assert.isNull(s.model.editTarget);
+			assert.isFalse(s.subscriptions.includes("replaced-document"));
+		}));
+
 	it.effect("an item drop that nests commits every step as ONE change, then flashes", () =>
 		Effect.gen(function* () {
 			const prompt = mixed();

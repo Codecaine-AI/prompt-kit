@@ -490,6 +490,15 @@ describe("PromptLab: a new version that the lab has not taken yet", () => {
 			}),
 	);
 
+	it.effect("a key on the old document changes nothing for a host with no save", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(PromptLabNoDeps, base);
+			const key = edit(s.model.history.present, "outro", "Third.", s.model.documentVersion);
+			s.props({ ...base, prompt: next }).send(key);
+			assert.include(textOf(s.model.history.present, "intro"), "A new version.");
+			assert.strictEqual(s.model.history.undo.length, 0);
+		}));
+
 	it.effect("a save that ends then starts no trailing save of the old document", () =>
 		Effect.gen(function* () {
 			const { s, sent, succeeded } = yield* savingFirst;
