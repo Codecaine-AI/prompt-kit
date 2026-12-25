@@ -434,5 +434,8 @@ export function targetFingerprintChanged(
 ): boolean {
   if (target.fingerprint === undefined) return false;
   const current = promptTargetFingerprint(doc, target);
-  return current !== undefined && current !== target.fingerprint;
+  if (current !== undefined) return current !== target.fingerprint;
+  // A cleared top-level paragraph renders no text, but it is still in the document.
+  return doc.id === target.docId &&
+    doc.nodes.some((node) => node.type === "paragraph" && node.id === target.nodeId);
 }

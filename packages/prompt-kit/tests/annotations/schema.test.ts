@@ -465,6 +465,14 @@ describe("target fingerprints", () => {
     expect(targetFingerprintChanged(edited, untouched)).toBe(false);
   });
 
+  it("reports a top-level paragraph whose text was cleared, but not a deleted one", () => {
+    const withNodes = (nodes: PromptDocument["nodes"]): PromptDocument => ({ ...doc, nodes });
+    const before = withNodes([{ type: "paragraph", id: "top", content: ["Hi."] }]);
+    const filed = withTargetFingerprint(before, targetForNode(before, "top"));
+    expect(targetFingerprintChanged(withNodes([{ type: "paragraph", id: "top", content: [] }]), filed)).toBe(true);
+    expect(targetFingerprintChanged(withNodes([]), filed)).toBe(false);
+  });
+
   it("a list nested in an item does not move the item's stored fingerprint", () => {
     const withItem = (children: PromptDocument["nodes"]): PromptDocument => ({
       ...doc,
