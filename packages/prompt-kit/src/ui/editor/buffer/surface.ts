@@ -199,6 +199,11 @@ export class Surface {
 		return regionGeometry(this.props.stagedRegions);
 	}
 
+	/** Whether a staged proposal is drawn in place of this row: it takes no caret and no edit. */
+	isReplacedRow(row: number): boolean {
+		return this.regions.replacedRows.has(this.savedRowIndices?.[row] ?? row);
+	}
+
 	get insertsByRow(): ReadonlyMap<number, ReadonlyArray<PromptFlowInlineInsert>> {
 		return insertsByRow(this.props.inlineInserts, this.savedLines.length);
 	}

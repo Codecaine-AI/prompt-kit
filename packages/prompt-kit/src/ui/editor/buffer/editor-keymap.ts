@@ -63,6 +63,8 @@ export interface EditorKeyContext {
 	entriesById: ReadonlyMap<string, PromptEditorTreeEntry>;
 	prompt: PromptDocument;
 	onPromptChange: PromptFlowChangeHandler;
+	/** Whether a staged proposal is drawn in place of the row. The keys step over such a row and never edit it. */
+	isReplacedRow?: ((row: number) => boolean) | undefined;
 	/**
 	 * Moves the edit target. The surface remounts the editor for every move, so
 	 * `caret` is applied exactly once, on mount, with focus already restored.
@@ -170,7 +172,7 @@ export function handleEditorKey(
 			const points = collectEditPoints(context.lines);
 			const index = currentPointIndex(points, line);
 			if (index < 0) return;
-			const target = points[previous ? index - 1 : index + 1];
+			const target = visiblePoint(points, index, previous ? -1 : 1, context);
 			if (!target) return;
 			event.preventDefault();
 			context.moveEdit(pointTarget(target, previous ? "end" : 0));
@@ -188,7 +190,7 @@ export function handleEditorKey(
 			const points = collectEditPoints(context.lines);
 			const index = currentPointIndex(points, line);
 			if (index < 0) return;
-			const target = points[up ? index - 1 : index + 1];
+			const target = visiblePoint(points, index, up ? -1 : 1, context);
 			if (!target) return;
 			event.preventDefault();
 			context.moveEdit(pointTarget(target, up ? "end" : 0));
@@ -215,6 +217,15 @@ function currentPointIndex(
 		nodeId: line.nodeId,
 		itemIndex: line.itemIndex,
 	});
+}
+
+/** The nearest caret target above (`step` -1) or below (1) that no staged proposal replaces. */
+function visiblePoint(points: readonly EditPoint[], index: number, step: -1 | 1, context: EditorKeyContext): EditPoint | undefined {
+	for (let at = index + step; at >= 0 && at < points.length; at += step) {
+		const point = points[at];
+		if (point && context.isReplacedRow?.(point.row) !== true) return point;
+	}
+	return undefined;
 }
 
 function pointTarget(point: EditPoint, caret: number | "end"): EditTarget {
@@ -277,6 +288,15 @@ function applyBackspace(
 	const index = currentPointIndex(points, line);
 	if (index < 0) return;
 
+	const above = points[index - 1];
+	if (line.role !== "item" && above && context.isReplacedRow?.(above.row) === true) {
+		// The row above belongs to a staged proposal: nothing joins it.
+		const previous = visiblePoint(points, index, -1, context);
+		if (line.node.type === "paragraph" && value.length === 0) removeEmptyParagraph(context, line.nodeId, previous);
+		else if (previous) moveEdit(pointTarget(previous, "end"));
+		return;
+	}
+
 	const resolution = resolveBackspace(lines, points, index, {
 		valueIsEmpty: value.length === 0,
 		entriesById,
@@ -318,24 +338,16 @@ function applyBackspace(
 			return;
 		}
 
-		case "remove-empty-paragraph": {
-			const result = removeParagraphSteps(prompt, resolution.nodeId);
-			if (result.steps.length === 0) return;
-			onPromptChange(
-				result.prompt,
-				resolution.previous?.nodeId,
-				result.steps,
-			);
-			landAfterRemoval(context, resolution.previous);
+		case "remove-empty-paragraph":
+			removeEmptyParagraph(context, resolution.nodeId, resolution.previous);
 			return;
-		}
 	}
 }
 
-function landAfterRemoval(
-	context: EditorKeyContext,
-	previous: EditPoint | undefined,
-): void {
+function removeEmptyParagraph(context: EditorKeyContext, nodeId: string, previous: EditPoint | undefined): void {
+	const result = removeParagraphSteps(context.prompt, nodeId);
+	if (result.steps.length === 0) return;
+	context.onPromptChange(result.prompt, previous?.nodeId, result.steps);
 	if (previous) context.moveEdit(pointTarget(previous, "end"));
 	else context.endEdit();
 }
@@ -345,6 +357,9 @@ function applyDeleteForward(line: XmlLine, context: EditorKeyContext): void {
 	const points = collectEditPoints(lines);
 	const index = currentPointIndex(points, line);
 	if (index < 0) return;
+
+	const below = points[index + 1];
+	if (below && context.isReplacedRow?.(below.row) === true) return;
 
 	const resolution = resolveDeleteForward(lines, points, index, entriesById);
 

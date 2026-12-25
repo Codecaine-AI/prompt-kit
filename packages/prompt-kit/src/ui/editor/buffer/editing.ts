@@ -341,17 +341,12 @@ export function insertAndEdit(
 			const boundary = target.index + (position === "after" ? 1 : 0);
 			const siblings = surface.derived.tree.filter((entry) => samePath(entry.parentPath, target.parentPath));
 			const candidates = [boundary, boundary - 1].map((index) => siblings.find((entry) => entry.index === index));
-			const replaced = surface.regions.replacedRows;
-			const savedIndices = surface.savedRowIndices;
 			const empty = candidates.find(
 				(entry) =>
 					entry !== undefined &&
 					entry.node.type === "paragraph" &&
 					entry.node.content.every((part) => typeof part === "string" && part.length === 0) &&
-					surface.lines.some(
-						(line, index) =>
-							line.nodeId === entry.id && line.editable && !replaced.has(savedIndices?.[index] ?? index),
-					),
+					surface.lines.some((line, row) => line.nodeId === entry.id && line.editable && !surface.isReplacedRow(row)),
 			);
 			if (empty) {
 				t.focusEdit({ nodeId: empty.id, caret: 0 });
@@ -564,6 +559,7 @@ export function pressEditorKey(t: Transition, facts: EditorKeyFacts): boolean {
 		entriesById: t.surface.entriesById,
 		prompt: t.prompt,
 		onPromptChange: t.onPromptChange,
+		isReplacedRow: (row) => t.surface.isReplacedRow(row),
 		moveEdit: (target) => t.focusEdit(target),
 		endEdit: () => t.endEdit(),
 	};

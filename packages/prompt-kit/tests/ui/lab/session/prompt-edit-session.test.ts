@@ -90,6 +90,23 @@ describe("prompt-edit-session helpers", () => {
 		expect(plan.rowStart).toBe(2);
 	});
 
+	it("stagedRowPlan shows the replacement of the second of two equal paragraphs", () => {
+		const twins: PromptDocument = {
+			...prompt,
+			nodes: ["first", "second"].map((id) => ({ type: "paragraph", id, content: ["Same"] })),
+		};
+		const before = buildXmlLineModel(twins);
+		const second = { changedIds: ["second"], renderedBefore: before.rendered, renderedAfter: "Same\n\nNew" };
+		expect(stagedRowPlan(before.lines, second)).toMatchObject({ rowStart: 2, delLines: ["Same"], addLines: ["New"] });
+		// A draft with a paragraph above has other row numbers than the proposal's text: the search still finds the rows.
+		const shifted = buildXmlLineModel({
+			...twins,
+			nodes: [{ type: "paragraph", id: "added", content: ["Added"] }, ...twins.nodes],
+		});
+		const first = { changedIds: ["first"], renderedBefore: before.rendered, renderedAfter: "New\n\nSame" };
+		expect(stagedRowPlan(shifted.lines, first)).toMatchObject({ rowStart: 2, delLines: ["Same"], addLines: ["New"] });
+	});
+
 	it("stagedRowPlan returns null when no changed id is on screen", () => {
 		expect(
 			stagedRowPlan(lines, {
