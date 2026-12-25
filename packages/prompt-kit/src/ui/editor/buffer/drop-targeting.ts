@@ -73,8 +73,8 @@ export interface MeasuredItemSlot extends ItemSlotCandidate {
  * - slots strictly INSIDE the dragged run do not exist while it is lifted;
  * - the run's own edges (`fromIndex`, `fromIndex + count`) survive as `dead`
  *   candidates — the put-it-back band that never renders an indicator;
- * - every candidate whose boundary row lies inside the dragged subtree's row
- *   range is erased (a carried nested list offers no targets).
+ * - every candidate of an item inside the dragged subtree's row range is
+ *   erased (a carried nested list offers no targets).
  */
 export function enumerateItemSlotCandidates(
 	lines: readonly XmlLine[],
@@ -99,7 +99,7 @@ export function enumerateItemSlotCandidates(
 	const out: ItemSlotCandidate[] = [];
 	for (const [listId, entries] of byList) {
 		const isSourceList = listId === source.listId;
-		const push = (candidate: ItemSlotCandidate) => {
+		const push = (candidate: ItemSlotCandidate, itemRow: number) => {
 			if (isSourceList) {
 				// Boundaries strictly inside the lifted run do not exist.
 				if (
@@ -119,7 +119,7 @@ export function enumerateItemSlotCandidates(
 				}
 			}
 			// A list carried INSIDE the dragged subtree offers no targets.
-			if (inDraggedRows(candidate.rowIndex)) return;
+			if (inDraggedRows(itemRow)) return;
 			out.push(candidate);
 		};
 
@@ -132,9 +132,10 @@ export function enumerateItemSlotCandidates(
 				edge: "top",
 				depth: entry.line.depth,
 				dead: false,
-			});
+			}, entry.rowIndex);
 		}
 		// After the last item's FULL extent, so a multi-line tail is not split.
+		// That extent can end in the dragged rows while the list itself stays.
 		const last = entries[entries.length - 1]!;
 		const lastExtent = last.line.itemId
 			? itemRanges.get(last.line.itemId)
@@ -147,7 +148,7 @@ export function enumerateItemSlotCandidates(
 			edge: "bottom",
 			depth: last.line.depth,
 			dead: false,
-		});
+		}, last.rowIndex);
 	}
 
 	// Nest candidates: one depth deeper, under every item WITHOUT a list child
