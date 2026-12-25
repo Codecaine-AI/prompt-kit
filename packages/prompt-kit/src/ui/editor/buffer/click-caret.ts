@@ -1,6 +1,7 @@
 // Slice: click-point → caret-offset mapping for entering edit mode at the
 // clicked character instead of position 0. DOM-only; kept out of the pure
 // keyboard-model module.
+import { inlineToEditableText } from "../model";
 import type { XmlLine } from "../../../document/render/line-model";
 
 /**
@@ -86,9 +87,28 @@ export function textOffsetOfSelectionPoint(
 /**
  * Leading characters of `line.text` that the renderer emits as indentation.
  * This is the default display prefix for a row that renders its whole line.
+ * Spaces the value itself starts with are text, not indentation.
  */
 export function lineIndentLength(line: XmlLine): number {
-	return line.text.match(/^ */)?.[0].length ?? 0;
+	return leadingSpaces(line.text) - leadingSpaces(ownLineText(line));
+}
+
+function leadingSpaces(text: string): number {
+	return text.match(/^ */)?.[0].length ?? 0;
+}
+
+/** What the node's value holds at the start of `line`, for rows that open with the value. */
+function ownLineText(line: XmlLine): string {
+	const node = line.node;
+	switch (node.type) {
+		case "raw":
+		case "codeBlock":
+			return (node.type === "raw" ? node.value : node.code).split("\n")[line.contentLineIndex ?? 0] ?? "";
+		case "paragraph":
+			return inlineToEditableText(node.content);
+		default:
+			return "";
+	}
 }
 
 /**

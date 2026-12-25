@@ -9,6 +9,7 @@ import { SeatEditor } from "./GrowTextArea";
 import { MeasureRows } from "./node-geometry";
 import {
 	PromptFlowXmlEvents,
+	LocateRowCaret,
 	PromptFlowXmlMessage,
 	ResolveScrollerClick,
 	ScrollBufferTo,
@@ -62,6 +63,16 @@ describe("PromptFlowXml", () => {
 			assert.strictEqual(editorValue(s), "Beta");
 			assert.deepStrictEqual(events, [PromptFlowXmlEvents.ChangedEditTarget({ nodeId: "p1" })]);
 			s.expect(HtmlLocator.role("textbox")).toHaveValue("Beta");
+		}));
+
+	it.effect("scene: a click in an indented code line lands the caret where it was clicked", () =>
+		Effect.gen(function* () {
+			const s = yield* editorScene(promptOf(section("s", "code", [{ type: "codeBlock", id: "c", code: "def f():\n    return x" }])));
+			// Rows: <code> 0, fence 1, the code 2 and 3. The section adds 4 spaces, the code its own 4.
+			s.click(Locator.inside(Locator.attr("data-row-index", "3"), Locator.attr("data-prompt-row-content")));
+			s.resolve(LocateRowCaret, PromptFlowXmlMessage.CompletedLocateRowCaret({ row: 3, offset: 15, selecting: false }));
+			settle(s);
+			s.expectMount(SeatEditor({ caret: "def f():\n    return ".length, value: "def f():\n    return x" }));
 		}));
 
 	it.effect("scene: typing asks for the new text, with no selection echo", () =>

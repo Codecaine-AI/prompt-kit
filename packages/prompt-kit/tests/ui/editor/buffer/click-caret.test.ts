@@ -50,6 +50,13 @@ describe("caretForLineClick", () => {
 		expect(caretForLineClick(row, 2, lineIndentLength(row))).toBe(0);
 	});
 
+	it("the value's own leading spaces are not indent", () => {
+		const code: PromptBlockNode = { type: "codeBlock", id: "c1", code: "a\n  b\n" };
+		expect(lineIndentLength(line("      b", code, { contentLineIndex: 1 }))).toBe(4);
+		expect(lineIndentLength(line("", code, { contentLineIndex: 2 }))).toBe(0);
+		expect(lineIndentLength(line("      hi", { type: "paragraph", id: "p2", content: ["  hi"] }))).toBe(4);
+	});
+
 	it("list items take the same path with a zero display prefix", () => {
 		// The item's marker is separate trim, so its container renders only the
 		// content: a click offset maps straight onto the editable value.
