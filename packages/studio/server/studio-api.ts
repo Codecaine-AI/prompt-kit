@@ -1,4 +1,5 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
+import { pipeline } from "node:stream";
 import { discoverPromptProjects, ensureDaemon } from "@codecaine-ai/prompt-kit-mcp";
 import { createPromptStore } from "@codecaine-ai/prompt-kit-server";
 import { Cause, Data, Effect, Exit, Schema } from "effect";
@@ -214,7 +215,8 @@ function proxy(req: IncomingMessage, res: ServerResponse, service: PromptService
     res.writeHead(proxyRes.statusCode ?? 502, out);
     // SSE: the headers go out now, then each frame as it arrives.
     res.flushHeaders();
-    proxyRes.pipe(res);
+    // A service that drops the connection closes the page's response too, so its EventSource reconnects.
+    pipeline(proxyRes, res, () => {});
   });
   proxyReq.on("error", () => {
     if (res.headersSent) res.destroy();
