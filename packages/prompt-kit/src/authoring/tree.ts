@@ -92,7 +92,7 @@ export function applyStep(doc: PromptDocument, step: PromptStep, rootId: string)
 	}
 }
 
-function merge(node: PromptBlockNode, patch: object): PromptBlockNode {
+export function merge(node: PromptBlockNode, patch: object): PromptBlockNode {
 	const result = { ...node, ...patch } as unknown as Record<string, unknown>;
 	for (const key of Object.keys(result)) if (result[key] === undefined) delete result[key];
 	return result as unknown as PromptBlockNode;

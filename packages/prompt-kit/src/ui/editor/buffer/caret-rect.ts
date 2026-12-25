@@ -1,5 +1,4 @@
 // Slice: where the caret is on screen. DOM-only, kept out of the pure modules.
-import type { SlashMenuAnchor } from "../domain";
 
 /**
  * Viewport box of the caret in a monospace textarea.
@@ -12,7 +11,7 @@ import type { SlashMenuAnchor } from "../domain";
 export function caretAnchor(
 	element: HTMLTextAreaElement,
 	column: number,
-): SlashMenuAnchor {
+) {
 	const rect = element.getBoundingClientRect();
 	const style = getComputedStyle(element);
 	const advance = characterAdvance(style);
@@ -22,7 +21,6 @@ export function caretAnchor(
 		top: rect.top,
 		left: rect.left + column * advance,
 		bottom: rect.top + height,
-		height,
 	};
 }
 

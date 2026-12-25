@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { Data, Effect } from "effect";
 import { normalizeDeclarations } from "./declarations";
 import type { DiscoveredPrompt, PromptProject } from "./discovery";
-import { messageOf } from "./errors";
+import { messageOf, record } from "./errors";
 
 export interface PromptToolResult {
   content: Array<{ type: "text"; text: string }>;
@@ -66,18 +66,14 @@ delete embeddedPromptEditOpsSchema.$defs;
 delete embeddedPromptEditOpsSchema.$id;
 delete embeddedPromptEditOpsSchema.$schema;
 
-function result(data: Record<string, unknown>, error = data.ok === false): PromptToolResult {
+export function result(data: Record<string, unknown>, error = data.ok === false): PromptToolResult {
   return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, ...(error ? { isError: true } : {}) };
 }
 
 /** validatePrompt's options for a prompt whose declarations may be unknown. */
 const declared = (declaredVariables: string[] | undefined) => declaredVariables === undefined ? {} : { declaredVariables };
 
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function exact(args: unknown, required: string[], optional: string[] = []): Effect.Effect<Record<string, unknown>, ToolRefused> {
+export function exact(args: unknown, required: string[], optional: string[] = []): Effect.Effect<Record<string, unknown>, ToolRefused> {
   if (!record(args)) return refuse("Tool arguments must be an object.");
   const allowed = new Set([...required, ...optional]);
   const extras = Object.keys(args).filter((key) => !allowed.has(key));

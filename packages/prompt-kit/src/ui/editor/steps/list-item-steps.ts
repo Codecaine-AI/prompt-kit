@@ -201,28 +201,6 @@ export function setListItemContentStep(
 }
 
 /**
- * Inserts a new item at `atIndex` (clamped). `content` defaults to a single
- * empty string so the new row is immediately editable. Returns the index of the
- * inserted item so the caller can focus it.
- */
-export function insertListItemStep(
-	prompt: PromptDocument,
-	listId: string,
-	atIndex: number,
-	content: PromptInline[] = emptyInline(),
-): ListItemStepResult {
-	let inserted = atIndex;
-	const result = updateListByIdWithStep(prompt, listId, (node) => {
-		const items = [...node.items];
-		inserted = Math.min(Math.max(atIndex, 0), items.length);
-		const newItem: ListItemNode = { type: "listItem", content };
-		items.splice(inserted, 0, newItem);
-		return withItems(node, items);
-	});
-	return { prompt: result.prompt, step: result.step, focusItemIndex: inserted };
-}
-
-/**
  * Removes the item at `itemIndex`. If it was the only item the list node is
  * left empty (`items: []`); callers that want the whole list gone on last-item
  * removal should special-case that before calling. Returns the index of a

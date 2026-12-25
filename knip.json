@@ -12,7 +12,6 @@
       "entry": [
         "src/cli.ts",
         "src/index.ts",
-        "src/__render.ts",
         "src/**/*.test.ts"
       ]
     },
@@ -25,7 +24,7 @@
     },
     "packages/prompt-kit": {
       "entry": [
-        "src/**/*.browser.fixture.{ts,tsx}",
+        "src/**/*.browser.fixture.ts",
         "browser/main.ts",
         "browser/vite.config.ts"
       ]

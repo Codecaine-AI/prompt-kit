@@ -163,18 +163,10 @@ const PaletteButton = <M>(h: Html.H<M>, option: InsertOption, onClick: M) =>
 const PALETTE_HEADING =
 	"mr-1 text-[length:var(--ds-font-size-micro)] uppercase tracking-[var(--ds-letter-spacing-micro-wide)] text-muted-foreground";
 
-/** The insert buttons: "Add" after the block, and "Inside" it when it takes children. */
+/** The insert buttons, under "Add". */
 const InsertPalette = <M>(
 	h: Html.H<M>,
-	{
-		canInsertChild,
-		onInsert,
-		onInsertChild,
-	}: {
-		readonly canInsertChild: boolean;
-		readonly onInsert: (type: PromptBlockNodeType) => M;
-		readonly onInsertChild: (type: PromptBlockNodeType) => M;
-	},
+	{ onInsert }: { readonly onInsert: (type: PromptBlockNodeType) => M },
 ) =>
 	h.div
 		.class("w-fit max-w-full rounded-[var(--ds-radius-base)] border border-border bg-card p-2 shadow-[shadow:var(--ds-shadow-glass)]")
@@ -185,13 +177,6 @@ const InsertPalette = <M>(
 					h.span.class(PALETTE_HEADING).children("Add"),
 					...INSERT_OPTIONS.map((option) => PaletteButton(h, option, onInsert(option.type)).key(option.type)),
 				),
-			canInsertChild &&
-				h.div
-					.class("mt-1.5 flex flex-wrap items-center gap-1 border-t border-border/70 pt-1.5")
-					.children(
-						h.span.class(PALETTE_HEADING).children("Inside"),
-						...INSERT_OPTIONS.map((option) => PaletteButton(h, option, onInsertChild(option.type)).key(option.type)),
-					),
 		);
 
 /** The empty document: a prompt to start, and the palette. */
@@ -200,7 +185,7 @@ export const EmptyFlow = <M>(h: Html.H<M>, { onInsert }: { readonly onInsert: (t
 		.class("rounded-[var(--ds-radius-base)] border border-dashed border-border bg-card/70 p-5")
 		.children(
 			h.p.class("mb-3 text-[length:var(--ds-font-size-ui-sm)] text-muted-foreground").children("Start with a block."),
-			InsertPalette(h, { canInsertChild: false, onInsert, onInsertChild: onInsert }),
+			InsertPalette(h, { onInsert }),
 		);
 
 export function canHaveChildren(node: PromptBlockNode): boolean {

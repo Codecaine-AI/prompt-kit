@@ -526,10 +526,3 @@ function updateAtPath<TValue>(
     [head as string]: updateAtPath(object[head as string], tail, updater),
   } as TValue;
 }
-
-function getPathValue(value: unknown, path: PromptNodePath): unknown {
-  return path.reduce((current, key) => {
-    if (current === null || current === undefined) return undefined;
-    return (current as Record<string, unknown>)[key as string];
-  }, value);
-}

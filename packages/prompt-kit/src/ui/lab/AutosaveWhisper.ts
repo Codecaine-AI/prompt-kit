@@ -16,7 +16,6 @@ export interface AutosaveWhisperOptions<M> {
 	/** A save is in flight. */
 	readonly saving: boolean;
 	readonly saveErrors: ReadonlyArray<string>;
-	readonly retryDisabled: boolean;
 	readonly onRetry: M;
 }
 
@@ -37,9 +36,8 @@ export const AutosaveWhisper = <M>(h: Html.H<M>, options: AutosaveWhisperOptions
 								h.button
 									.attr("type", "button")
 									.on("click", options.onRetry)
-									.disabled(options.retryDisabled)
 									.class(
-										"pointer-events-auto underline underline-offset-2 hover:text-destructive/80 disabled:cursor-not-allowed disabled:no-underline",
+										"pointer-events-auto underline underline-offset-2 hover:text-destructive/80",
 									)
 									.children("retry"),
 							)

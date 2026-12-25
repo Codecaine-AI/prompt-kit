@@ -161,7 +161,7 @@ export const PlaceSlashMenu = Mount.makeStream(
 						SlashMenuMessage.Placed({
 							placement: resolvePlacement({
 								anchorTop: anchor.top,
-								anchorBottom: anchor.bottom ?? anchor.top + (anchor.height ?? 0),
+								anchorBottom: anchor.bottom,
 								anchorLeft: anchor.left,
 								width: node.offsetWidth,
 								height: node.offsetHeight,

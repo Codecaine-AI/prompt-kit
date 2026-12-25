@@ -7,7 +7,7 @@ import { messageOf } from "./errors";
 import { servedText, topicParts } from "./guidance";
 import { CAPABILITIES, STANDARDS_GATE, requiredTopics } from "./guidance-manifest";
 import { implementationFingerprint } from "./lifecycle";
-import { attempt, createPromptTools, nullable, refuse, ToolRefused, type PromptToolResult } from "./tools";
+import { attempt, createPromptTools, exact as input, nullable, refuse, result as reply, ToolRefused, type PromptToolResult } from "./tools";
 
 interface TaskState {
   workspace: string;
@@ -15,7 +15,6 @@ interface TaskState {
   profile: GuidanceProfile;
   snapshot: GuidanceSnapshot;
   configurationFingerprint: string;
-  implementationFingerprint: string;
   toolContractHash: string;
   /** ms from the service clock: prompts_begin, and the end of the last call that named the task. */
   createdAt: number;
@@ -80,20 +79,6 @@ const nonempty = { type: "string", minLength: 1 };
 const profileSchema = { type: "string", enum: ["agent", "single-output", "generic"] };
 const GUIDANCE_TOPIC_IDS = GUIDANCE_TOPICS.map((topic) => topic.id);
 const objectSchema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
-
-function reply(data: Record<string, unknown>, error = data.ok === false): PromptToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, ...(error ? { isError: true } : {}) };
-}
-
-function input(value: unknown, required: string[], optional: string[] = []): Effect.Effect<Record<string, unknown>, ToolRefused> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return refuse("Tool arguments must be an object.");
-  const args = value as Record<string, unknown>;
-  const allowed = new Set([...required, ...optional]);
-  const extra = Object.keys(args).filter((key) => !allowed.has(key));
-  if (extra.length) return refuse(`Unknown argument${extra.length === 1 ? "" : "s"}: ${extra.join(", ")}.`);
-  for (const key of required) if (typeof args[key] !== "string" || !(args[key] as string).trim()) return refuse(`${key} must be a non-empty string.`);
-  return Effect.succeed(args);
-}
 
 /** Each named argument is absent, null or a non-empty string. */
 function optionalStrings(args: Record<string, unknown>, keys: string[]): Effect.Effect<void, ToolRefused> {
@@ -366,7 +351,7 @@ function buildService(options: InteractionServiceOptions, idleMs: number, maxAge
       yield* capacity;
       const id = randomUUID();
       const task: TaskState = { workspace: found.workspace, project: args.project as string, profile, snapshot, configurationFingerprint: found.configurationFingerprint,
-        implementationFingerprint: startup, toolContractHash: toolContractHash(), createdAt: now(), lastUsedAt: now(), inFlight: 0, topicsRead: new Set(), changed: new Map(), checked: new Map() };
+        toolContractHash: toolContractHash(), createdAt: now(), lastUsedAt: now(), inFlight: 0, topicsRead: new Set(), changed: new Map(), checked: new Map() };
       tasks.set(id, task);
       return reply({ ok: true, task_id: id, profile, snapshot_id: snapshot.snapshotId, project: { id: selectedProject.id, name: selectedProject.name } });
     }
@@ -429,7 +414,6 @@ function buildService(options: InteractionServiceOptions, idleMs: number, maxAge
     callEffect,
     /** Promise facade of callEffect. */
     call: (workspace: string, name: string, rawArgs: Record<string, unknown> = {}) => Effect.runPromise(callEffect(workspace, name, rawArgs)),
-    project: (id: string) => projects.get(id),
     stats: () => { sweep(); return { projects: projects.size, workspaces: workspaces.size, tasks: tasks.size }; },
     close: () => clearInterval(sweeper),
   };

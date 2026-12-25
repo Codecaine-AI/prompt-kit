@@ -10,7 +10,7 @@ import {
 	type PromptEditOpError,
 	type PromptStep,
 } from "./types";
-import { applyStep, childContainer, findBlock, preparedInsertStep } from "./tree";
+import { applyStep, childContainer, findBlock, merge, preparedInsertStep } from "./tree";
 
 /** Compile ID-relative operations sequentially against an immutable scratch document. */
 export function compilePromptEditOps(
@@ -59,7 +59,7 @@ function compileUpdate(doc: PromptDocument, nodeId: string, patch: PromptBlockNo
 	const allowed = PATCH_KEYS[entry.node.type];
 	const invalidKey = Object.keys(record).find((key) => !allowed.has(key));
 	if (invalidKey) return invalidPatch(opIndex, nodeId, `field ${JSON.stringify(invalidKey)} is not valid for a ${entry.node.type} node.`);
-	const merged = mergePatch(entry.node, patch);
+	const merged = merge(entry.node, patch);
 	const shape = validatePromptDocumentShape({
 		kind: "prompt",
 		schemaVersion: "prompt-kit/v1",
@@ -136,12 +136,6 @@ function compileMoveAfter(doc: PromptDocument, nodeId: string, refNodeId: string
 	if (!refAfter) return unknown(opIndex, refNodeId, "move_after reference");
 	const step: PromptStep = { op: "move", from: entry.path, to: [...refAfter.parentPath, refAfter.index + 1] };
 	return { step, doc: applyStep(doc, step, PROMPT_DOCUMENT_ROOT_ID), changedId: nodeId };
-}
-
-function mergePatch(node: PromptBlockNode, patch: PromptBlockNodePatch): PromptBlockNode {
-	const merged = { ...node, ...patch } as unknown as Record<string, unknown>;
-	for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
-	return merged as unknown as PromptBlockNode;
 }
 
 function shallowDiff(before: PromptBlockNode, after: PromptBlockNode): { before: PromptBlockNodePatch; after: PromptBlockNodePatch } | undefined {

@@ -1,8 +1,7 @@
 /**
- * Headless annotation store for hosts without a server. Pure TS — no React
- * import. `document()`/`list()` return immutable snapshots whose identity
- * only changes on mutation, so React hosts can plug `subscribe`/`document`
- * straight into `useSyncExternalStore`.
+ * Headless annotation store for hosts without a server.
+ * `document()`/`list()` return immutable snapshots whose identity
+ * only changes on mutation.
  */
 
 import { createOpenAnnotation } from "./create-open-annotation";

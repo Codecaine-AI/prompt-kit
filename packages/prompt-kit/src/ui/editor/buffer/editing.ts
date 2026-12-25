@@ -6,11 +6,10 @@
 // session is live); a transition reads the first from its `surface` and the
 // second from its draft, so the rules port one to one.
 import type { PromptDocument } from "../../../document/nodes/types";
-import type { PromptBlockNode } from "../../../index";
 import { samePath } from "../../../document/path";
 import type { XmlLine } from "../../../document/render/line-model";
 import type { EditCaret, EditTarget } from "../domain";
-import { createPromptBlockTemplate, editableTextToInline, type PromptBlockNodeType } from "../model";
+import { createPromptBlockTemplate, editableTextToInline, getPromptBlockNodeById, type PromptBlockNodeType } from "../model";
 import { duplicateBlockChange, moveNearChange, removeBlockChange, type PromptChange } from "../shared";
 import { moveBlocksStep, removeBlocksStep } from "../steps/block-run-steps";
 import {
@@ -55,7 +54,6 @@ export type CommandRequest =
 	| { readonly _tag: "LocateRowCaret"; readonly row: number; readonly x: number; readonly y: number }
 	| { readonly _tag: "ResolveScrollerClick"; readonly y: number }
 	| { readonly _tag: "ReadEditorSelection"; readonly text: string }
-	| { readonly _tag: "ScrollBufferTo"; readonly top: number }
 	| { readonly _tag: "WaitBeforeFlashEnd"; readonly millis: number };
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -287,25 +285,6 @@ function itemShiftClick(t: Transition, line: XmlLine): void {
 	t.selectNode(undefined);
 }
 
-/** A just-converted section's tag, for pre-selecting the placeholder name. */
-function sectionTagOf(nodes: ReadonlyArray<PromptBlockNode>, nodeId: string): string | undefined {
-	for (const node of nodes) {
-		if (node.id === nodeId && node.type === "section") return node.tag;
-		const children =
-			node.type === "section" || node.type === "example"
-				? node.children
-				: node.type === "field"
-					? (node.children ?? [])
-					: node.type === "contextUsage"
-						? node.instructions
-						: undefined;
-		if (!children) continue;
-		const found = sectionTagOf(children, nodeId);
-		if (found !== undefined) return found;
-	}
-	return undefined;
-}
-
 /**
  * Commits a structural conversion (slash menu, markdown autoformat) and lands
  * the caret inside what it produced. A section the user just asked for is
@@ -319,7 +298,8 @@ function convertBlock(t: Transition, nodeId: string, target: ConvertParagraphTar
 	if (!result) return false;
 	t.commit(result.prompt, result.focusNodeId, result.steps);
 	if (target === "section") {
-		const tag = sectionTagOf(result.prompt.nodes, nodeId) ?? "";
+		const node = getPromptBlockNodeById(result.prompt, nodeId)?.node;
+		const tag = node?.type === "section" ? node.tag : "";
 		t.focusEdit({ nodeId, caret: [0, tag.length] });
 		return true;
 	}
@@ -797,25 +777,11 @@ function liftSelection(t: Transition, row: number, x: number, y: number): void {
 	if (blockGroup) {
 		const line = t.lines[row];
 		const grabbedId = line && derived.nodeRanges.has(line.nodeId) ? line.nodeId : (blockGroup.blockIds[0] ?? "");
-		requestDrag(t, x, y, true, {
-			kind: "blockRun",
-			parentId: blockGroup.parentId,
-			fromIndex: blockGroup.fromIndex,
-			count: blockGroup.count,
-			blockIds: blockGroup.blockIds,
-			grabbedId,
-		});
+		requestDrag(t, x, y, true, blockRunSpec(blockGroup, grabbedId));
 		return;
 	}
 	if (itemGroup) {
-		requestDrag(t, x, y, true, {
-			kind: "item",
-			listId: itemGroup.listId,
-			itemId: derived.rowItemIds[row] ?? itemGroup.itemIds[0] ?? "",
-			itemIndex: itemGroup.fromIndex,
-			count: itemGroup.count,
-			itemIds: itemGroup.itemIds,
-		});
+		requestDrag(t, x, y, true, itemGroupSpec(itemGroup, derived.rowItemIds[row] ?? itemGroup.itemIds[0] ?? ""));
 	}
 }
 
@@ -849,6 +815,12 @@ export function cancelledPress(t: Transition): void {
 
 type DragSpec = NonNullable<PromptFlowXmlModel["dragRequest"]>["spec"];
 
+const blockRunSpec = ({ parentId, fromIndex, count, blockIds }: NonNullable<Surface["blockGroup"]>, grabbedId: string): DragSpec =>
+	({ kind: "blockRun", parentId, fromIndex, count, blockIds, grabbedId });
+
+const itemGroupSpec = ({ listId, fromIndex, count, itemIds }: NonNullable<Surface["itemGroup"]>, itemId: string): DragSpec =>
+	({ kind: "item", listId, itemId, itemIndex: fromIndex, count, itemIds });
+
 function requestDrag(t: Transition, x: number, y: number, immediate: boolean, spec: DragSpec): void {
 	const id = t.model.dragSeq + 1;
 	t.model.dragSeq = id;
@@ -866,14 +838,7 @@ export function pressedBlockHandle(t: Transition, row: number, x: number, y: num
 	const group = t.surface.blockGroup;
 	if (group && row >= group.rowRange.start && row <= group.rowRange.end) {
 		if (button === 0) {
-			requestDrag(t, x, y, false, {
-				kind: "blockRun",
-				parentId: group.parentId,
-				fromIndex: group.fromIndex,
-				count: group.count,
-				blockIds: group.blockIds,
-				grabbedId: line.nodeId,
-			});
+			requestDrag(t, x, y, false, blockRunSpec(group, line.nodeId));
 		}
 		return;
 	}
@@ -892,14 +857,7 @@ export function pressedItemHandle(t: Transition, row: number, x: number, y: numb
 	const blockGroup = t.surface.blockGroup;
 	if (blockGroup && row >= blockGroup.rowRange.start && row <= blockGroup.rowRange.end) {
 		if (button === 0) {
-			requestDrag(t, x, y, false, {
-				kind: "blockRun",
-				parentId: blockGroup.parentId,
-				fromIndex: blockGroup.fromIndex,
-				count: blockGroup.count,
-				blockIds: blockGroup.blockIds,
-				grabbedId: line.nodeId,
-			});
+			requestDrag(t, x, y, false, blockRunSpec(blockGroup, line.nodeId));
 		}
 		return;
 	}
@@ -913,14 +871,7 @@ export function pressedItemHandle(t: Transition, row: number, x: number, y: numb
 		line.itemIndex < itemGroup.fromIndex + itemGroup.count
 	) {
 		if (button === 0) {
-			requestDrag(t, x, y, false, {
-				kind: "item",
-				listId: itemGroup.listId,
-				itemId: line.itemId,
-				itemIndex: itemGroup.fromIndex,
-				count: itemGroup.count,
-				itemIds: itemGroup.itemIds,
-			});
+			requestDrag(t, x, y, false, itemGroupSpec(itemGroup, line.itemId));
 		}
 		return;
 	}
@@ -1040,7 +991,7 @@ export function itemMenuAction(t: Transition, row: number, action: "duplicate" |
 			return;
 		}
 		case "outdent": {
-			const location = findUnnestLocation(t.prompt, line.nodeId, itemIndex);
+			const location = findUnnestLocation(t.prompt, line.nodeId);
 			if (!location) return;
 			const result = unnestListItemStep(
 				t.prompt,
@@ -1072,7 +1023,7 @@ export const canItemIndent = (line: XmlLine): boolean => (line.itemIndex ?? 0) >
 
 /** Whether the item menu on `row` can outdent: the item's list is nested inside an item. */
 export const canItemOutdent = (prompt: PromptDocument, line: XmlLine): boolean =>
-	findUnnestLocation(prompt, line.nodeId, line.itemIndex ?? 0) !== undefined;
+	findUnnestLocation(prompt, line.nodeId) !== undefined;
 
 // ---------------------------------------------------------------------------
 // The document's keys

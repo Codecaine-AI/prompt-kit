@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { validatePromptDocumentShape, type PromptDocument } from "@codecaine-ai/prompt-kit";
 import { Data, Effect } from "effect";
 import { normalizeDeclarations } from "./declarations";
-import { isMissing, messageOf } from "./errors";
+import { isMissing, messageOf, record as object } from "./errors";
 
 type PromptProfile = "agent" | "single-output" | "generic";
 
@@ -88,10 +88,6 @@ const readJson = (path: string): Effect.Effect<unknown, DiscoveryFailed> => Effe
   try: async () => JSON.parse(await readFile(path, "utf8")) as unknown,
   catch: (cause) => isMissing(cause) ? new FileMissing() : new DiscoveryFailed({ detail: `Cannot read ${path}: ${messageOf(cause)}` }),
 }).pipe(Effect.catchTag("FileMissing", () => Effect.succeed(undefined)));
-
-function object(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 function profile(value: unknown, fallback: PromptProfile = "generic"): Effect.Effect<PromptProfile, DiscoveryFailed> {
   if (value === undefined) return Effect.succeed(fallback);
@@ -178,7 +174,6 @@ const scanCatalog = Effect.fn("discovery.scanCatalog")(function* (projectRoot: s
       const agentDir = parts.length >= 3 && parts.at(-2) === "prompt" ? resolve(catalogRoot, ...parts.slice(0, -2)) : dirname(file);
       const agent = yield* readJson(join(agentDir, "agent.json"));
       if (agent !== undefined && !object(agent)) return yield* fail("agent.json must contain an object");
-      const rel = relativeTarget(projectRoot, file);
       const conventionalRender = parts.at(-2) === "prompt" ? join(dirname(file), "system.md") : join(dirname(file), "prompt.rendered.md");
       prompts.push(yield* loadPrompt(projectRoot, file, {
         profile: object(agent) ? agent.profile ?? defaultProfile : defaultProfile,
@@ -189,7 +184,6 @@ const scanCatalog = Effect.fn("discovery.scanCatalog")(function* (projectRoot: s
         renderedPath: relativeTarget(projectRoot, conventionalRender),
         source: "catalog",
       }));
-      if (!rel) return yield* fail("Invalid empty prompt path");
     });
     yield* one.pipe(Effect.catch((error) => Effect.sync(() => { errors.push({ path: relativeTarget(projectRoot, file), detail: error.message }); })));
   }

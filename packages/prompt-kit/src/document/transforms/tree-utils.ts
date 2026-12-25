@@ -1,10 +1,8 @@
 import type {
   ContextUsageNode,
-  ExampleNode,
   FieldNode,
   ListItemNode,
   PromptBlockNode,
-  SectionNode,
 } from "../nodes/types";
 
 export type BlockMapper = (
@@ -27,7 +25,11 @@ function mapBlockChildren(
 ): PromptBlockNode {
   switch (node.type) {
     case "section":
-      return mapSection(node, mapper);
+    case "example":
+      return {
+        ...node,
+        children: mapPromptBlocks(node.children, mapper),
+      };
     case "bulletList":
     case "orderedList":
       return {
@@ -36,8 +38,6 @@ function mapBlockChildren(
       };
     case "field":
       return mapField(node, mapper);
-    case "example":
-      return mapExample(node, mapper);
     case "contextUsage":
       return mapContextUsage(node, mapper);
     case "paragraph":
@@ -45,13 +45,6 @@ function mapBlockChildren(
     case "raw":
       return node;
   }
-}
-
-function mapSection(node: SectionNode, mapper: BlockMapper): SectionNode {
-  return {
-    ...node,
-    children: mapPromptBlocks(node.children, mapper),
-  };
 }
 
 function mapListItem(node: ListItemNode, mapper: BlockMapper): ListItemNode {
@@ -65,13 +58,6 @@ function mapField(node: FieldNode, mapper: BlockMapper): FieldNode {
   return {
     ...node,
     children: node.children ? mapPromptBlocks(node.children, mapper) : undefined,
-  };
-}
-
-function mapExample(node: ExampleNode, mapper: BlockMapper): ExampleNode {
-  return {
-    ...node,
-    children: mapPromptBlocks(node.children, mapper),
   };
 }
 

@@ -5,40 +5,11 @@
  * surface compares some of them by identity.
  */
 import { Schema } from "effect";
-import type { XmlLine as XmlLineType } from "../../document/render/line-model";
-import type {
-	PromptEditorModel as PromptEditorModelType,
-	PromptEditorTreeEntry as PromptEditorTreeEntryType,
-} from "./model";
 import type { StructuralSelection as StructuralSelectionType } from "./structural-selection";
 import type { PromptStep as PromptStepType } from "./transactions";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** The editor model: the document's tree, rendering and validation. */
-const PromptEditorModel = Schema.declare(
-	(value: unknown): value is PromptEditorModelType =>
-		isRecord(value) && Array.isArray(value["tree"]) && isRecord(value["validation"]),
-	{ identifier: "PromptEditorModel" },
-);
-type PromptEditorModel = PromptEditorModelType;
-
-/** One block of the editor tree: its id, node and path. */
-const PromptEditorTreeEntry = Schema.declare(
-	(value: unknown): value is PromptEditorTreeEntryType =>
-		isRecord(value) && typeof value["id"] === "string" && isRecord(value["node"]) && Array.isArray(value["path"]),
-	{ identifier: "PromptEditorTreeEntry" },
-);
-type PromptEditorTreeEntry = PromptEditorTreeEntryType;
-
-/** One row of the XML line model. */
-const XmlLine = Schema.declare(
-	(value: unknown): value is XmlLineType =>
-		isRecord(value) && typeof value["nodeId"] === "string" && typeof value["role"] === "string" && typeof value["text"] === "string",
-	{ identifier: "XmlLine" },
-);
-type XmlLine = XmlLineType;
 
 /** One step of an edit: insert, remove, move or update. */
 export const PromptStep = Schema.declare(
@@ -128,15 +99,6 @@ export const PromptFlowInlineInsert = Schema.Struct({
 	align: Schema.optional(Schema.Literals(["text", "ring"])),
 });
 export type PromptFlowInlineInsert = typeof PromptFlowInlineInsert.Type;
-
-/** A caret box in viewport coordinates, for the slash menu. */
-export const SlashMenuAnchor = Schema.Struct({
-	top: Schema.Number,
-	left: Schema.Number,
-	bottom: Schema.optional(Schema.Number),
-	height: Schema.optional(Schema.Number),
-});
-export type SlashMenuAnchor = typeof SlashMenuAnchor.Type;
 
 /** The measured box of one row, relative to the rows container. */
 export const RowMetric = Schema.Struct({

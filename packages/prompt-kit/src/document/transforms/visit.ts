@@ -6,7 +6,6 @@ import type {
   PromptDocument,
   PromptInline,
   PromptNode,
-  SectionNode,
 } from "../nodes/types";
 
 // Port note (S-STRUCT): VisitEntry stays a TypeScript type: an in-process callback argument that holds live node references, not data that crosses a boundary, so no Schema decodes it.
@@ -48,9 +47,6 @@ export function visitBlockNode(
   visitor({ node, parent, path });
 
   switch (node.type) {
-    case "section":
-      visitSectionChildren(node, visitor, path);
-      return;
     case "paragraph":
       visitInline(node.content, visitor, node, [...path, "content"]);
       return;
@@ -63,6 +59,7 @@ export function visitBlockNode(
     case "field":
       visitField(node, visitor, path);
       return;
+    case "section":
     case "example":
       node.children.forEach((child, index) => {
         visitBlockNode(child, visitor, node, [...path, "children", index]);
@@ -75,16 +72,6 @@ export function visitBlockNode(
     case "raw":
       return;
   }
-}
-
-function visitSectionChildren(
-  node: SectionNode,
-  visitor: Visitor,
-  path: Array<string | number>,
-): void {
-  node.children.forEach((child, index) => {
-    visitBlockNode(child, visitor, node, [...path, "children", index]);
-  });
 }
 
 function visitField(
