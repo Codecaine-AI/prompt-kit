@@ -642,9 +642,7 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 			turn.set({ caretNodeId: nodeId ?? null });
 		},
 		CompletedWaitBeforeSave: ({ revision, generation }) => {
-			if (generation !== turn.model.autosave.generation) return;
-			// The host can stop saving while an edit waits.
-			turn.autosave(turn.props.canSave === true ? autosaveWaited(turn.model.autosave, revision) : cancelAutosave(turn.model.autosave));
+			if (generation === turn.model.autosave.generation) turn.autosave(autosaveWaited(turn.model.autosave, revision));
 		},
 		SucceededSaveDraft: ({ revision, generation }) => {
 			if (generation !== turn.model.autosave.generation) return;

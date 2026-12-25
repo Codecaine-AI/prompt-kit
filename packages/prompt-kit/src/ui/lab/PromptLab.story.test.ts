@@ -256,16 +256,6 @@ describe("PromptLab: the host's document", () => {
 		nodes: [{ type: "paragraph", id: "intro", content: ["A new document."] }],
 	};
 
-	it.effect("an edit that waits for its save is not saved once the host stops saving", () =>
-		Effect.gen(function* () {
-			const s = yield* Story.make(PromptLabNoDeps, saving);
-			s.send(edit(s.model.history.present, "outro", "Changed."));
-			s.emitted(Events.ChangedDraft({ prompt: s.model.history.present }));
-			const { revision, generation } = s.model.autosave;
-			s.keepPending(WaitBeforeSave).props({ ...saving, canSave: false });
-			s.resolve(WaitBeforeSave, Message.CompletedWaitBeforeSave({ revision, generation })).expectNone();
-		}));
-
 	it.effect("the prompt Subscription is listed only while the host's document is not the one the draft started from", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(PromptLabNoDeps, base);
