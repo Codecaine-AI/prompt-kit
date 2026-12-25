@@ -177,6 +177,17 @@ describe("PromptLab", () => {
 			assert.strictEqual((childProps(s, PromptFlowXml) as { selectedNodeId?: string }).selectedNodeId, "outro");
 		}));
 
+	it.effect("a new version reaches the editor and the DETAILS panel with one version number", () =>
+		Effect.gen(function* () {
+			const s = yield* labScene(base);
+			s.childEmit(PromptFlowXml, { _tag: "RequestedSelectNode", nodeId: "outro" });
+			const versions = () => [PromptFlowXml, PromptFlowInspector].map((child) => (childProps(s, child) as { documentVersion?: number }).documentVersion);
+			assert.deepStrictEqual(versions(), [0, 0]);
+			const next = { ...base.prompt, nodes: [...base.prompt.nodes, { type: "paragraph" as const, id: "added", content: ["Added."] }] };
+			s.props({ ...base, prompt: next }).subscription("prompt", PromptLabMessage.ChangedPrompt());
+			assert.deepStrictEqual(versions(), [1, 1]);
+		}));
+
 	it.effect("an edit from the editor is the next document it gets, and the save state whispers in the panel", () =>
 		Effect.gen(function* () {
 			const s = yield* labScene({ ...base, canSave: true });

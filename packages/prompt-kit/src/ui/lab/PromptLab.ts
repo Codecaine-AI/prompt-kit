@@ -1225,7 +1225,7 @@ const NavigationZones = PromptLabDef.fragment((h, lab: Lab) => {
 				label: "Details",
 				children: [
 					PromptFlowInspector(h, {
-						props: { prompt: lab.editor.prompt, model: lab.editor, selectedEntry: details },
+						props: { prompt: lab.editor.prompt, model: lab.editor, selectedEntry: details, documentVersion: lab.model.documentVersion },
 						onEmit: {
 							RequestedPromptChange: (change) =>
 								Message.RequestedPromptChangeInspector({ ...change, documentVersion: lab.model.documentVersion }),

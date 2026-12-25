@@ -16,11 +16,14 @@ export const PromptFlowInspectorProps = Schema.Struct({
 	prompt: PromptDocument,
 	model: PromptEditorModel,
 	selectedEntry: Schema.optional(PromptEditorTreeEntry),
+	/** Changes when the parent replaces the document with another version of it. */
+	documentVersion: Schema.optional(Schema.Number),
 });
 export type PromptFlowInspectorProps = typeof PromptFlowInspectorProps.Type;
 
 const PromptFlowInspectorMessage = UiSchema.TaggedEnum({
-	UpdatedNodeField: { field: NodeField, value: Schema.String },
+	/** `documentVersion` is the version that the field showed when the user typed. */
+	UpdatedNodeField: { field: NodeField, value: Schema.String, documentVersion: Schema.optional(Schema.Number) },
 	RequestedAttrsSectionAttributes: { attrs: Schema.optional(PromptAttrs) },
 });
 
@@ -77,7 +80,9 @@ const DiagnosticList = <M>(h: Html.H<M>, diagnostics: ReadonlyArray<PromptDiagno
 export const PromptFlowInspector = PromptFlowInspectorDef.make({
 	init: () => null,
 	update: {
-		UpdatedNodeField: ($, { field, value }) => {
+		UpdatedNodeField: ($, { field, value, documentVersion }) => {
+			// The whole value was typed on the old document: it would overwrite the new one's.
+			if (documentVersion !== $.props.documentVersion) return $.model;
 			const event = edit($.props, (node) => editNodeField(node, field, value));
 			return event ? $.emit(event) : $.model;
 		},
@@ -87,7 +92,7 @@ export const PromptFlowInspector = PromptFlowInspectorDef.make({
 		},
 	},
 	view: (h) => {
-		const { model, selectedEntry } = h.props;
+		const { model, selectedEntry, documentVersion } = h.props;
 		const documentDiagnostics = model.validation.diagnostics;
 		if (!selectedEntry) {
 			return h.div.class("flex shrink-0 flex-col").children(
@@ -112,7 +117,8 @@ export const PromptFlowInspector = PromptFlowInspectorDef.make({
 				h.div.class("flex flex-col gap-4").children(
 					NodeDetails(h, {
 						entry: selectedEntry,
-						onField: (field, value) => PromptFlowInspectorMessage.UpdatedNodeField({ field, value }),
+						documentVersion,
+						onField: (field, value) => PromptFlowInspectorMessage.UpdatedNodeField({ field, value, documentVersion }),
 						onAttrs: (attrs) => PromptFlowInspectorMessage.RequestedAttrsSectionAttributes({ attrs }),
 					}),
 					diagnostics.length > 0 &&
