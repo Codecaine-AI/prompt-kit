@@ -808,11 +808,12 @@ const transition = (turn: Turn, message: PromptLabMessage): void =>
 /**
  * Autosave follows the draft: a dirty, valid draft saves shortly after the
  * last edit, and an invalid or clean draft cancels queued work (validation
- * gates every save).
+ * gates every save). A clean draft has no save to report an error of.
  */
 const followDraft = (turn: Turn) => {
 	const before = turn.before.history;
 	const after = turn.model.history;
+	if (turn.model.saveErrors.length > 0 && !isDraftDirty(after)) turn.set({ saveErrors: [] });
 	if (turn.props.canSave !== true) return;
 	const { autosave } = turn.model;
 	const edited = after.present !== before.present;

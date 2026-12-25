@@ -234,6 +234,25 @@ describe("PromptLab: the draft and autosave", () => {
 			s.resolve(SaveDraft, Message.SucceededSaveDraft({ revision, generation })).expectNone();
 		}));
 
+	it.effect("an undo to the saved baseline clears the errors of a failed save", () =>
+		Effect.gen(function* () {
+			const { s, press, revision, generation } = yield* savingFirst;
+			s.resolve(SaveDraft, Message.FailedSaveDraft({ revision, generation, errors: ["Disk full"] }));
+			press("Undo");
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.deepStrictEqual(s.model.saveErrors, []);
+			assert.isUndefined(labOf(s.model, saving).promptStatus);
+		}));
+
+	it.effect("a save that fails after its edit was undone shows no error", () =>
+		Effect.gen(function* () {
+			const { s, press, revision, generation } = yield* savingFirst;
+			press("Undo");
+			s.resolve(SaveDraft, Message.FailedSaveDraft({ revision, generation, errors: ["Disk full"] })).expectNone();
+			assert.isFalse(labOf(s.model, saving).dirty);
+			assert.deepStrictEqual(s.model.saveErrors, []);
+		}));
+
 	it.effect("a draft with a validation error is not saved until it is valid again", () =>
 		Effect.gen(function* () {
 			const strict: PromptLabProps = { ...saving, declaredVariables: [] };
