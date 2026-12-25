@@ -44,8 +44,6 @@ export function studioViteConfig(settings: StudioSettings, service?: StudioApiOp
   envPrefix: ["VITE_", "EFFECT_UI_"],
   plugins: [studioApiPlugin({ workspace: resolve(settings.workspace ?? PROMPT_KIT_DIR), ...(service === undefined ? {} : { service }) })],
   css: { postcss: { plugins: [tailwindcss()] } },
-  // The studio has no JSX. The package's recorded React host page (its replay runs on this config) does: compile it with the automatic runtime.
-  esbuild: { jsx: "automatic" },
   // prompt-kit and annotations export TS source: compile them with the studio, never prebundle them.
   optimizeDeps: { exclude: ["@codecaine-ai/prompt-kit", "@codecaine-ai/annotations"] },
   // The proxy holds the Prompt service token: listen on loopback only.
